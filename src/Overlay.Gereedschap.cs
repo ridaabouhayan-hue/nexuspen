@@ -69,6 +69,7 @@ namespace NexusPen
             if (on && !DrawMode) RememberOtherWindow();
             bool giveBack = !on && DrawMode;
             DrawMode = on;
+            PokeHooks();   // het muiswiel alleen opvangen terwijl je tekent
             int ex = W.GetWindowLong(Handle, W.GWL_EXSTYLE);
             if (on) ex &= ~W.WS_EX_TRANSPARENT; else ex |= W.WS_EX_TRANSPARENT;
             W.SetWindowLong(Handle, W.GWL_EXSTYLE, ex);

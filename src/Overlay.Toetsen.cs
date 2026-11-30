@@ -226,26 +226,44 @@ namespace NexusPen
         readonly Dictionary<int, int> keysHeld = new Dictionary<int, int>();
         static readonly Action NoOp = delegate { };
 
+        // Een eigen, rustige draad met twee haken van Windows, elk alleen als hij nodig is:
+        // - toetsenbord: alleen als sneltoetsen aan staan;
+        // - muiswiel: alleen tijdens het tekenen (dan wacht je muis daarbuiten nooit op NexusPen).
+        // NexusPen vraagt de draad met een berichtje om een haak aan of uit te zetten.
+        const uint MsgHooks = 0x8001;   // WM_APP + 1: haken opnieuw bekijken
+        volatile bool wantKeyHook, wantMouseHook;
+
         public void ApplyKeyHook()
         {
-            // altijd aan (ook als sneltoetsen uit staan): de haak vangt ook het muiswiel voor de dikte op. Met sneltoetsen uit doet het toetsenborddeel niets.
-            bool want = !Program.SelfTest;
             overlayHwnd = Handle;
+            wantKeyHook = Cfg.ShortcutMode != 2;
+            wantMouseHook = DrawMode;
+            if (Program.SelfTest) return;
             try
             {
-                if (want && keyThread == null)
+                if (keyThread == null)
                 {
                     KeyThreadState st = new KeyThreadState();
                     keyThread = new System.Threading.Thread(KeyThreadRun);
                     keyThread.IsBackground = true;
-                    keyThread.Name = "NexusPen sneltoetsen";
+                    keyThread.Priority = System.Threading.ThreadPriority.Highest;   // toetsen en wiel nooit laten wachten
+                    keyThread.Name = "NexusPen toetsen en muiswiel";
                     keyState = st;
                     keyThread.Start(st);
                     st.Ready.WaitOne(2000);   // wachten tot de draad klaar is: dan kan hij ook altijd weer netjes stoppen
                 }
-                else if (!want && keyThread != null) RemoveKeyHook();
+                else PokeHooks();
             }
-            catch (Exception ex) { Log.Error("Sneltoetsen overal", ex); }
+            catch (Exception ex) { Log.Error("Toetsen en muiswiel", ex); }
+        }
+
+        // de draad laten weten dat er iets veranderd is (tekenen aan of uit, sneltoetsen aan of uit)
+        void PokeHooks()
+        {
+            wantKeyHook = Cfg.ShortcutMode != 2;
+            wantMouseHook = DrawMode;
+            KeyThreadState st = keyState;
+            try { if (st != null && st.ThreadId != 0) W.PostThreadMessage(st.ThreadId, MsgHooks, IntPtr.Zero, IntPtr.Zero); } catch { }
         }
 
         // Alles van een draad bij elkaar: zo kan een oude draad nooit de spullen van een nieuwe aanraken
@@ -260,39 +278,46 @@ namespace NexusPen
         void KeyThreadRun(object arg)
         {
             KeyThreadState st = (KeyThreadState)arg;
-            System.Threading.Thread me = System.Threading.Thread.CurrentThread;
-            IntPtr hook = IntPtr.Zero;
+            IntPtr kHook = IntPtr.Zero, mHook = IntPtr.Zero;   // van deze draad zelf (nooit die van een andere)
+            bool kFailLogged = false, mFailLogged = false;
+            Action sync = delegate
+            {
+                if (wantKeyHook && kHook == IntPtr.Zero)
+                {
+                    keyProc = KeyHookProc;   // vasthouden, anders ruimt .NET hem op terwijl Windows hem nog gebruikt
+                    kHook = W.SetWindowsHookEx(13, keyProc, W.GetModuleHandle(null), 0);
+                    if (kHook == IntPtr.Zero && !kFailLogged) { kFailLogged = true; Log.Info("Sneltoetsen overal: kon niet worden aangezet (" + Marshal.GetLastWin32Error() + ")"); }
+                }
+                else if (!wantKeyHook && kHook != IntPtr.Zero) { W.UnhookWindowsHookEx(kHook); kHook = IntPtr.Zero; lock (keysHeld) keysHeld.Clear(); }
+                if (wantMouseHook && mHook == IntPtr.Zero)
+                {
+                    mouseProc = MouseHookProc;
+                    mHook = W.SetWindowsHookEx(14, mouseProc, W.GetModuleHandle(null), 0);
+                    if (mHook == IntPtr.Zero && !mFailLogged) { mFailLogged = true; Log.Info("Muiswiel opvangen: kon niet worden aangezet (" + Marshal.GetLastWin32Error() + ")"); }
+                }
+                else if (!wantMouseHook && mHook != IntPtr.Zero) { W.UnhookWindowsHookEx(mHook); mHook = IntPtr.Zero; }
+                keyHook = kHook; mouseHook = mHook;
+            };
             try
             {
                 W.MSG m;
                 W.PeekMessage(out m, IntPtr.Zero, 0, 0, 0);   // zo heeft deze draad een berichtenrij (anders komt het stopbericht niet aan)
                 st.ThreadId = W.GetCurrentThreadId();
                 if (st.Stop) return;   // intussen al uitgezet
-                keyProc = KeyHookProc;   // vasthouden, anders ruimt .NET hem op terwijl Windows hem nog gebruikt
-                hook = W.SetWindowsHookEx(13, keyProc, W.GetModuleHandle(null), 0);
-                if (hook == IntPtr.Zero)
-                {
-                    Log.Info("Sneltoetsen overal: kon niet worden aangezet (" + Marshal.GetLastWin32Error() + ")");
-                    try { BeginInvoke((MethodInvoker)delegate { if (keyThread == me) { keyThread = null; keyState = null; } }); } catch { }   // de volgende keer opnieuw proberen
-                    return;
-                }
-                keyHook = hook;
-                // muiswiel boven de tekenlaag: Windows stuurt het anders naar het programma met het toetsenbord, en dan verandert de dikte niet
-                mouseProc = MouseHookProc;
-                mouseHook = W.SetWindowsHookEx(14, mouseProc, W.GetModuleHandle(null), 0);
-                if (mouseHook == IntPtr.Zero) Log.Info("Muiswiel opvangen: kon niet worden aangezet (" + Marshal.GetLastWin32Error() + ")");
+                sync();
                 st.Ready.Set();
-                if (st.Stop) return;   // uitgezet net voordat de haak er was: meteen weer weg
-                while (W.GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { }   // alleen wachten; Windows roept de haak vanzelf aan
+                if (st.Stop) return;
+                while (W.GetMessage(out m, IntPtr.Zero, 0, 0) > 0)
+                    if (m.message == MsgHooks) sync();   // tekenen of sneltoetsen aan of uit: haken bijwerken
             }
-            catch (Exception ex) { Log.Error("Sneltoetsen overal", ex); }
+            catch (Exception ex) { Log.Error("Toetsen en muiswiel", ex); }
             finally
             {
                 try { st.Ready.Set(); } catch { }
-                try { if (hook != IntPtr.Zero) W.UnhookWindowsHookEx(hook); } catch { }
-                try { if (mouseHook != IntPtr.Zero) W.UnhookWindowsHookEx(mouseHook); } catch { }
-                mouseHook = IntPtr.Zero;
-                if (keyHook == hook) keyHook = IntPtr.Zero;
+                try { if (kHook != IntPtr.Zero) W.UnhookWindowsHookEx(kHook); } catch { }
+                try { if (mHook != IntPtr.Zero) W.UnhookWindowsHookEx(mHook); } catch { }
+                if (keyHook == kHook) keyHook = IntPtr.Zero;
+                if (mouseHook == mHook) mouseHook = IntPtr.Zero;
                 lock (keysHeld) keysHeld.Clear();
                 try { st.Ready.Close(); } catch { }
             }
@@ -305,7 +330,7 @@ namespace NexusPen
             if (st != null)
             {
                 st.Stop = true;   // ook als de draad nog niet zover was: dan stopt hij zelf zodra hij kan
-                try { if (st.ThreadId != 0) W.PostThreadMessage(st.ThreadId, 0x0012, IntPtr.Zero, IntPtr.Zero); } catch { }   // WM_QUIT: de draad stopt en haalt de haak weg
+                try { if (st.ThreadId != 0) W.PostThreadMessage(st.ThreadId, 0x0012, IntPtr.Zero, IntPtr.Zero); } catch { }   // WM_QUIT: de draad stopt en haalt de haken weg
             }
             try { if (t != null) t.Join(1000); } catch { }   // echt weg voordat er eventueel een nieuwe komt (anders twee haken: alles dubbel)
             keyThread = null; keyState = null;
@@ -362,7 +387,8 @@ namespace NexusPen
         volatile IntPtr mouseHook = IntPtr.Zero;
         volatile IntPtr overlayHwnd = IntPtr.Zero;
 
-        // Muiswiel tijdens het tekenen, boven de tekenlaag (niet boven de balk of een ander venster van NexusPen): dat is voor de dikte
+        // Muiswiel tijdens het tekenen, boven de tekenlaag (niet boven de balk of een ander venster van NexusPen): dat is voor de dikte.
+        // Ook nagemaakte wielbewegingen (software van Logitech en dergelijke, of een touchpad) tellen mee.
         IntPtr MouseHookProc(int nCode, IntPtr wParam, IntPtr lParam)
         {
             try
@@ -370,23 +396,18 @@ namespace NexusPen
                 if (nCode >= 0 && wParam.ToInt32() == 0x020A && DrawMode && !allHidden && overlayHwnd != IntPtr.Zero)
                 {
                     int x = Marshal.ReadInt32(lParam), y = Marshal.ReadInt32(lParam, 4);
-                    int data = Marshal.ReadInt32(lParam, 8), flags = Marshal.ReadInt32(lParam, 12);
-                    if ((flags & 0x1) == 0 && W.WindowFromPoint(new W.POINT(x, y)) == overlayHwnd)   // 0x1: nagemaakt, niet aankomen
+                    int data = Marshal.ReadInt32(lParam, 8);
+                    if (W.WindowFromPoint(new W.POINT(x, y)) == overlayHwnd)
                     {
                         int delta = (short)((data >> 16) & 0xFFFF);
-                        Point at = new Point(x, y);
-                        BeginInvoke((MethodInvoker)delegate
-                        {
-                            if (IsDisposed) return;
-                            Point c = PointToClient(at);
-                            OnMouseWheel(new MouseEventArgs(MouseButtons.None, 0, c.X, c.Y, delta));
-                        });
+                        bool ctrl = KeyDown(0x11), shift = KeyDown(0x10);   // nu, niet later (dan weet NexusPen het misschien niet)
+                        BeginInvoke((MethodInvoker)delegate { if (!IsDisposed) HandleWheel(delta, ctrl, shift); });
                         return new IntPtr(1);   // niet ook nog naar het programma eronder
                     }
                 }
             }
             catch { }
-            return W.CallNextHookEx(mouseHook, nCode, wParam, lParam);
+            return W.CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
         }
 
         // Leest alleen (vanaf de draad van de haak); het werk zelf gaat via BeginInvoke naar NexusPen

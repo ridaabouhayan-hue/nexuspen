@@ -454,17 +454,23 @@ namespace NexusPen
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
+            HandleWheel(e.Delta, (Control.ModifierKeys & Keys.Control) != 0, (Control.ModifierKeys & Keys.Shift) != 0);
+        }
+
+        // Het wiel (gewoon, of via de muishaak als een ander programma het toetsenbord heeft): dikte, grootte of op een bord zoomen
+        void HandleWheel(int delta, bool ctrl, bool shift)
+        {
             if (!DrawMode) return;
             // Ctrl+muiswiel op een bord: in- en uitzoomen (gewoon draaien blijft de dikte)
-            if (BoardMode != Board.None && (Control.ModifierKeys & Keys.Control) != 0 && (Control.ModifierKeys & Keys.Shift) == 0
+            if (BoardMode != Board.None && ctrl && !shift
                 && typing == null && CurrentTool != Tool.Loupe && !FocusOn && CurrentTool != Tool.Text && CurrentTool != Tool.Stamp)
             {
-                if (Math.Sign(e.Delta) != Math.Sign(zoomWheelAcc)) zoomWheelAcc = 0;
-                zoomWheelAcc += e.Delta;
+                if (Math.Sign(delta) != Math.Sign(zoomWheelAcc)) zoomWheelAcc = 0;
+                zoomWheelAcc += delta;
                 if (Math.Abs(zoomWheelAcc) >= 120) { ZoomBoard(zoomWheelAcc > 0 ? 1 : -1); zoomWheelAcc = 0; if (toolbar != null) toolbar.RefreshBoardPopup(); }
                 return;
             }
-            Wheel(e.Delta);
+            Wheel(delta);
         }
     }
 }
