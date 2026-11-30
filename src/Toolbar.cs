@@ -872,8 +872,15 @@ namespace NexusPen
                     return true;
                 }
                 case "vormen": case "lijn": case "pijl": case "rechthoek": case "cirkel":
+                {
                     m.AddCheck(L.T("Rand om lijnen en vormen"), c.LineOutline, delegate { c.LineOutline = !c.LineOutline; save(); });
+                    m.AddSeparator();
+                    // dikte van de lijn van de vorm (net als bij de pen); hoe groot de vorm wordt, bepaal je met slepen
+                    Tool st = key == "lijn" ? Tool.Line : key == "pijl" ? Tool.Arrow : key == "rechthoek" ? Tool.Rect : key == "cirkel" ? Tool.Ellipse
+                        : (Overlay.IsShape(o.CurrentTool) ? o.CurrentTool : o.LastShape);
+                    AddWidths(m, st, new float[] { 2, 4, 8, 14 });
                     return true;
+                }
                 case "tekst":
                     foreach (string fn0 in SettingsForm.FontChoices)
                     {

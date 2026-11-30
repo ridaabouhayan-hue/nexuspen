@@ -98,6 +98,24 @@ namespace NexusPen
             }
         }
 
+        // Lijnen en vormen hebben twee dingen: de dikte van de lijn, en hoe groot de vorm is. Tekst en stempels alleen een grootte.
+        public bool SelectionHasWidth { get { return selected != null && selected.Tool != Tool.Text && selected.Tool != Tool.Stamp; } }
+        public int SelectedWidth { get { return selected == null ? 0 : (int)Math.Round(selected.Width); } }
+
+        // Dikte van de geselecteerde lijn of vorm een stapje dikker of dunner (snel achter elkaar = een stap ongedaan maken)
+        public void ChangeSelectedWidth(int dir)
+        {
+            if (!SelectionHasWidth) return;
+            float w = selected.Width, step = (dir > 0 ? w < 6 : w <= 6) ? 1 : 2;
+            float nw = Math.Max(1, Math.Min(Settings.MaxWidth, w + dir * step));
+            if (Math.Abs(nw - w) < 0.01f) return;
+            if ((DateTime.Now - lastNudge).TotalMilliseconds > 600) EditSelected(); else MarkChanged();
+            lastNudge = DateTime.Now;
+            selected.Width = nw;
+            Rebuild();
+            if (toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect(), true);
+        }
+
         public void ScaleSelected(float f)
         {
             if (selected == null) return;

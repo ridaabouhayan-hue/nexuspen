@@ -1,12 +1,17 @@
-NexusPen 1.3.31 for Windows 10 and 11.
+NexusPen 1.3.32 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.3.31**
+**New in 1.3.32**
+- **Thickness and size no longer mix up:** when you select a line or shape, the small bar shows **Thickness** (minus, number, plus) and, separately, two buttons to make the shape itself smaller or bigger. Before, the number was the thickness while minus and plus changed the size. Text and stamps keep one size control.
+- **Mouse wheel on a selection:** with something selected, the wheel changes what you selected: the thickness of a line or shape, or the size of text and stamps.
+- The right-click menu of the shapes now also has Thin, Normal, Thick and Extra thick, just like the pen.
+
+**Also in 1.3.31**
 - **Pen size with the mouse wheel works again:** Windows sent the scroll wheel to the program that had the keyboard, so only text (which has the keyboard while you type) got bigger or smaller. NexusPen now catches the wheel itself while you draw over its layer, for every tool, also with mouse software such as Logitech. Ctrl+wheel still zooms on a board. Over the toolbar or another program, and whenever you are not drawing, the wheel works as usual. On some touchpads two-finger scrolling may still go to the program underneath; let us know if that happens.
 - With shortcuts set to Off, NexusPen no longer looks at your keyboard at all.
 
-**Also in 1.3.30**
+**Earlier: 1.3.30**
 - **No more accidental dots:** a dot that stands completely on its own (nothing drawn just before it and nothing nearby) is seen as a misclick when you go to the mouse pointer, press Esc or collapse within 3 seconds. NexusPen removes it and shows a message with **Put back**. A full stop, an i-dot or a trema next to your writing always stays.
 - **No empty shapes:** tapping with the rectangle, line, arrow or circle without dragging no longer leaves a shape of 0 pixels behind.
 - The pen example in Settings > Pen and colours now shows the regular pen, the calligraphy pen and chalk side by side.

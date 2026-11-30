@@ -384,6 +384,17 @@ namespace NexusPen
                 return;
             }
             if (!Cfg.WheelWidth) return;
+            // iets geselecteerd: het wiel werkt op wat je vasthebt (lijn of vorm: de dikte; tekst of stempel: de grootte)
+            if (DrawMode && CurrentTool == Tool.Select && selected != null && typing == null)
+            {
+                if (Math.Sign(delta) != Math.Sign(wheelAcc)) wheelAcc = 0;
+                wheelAcc += delta;
+                if (Math.Abs(wheelAcc) < 120) return;
+                int dd = wheelAcc; wheelAcc = 0;
+                if (SelectionHasWidth) ChangeSelectedWidth(dd > 0 ? 1 : -1);
+                else ScaleSelected(dd > 0 ? 1.08f : 1 / 1.08f);
+                return;
+            }
             if (DrawMode && (CurrentTool == Tool.Text || typing != null || CurrentTool == Tool.Stamp))
             {
                 // touchpad en knijpen geven veel kleine stapjes: pas een stand verder na een hele 'klik' van het wiel

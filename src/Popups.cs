@@ -499,11 +499,32 @@ namespace NexusPen
             };
             x += sw;
             barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
-            Button(new RectangleF(x, pad, h, h), "min", L.T("Kleiner"), delegate { o.ScaleSelected(1 / 1.12f); Invalidate(); }, null, null); x += h + 2 * S;
-            Item size = Add(new RectangleF(x, pad, 34 * S, h), L.T("Grootte"), null);
-            size.Paint = delegate(Graphics g, Item item, bool hv) { Label(g, o.SelectedSize.ToString(), item.R, T.Text, 13, true, StringAlignment.Center); };
-            x += 36 * S;
-            Button(new RectangleF(x, pad, h, h), "plus", L.T("Groter"), delegate { o.ScaleSelected(1.12f); Invalidate(); }, null, null); x += h;
+            if (o.SelectionHasWidth)
+            {
+                // lijn of vorm: links de dikte (min, getal, plus), rechts de vorm zelf groter of kleiner. Zo lopen die twee nooit door elkaar.
+                float lw = TextWidth(L.T("Dikte"), 11) + 6 * S;
+                Item lab = Add(new RectangleF(x, pad, lw, h), null, null);
+                lab.Inert = true;
+                lab.Paint = delegate(Graphics g, Item item, bool hv) { Label(g, L.T("Dikte"), item.R, T.Muted, 11, false, StringAlignment.Near); };
+                x += lw;
+                Button(new RectangleF(x, pad, h, h), "min", L.T("Dunner"), delegate { o.ChangeSelectedWidth(-1); Invalidate(); }, null, null); x += h + 2 * S;
+                Item wv = Add(new RectangleF(x, pad, 30 * S, h), L.T("Dikte van de lijn"), null);
+                wv.Paint = delegate(Graphics g, Item item, bool hv) { Label(g, o.SelectedWidth.ToString(), item.R, T.Text, 13, true, StringAlignment.Center); };
+                x += 32 * S;
+                Button(new RectangleF(x, pad, h, h), "plus", L.T("Dikker"), delegate { o.ChangeSelectedWidth(1); Invalidate(); }, null, null); x += h;
+                barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
+                Button(new RectangleF(x, pad, h, h), "volterug", L.T("Vorm kleiner maken (de lijn blijft even dik)"), delegate { o.ScaleSelected(1 / 1.12f); Invalidate(); }, null, null); x += h + 2 * S;
+                Button(new RectangleF(x, pad, h, h), "vol", L.T("Vorm groter maken (de lijn blijft even dik)"), delegate { o.ScaleSelected(1.12f); Invalidate(); }, null, null); x += h;
+            }
+            else
+            {
+                // tekst of stempel: alleen een grootte
+                Button(new RectangleF(x, pad, h, h), "min", L.T("Kleiner"), delegate { o.ScaleSelected(1 / 1.12f); Invalidate(); }, null, null); x += h + 2 * S;
+                Item size = Add(new RectangleF(x, pad, 34 * S, h), L.T("Grootte"), null);
+                size.Paint = delegate(Graphics g, Item item, bool hv) { Label(g, o.SelectedSize.ToString(), item.R, T.Text, 13, true, StringAlignment.Center); };
+                x += 36 * S;
+                Button(new RectangleF(x, pad, h, h), "plus", L.T("Groter"), delegate { o.ScaleSelected(1.12f); Invalidate(); }, null, null); x += h;
+            }
             if (o.SelectionCanOutline)
             {
                 barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
