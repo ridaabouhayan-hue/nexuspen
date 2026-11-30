@@ -228,7 +228,9 @@ namespace NexusPen
 
         public void ApplyKeyHook()
         {
-            bool want = Cfg.ShortcutMode != 2 && !Program.SelfTest;
+            // altijd aan (ook als sneltoetsen uit staan): de haak vangt ook het muiswiel voor de dikte op. Met sneltoetsen uit doet het toetsenborddeel niets.
+            bool want = !Program.SelfTest;
+            overlayHwnd = Handle;
             try
             {
                 if (want && keyThread == null)
@@ -275,6 +277,10 @@ namespace NexusPen
                     return;
                 }
                 keyHook = hook;
+                // muiswiel boven de tekenlaag: Windows stuurt het anders naar het programma met het toetsenbord, en dan verandert de dikte niet
+                mouseProc = MouseHookProc;
+                mouseHook = W.SetWindowsHookEx(14, mouseProc, W.GetModuleHandle(null), 0);
+                if (mouseHook == IntPtr.Zero) Log.Info("Muiswiel opvangen: kon niet worden aangezet (" + Marshal.GetLastWin32Error() + ")");
                 st.Ready.Set();
                 if (st.Stop) return;   // uitgezet net voordat de haak er was: meteen weer weg
                 while (W.GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { }   // alleen wachten; Windows roept de haak vanzelf aan
@@ -284,6 +290,8 @@ namespace NexusPen
             {
                 try { st.Ready.Set(); } catch { }
                 try { if (hook != IntPtr.Zero) W.UnhookWindowsHookEx(hook); } catch { }
+                try { if (mouseHook != IntPtr.Zero) W.UnhookWindowsHookEx(mouseHook); } catch { }
+                mouseHook = IntPtr.Zero;
                 if (keyHook == hook) keyHook = IntPtr.Zero;
                 lock (keysHeld) keysHeld.Clear();
                 try { st.Ready.Close(); } catch { }
@@ -349,6 +357,37 @@ namespace NexusPen
         }
 
         static bool KeyDown(int vk) { return (W.GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+        W.LowLevelKeyboardProc mouseProc;   // zelfde vorm als de toetsenbord-haak
+        volatile IntPtr mouseHook = IntPtr.Zero;
+        volatile IntPtr overlayHwnd = IntPtr.Zero;
+
+        // Muiswiel tijdens het tekenen, boven de tekenlaag (niet boven de balk of een ander venster van NexusPen): dat is voor de dikte
+        IntPtr MouseHookProc(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            try
+            {
+                if (nCode >= 0 && wParam.ToInt32() == 0x020A && DrawMode && !allHidden && overlayHwnd != IntPtr.Zero)
+                {
+                    int x = Marshal.ReadInt32(lParam), y = Marshal.ReadInt32(lParam, 4);
+                    int data = Marshal.ReadInt32(lParam, 8), flags = Marshal.ReadInt32(lParam, 12);
+                    if ((flags & 0x1) == 0 && W.WindowFromPoint(new W.POINT(x, y)) == overlayHwnd)   // 0x1: nagemaakt, niet aankomen
+                    {
+                        int delta = (short)((data >> 16) & 0xFFFF);
+                        Point at = new Point(x, y);
+                        BeginInvoke((MethodInvoker)delegate
+                        {
+                            if (IsDisposed) return;
+                            Point c = PointToClient(at);
+                            OnMouseWheel(new MouseEventArgs(MouseButtons.None, 0, c.X, c.Y, delta));
+                        });
+                        return new IntPtr(1);   // niet ook nog naar het programma eronder
+                    }
+                }
+            }
+            catch { }
+            return W.CallNextHookEx(mouseHook, nCode, wParam, lParam);
+        }
 
         // Leest alleen (vanaf de draad van de haak); het werk zelf gaat via BeginInvoke naar NexusPen
         Action GlobalShortcut(int vk, bool repeat)

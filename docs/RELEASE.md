@@ -1,14 +1,17 @@
-NexusPen 1.3.30 for Windows 10 and 11.
+NexusPen 1.3.31 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.3.30**
+**New in 1.3.31**
+- **Pen size with the mouse wheel works again:** Windows sent the scroll wheel to the program that had the keyboard, so only text (which has the keyboard while you type) got bigger or smaller. NexusPen now catches the wheel itself while you draw over its layer, for every tool. Over the toolbar or another program, the wheel works as usual.
+
+**Also in 1.3.30**
 - **No more accidental dots:** a dot that stands completely on its own (nothing drawn just before it and nothing nearby) is seen as a misclick when you go to the mouse pointer, press Esc or collapse within 3 seconds. NexusPen removes it and shows a message with **Put back**. A full stop, an i-dot or a trema next to your writing always stays.
 - **No empty shapes:** tapping with the rectangle, line, arrow or circle without dragging no longer leaves a shape of 0 pixels behind.
 - The pen example in Settings > Pen and colours now shows the regular pen, the calligraphy pen and chalk side by side.
 - The collapsed logo stays exactly in place when you change the toolbar size or theme.
 
-**Also in 1.3.29**
+**Earlier: 1.3.29**
 - **Text settings scroll again:** the example at the bottom of Settings > Text no longer falls off the window, and the page scrolls all the way down.
 - **Customising the toolbar is calmer:** a normal mouse pointer instead of the four-way arrow, and no tooltip over a button whose name is already shown underneath. Hover the name itself to see it in full when it is cut off.
 

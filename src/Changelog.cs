@@ -11,6 +11,8 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.3.31", "30 November 2026",
+                I("pen", "The mouse wheel changes the pen size again while you draw, whichever program has the keyboard")),
             V("1.3.30", "27 November 2026",
                 I("pen", "A stray dot on its own, followed by the mouse pointer, Esc or collapsing, is removed as a misclick (with Put back)"),
                 I("vormen", "Tapping with a shape tool no longer leaves an empty shape behind"),
