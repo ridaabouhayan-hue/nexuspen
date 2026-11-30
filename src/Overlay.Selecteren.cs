@@ -21,6 +21,7 @@ namespace NexusPen
         // ---------- selecteren
         void SelectStroke(Stroke s)
         {
+            wheelAcc = 0;
             selected = s;
             dirty = true;
             if (toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect());
@@ -109,20 +110,39 @@ namespace NexusPen
             float w = selected.Width, step = (dir > 0 ? w < 6 : w <= 6) ? 1 : 2;
             float nw = Math.Max(1, Math.Min(Settings.MaxWidth, w + dir * step));
             if (Math.Abs(nw - w) < 0.01f) return;
-            if ((DateTime.Now - lastNudge).TotalMilliseconds > 600) EditSelected(); else MarkChanged();
-            lastNudge = DateTime.Now;
+            EditGrouped();
             selected.Width = nw;
             Rebuild();
-            if (toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect(), true);
+            ShowSelectionFeedback();
         }
 
-        public void ScaleSelected(float f)
+        // Snel achter elkaar hetzelfde ding aanpassen (dikte, grootte, schuiven met pijltjes) = een stap bij ongedaan maken.
+        // Alleen als het echt hetzelfde ding is: kies je iets anders, dan begint een nieuwe stap.
+        Stroke lastNudged;
+        void EditGrouped()
+        {
+            if ((DateTime.Now - lastNudge).TotalMilliseconds > 600 || lastNudged == null || selected != lastNudged) { EditSelected(); lastNudged = selected; }
+            else MarkChanged();
+            lastNudge = DateTime.Now;
+        }
+
+        // Balkje bijwerken. Staat je muis op het balkje, dan blijft het staan (je knop blijft onder je muis); anders gaat het mee.
+        // Is het balkje er niet (ingeklapt), dan het tipje met de dikte naast de muis.
+        void ShowSelectionFeedback()
+        {
+            if (toolbar == null || selected == null) return;
+            toolbar.ShowMiniBar(SelectionScreenRect(), toolbar.MouseOverMiniBar);
+            if (!toolbar.MiniBarVisible && SelectionHasWidth) toolbar.ShowWidthTip(Control.MousePosition, selected.Width, 1, Settings.MaxWidth, L.T("Dikte"));
+        }
+
+        public void ScaleSelected(float f) { ScaleSelected(f, false); }
+        public void ScaleSelected(float f, bool group)
         {
             if (selected == null) return;
-            EditSelected();
+            if (group) EditGrouped(); else EditSelected();
             ScaleStroke(selected, f, Center(Render.Bounds(selected)));
             Rebuild();
-            if (toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect(), true);
+            ShowSelectionFeedback();
         }
 
         static PointF Center(RectangleF r) { return new PointF(r.X + r.Width / 2, r.Y + r.Height / 2); }

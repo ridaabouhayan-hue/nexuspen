@@ -161,8 +161,7 @@ namespace NexusPen
                         return delegate
                         {
                             if (selected == null) return;
-                            if ((DateTime.Now - lastNudge).TotalMilliseconds > 600) EditSelected(); else MarkChanged();
-                            lastNudge = DateTime.Now; Render.Move(selected, dx, dy); Rebuild();
+                            EditGrouped(); Render.Move(selected, dx, dy); Rebuild();
                             if (toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect());
                         };
                     if (e.KeyCode == Keys.Delete || e.KeyCode == Keys.Back) return delegate { if (selected != null) DeleteSelected(); };

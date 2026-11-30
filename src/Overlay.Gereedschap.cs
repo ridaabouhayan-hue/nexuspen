@@ -122,6 +122,7 @@ namespace NexusPen
 
         public void SetTool(Tool t)
         {
+            wheelAcc = 0;   // een half wieltje van een ander gereedschap telt niet mee
             if (t != Tool.Mouse) tapDot = null;   // een ander tekengereedschap gekozen: dan was de stip wel bedoeld
             if (typing != null) CloseTextInput(true);
             if (t == Tool.Mouse)
@@ -385,14 +386,14 @@ namespace NexusPen
             }
             if (!Cfg.WheelWidth) return;
             // iets geselecteerd: het wiel werkt op wat je vasthebt (lijn of vorm: de dikte; tekst of stempel: de grootte)
-            if (DrawMode && CurrentTool == Tool.Select && selected != null && typing == null)
+            if (DrawMode && CurrentTool == Tool.Select && selected != null && typing == null && !dragging && !resizing)
             {
                 if (Math.Sign(delta) != Math.Sign(wheelAcc)) wheelAcc = 0;
                 wheelAcc += delta;
                 if (Math.Abs(wheelAcc) < 120) return;
                 int dd = wheelAcc; wheelAcc = 0;
                 if (SelectionHasWidth) ChangeSelectedWidth(dd > 0 ? 1 : -1);
-                else ScaleSelected(dd > 0 ? 1.08f : 1 / 1.08f);
+                else ScaleSelected(dd > 0 ? 1.08f : 1 / 1.08f, true);
                 return;
             }
             if (DrawMode && (CurrentTool == Tool.Text || typing != null || CurrentTool == Tool.Stamp))

@@ -964,7 +964,7 @@ namespace NexusPen
             for (int i = 0; i < ws.Length; i++)
             {
                 float w = ws[i];
-                bool on = Math.Abs((o.CurrentTool == t ? o.PenWidth : o.Cfg.WidthFor(t, o.PenWidth)) - w) < 0.5f;
+                bool on = Math.Abs((o.CurrentTool == t || !o.Cfg.PerToolWidth ? o.PenWidth : o.Cfg.WidthFor(t, o.PenWidth)) - w) < 0.5f;   // zonder dikte per gereedschap telt de gewone dikte
                 m.AddCheck(names[i], on, delegate { o.SetTool(t); o.SetWidth(w); });
             }
         }
@@ -1225,6 +1225,8 @@ namespace NexusPen
         }
 
         public void ShowMiniBar(Rectangle sel) { ShowMiniBar(sel, false); }
+        public bool MiniBarVisible { get { return miniBar != null && !miniBar.IsDisposed && miniBar.Visible; } }
+        public bool MouseOverMiniBar { get { return MiniBarVisible && miniBar.Bounds.Contains(Control.MousePosition); } }
 
         // keepPlace: het balkje blijft staan waar het staat (bij groter of kleiner maken), zodat je knop onder je muis blijft
         public void ShowMiniBar(Rectangle sel, bool keepPlace)
