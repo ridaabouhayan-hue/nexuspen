@@ -810,7 +810,15 @@ namespace NexusPen
             y = py + ph + 10 * S;
             y = Toggle(y, L.T("Vervagen"), null, delegate { return c.Fade; }, delegate(bool v) { c.Fade = v; BuildItems(); });
             if (c.Fade) y = Segments(y, L.T("Hoe lang blijft het staan?"), null, new string[] { "3 s", "5 s", "7 s", "12 s" }, delegate { return Array.IndexOf(Settings.FadeChoices, c.FadeSeconds); }, delegate(int i) { c.FadeSeconds = Settings.FadeChoices[i]; });
-            y = Segments(y, L.T("Laserpen"), null, new string[] { L.T("Snel weg"), L.T("Langzaam"), L.T("Blijft staan") }, delegate { return c.LaserMode; }, delegate(int i) { c.LaserMode = i; });
+            {
+                // hoe lang de laserlijn te zien is: in seconden, of blijven staan tot je een nieuwe lijn trekt
+                string[] ls = new string[Settings.LaserChoices.Length + 1];
+                for (int i = 0; i < Settings.LaserChoices.Length; i++) ls[i] = Settings.LaserChoices[i] + " s";
+                ls[ls.Length - 1] = L.T("Blijft");
+                y = Segments(y, L.T("Laserpen zichtbaar"), L.T("Hoeveel seconden de laserlijn blijft staan"), ls,
+                    delegate { if (c.LaserMode == 2) return ls.Length - 1; for (int i = 0; i < Settings.LaserChoices.Length; i++) if (Math.Abs(Settings.LaserChoices[i] - c.LaserSeconds) < 0.05f) return i; return -1; },
+                    delegate(int i) { if (i == ls.Length - 1) c.LaserMode = 2; else { c.LaserMode = 0; c.LaserSeconds = Settings.LaserChoices[i]; } });
+            }
             y = Toggle(y, L.T("Muisaanwijzer bij het vergrootglas"), L.T("Uit: alleen het glas laat zien waar je bent"), delegate { return c.LoupeCursor; }, delegate(bool v) { c.LoupeCursor = v; });
         }
 

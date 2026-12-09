@@ -226,6 +226,7 @@ namespace NexusPen
         public void ExitFull()
         {
             if (!full) return;
+            RaiseShield();
             full = false;
             baseS = Math.Max(1f, W.UiScaleAt(beforeFull));
             S = baseS * ov.Cfg.TimerZoom;
@@ -244,6 +245,7 @@ namespace NexusPen
             for (int i = 0; i < all.Length; i++) if (all[i].Bounds.Contains(mid)) at = i;
             Screen next = all[(at + 1) % all.Length];
             Usage.Log("timer", "ander scherm", "");
+            RaiseShield();   // de timer springt weg onder je muis: een tweede klik mag niet op iets anders landen
             if (full)
             {
                 fullScreen = next.Bounds;

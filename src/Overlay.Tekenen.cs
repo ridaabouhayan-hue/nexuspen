@@ -100,6 +100,25 @@ namespace NexusPen
             {
                 float s = W.DpiScaleAt(new Point(vs.X + b.X + b.Width / 2, vs.Y + b.Y + b.Height / 2));
                 float margin = 40 * s, L0 = b.Left + margin, R0 = b.Right - margin;   // lijnen lopen bijna tot de rand (was 120)
+                // niet onder de werkbalk door, en niet door het regeltje rechtsonder of over de taakbalk
+                float topY = b.Top + 60 * s;
+                Rectangle wab = Screen.FromPoint(new Point(vs.X + b.X + b.Width / 2, vs.Y + b.Y + b.Height / 2)).WorkingArea;
+                wab.Offset(-vs.X, -vs.Y);
+                bool infoHere = wab.Contains(w - 10, h - 10) || b.Contains(w - 10, h - 10);
+                float bottomY = Math.Min(b.Bottom, wab.Bottom) - (infoHere ? 42 : 20) * s;
+                if (toolbar != null && toolbar.Visible && !toolbar.Collapsed)
+                {
+                    Rectangle bar = toolbar.Bounds; bar.Offset(-vs.X, -vs.Y);
+                    if (bar.IntersectsWith(b))
+                    {
+                        if (bar.Height > bar.Width)   // staand: links of rechts
+                        {
+                            if (bar.Left - b.Left < b.Right - bar.Right) L0 = Math.Max(L0, bar.Right + 16 * s); else R0 = Math.Min(R0, bar.Left - 16 * s);
+                        }
+                        else if (bar.Top - b.Top < b.Bottom - bar.Bottom) topY = Math.Max(topY, bar.Bottom + 20 * s);   // liggend bovenaan
+                        else bottomY = Math.Min(bottomY, bar.Top - 16 * s);   // liggend onderaan
+                    }
+                }
                 g.SetClip(b, CombineMode.Intersect);
                 using (Pen pb = new Pen(blue, 1.2f * s * Math.Max(1f, z * 0.8f)))
                 using (Pen pr = new Pen(red, 1.6f * s * Math.Max(1f, z * 0.8f)))
@@ -107,10 +126,10 @@ namespace NexusPen
                     if (Cfg.BoardBg == 1)
                     {
                         float step = 32 * s * z;
-                        float y0 = b.Top + 90 * s;   // bovenaan alleen ruimte voor een liggende werkbalk (was 190)
+                        float y0 = topY;   // (was 190 pixels bovenaan)
                         // heel ver ingezoomd: past er geen groep onder de balk, zet er dan een in het midden
-                        if (y0 + step * 3 >= b.Bottom - 40 * s) y0 = b.Top + Math.Max(10 * s, (b.Height - step * 3) / 2);
-                        for (float y = y0; y + step * 3 < b.Bottom - 10 * s; y += step * 5)
+                        if (y0 + step * 3 >= bottomY) y0 = b.Top + Math.Max(10 * s, (b.Height - step * 3) / 2);
+                        for (float y = y0; y + step * 3 < bottomY; y += step * 5)
                         {
                             g.DrawLine(pb, L0, y, R0, y);
                             g.DrawLine(pb, L0, y + step, R0, y + step);
@@ -130,7 +149,7 @@ namespace NexusPen
                     else if (Cfg.BoardBg == 3)
                     {
                         float step = 44 * s * z;
-                        for (float y = b.Top + 80 * s; y < b.Bottom - 30 * s; y += step) g.DrawLine(pb, L0, y, R0, y);   // (was 150)
+                        for (float y = topY; y < bottomY; y += step) g.DrawLine(pb, L0, y, R0, y);   // (was 150 pixels bovenaan)
                     }
                 }
                 g.Restore(keep); keep = g.Save();
@@ -516,13 +535,14 @@ namespace NexusPen
             return laser ? age > LaserHold(s) : age > Cfg.FadeSeconds * 1000.0;
         }
 
-        // Hoe lang blijft een laserlijn staan voor hij verdwijnt (instelbaar: snel, langzaam of blijven staan)
+        // Hoe lang blijft een laserlijn staan voor hij verdwijnt (instelbaar in seconden, of blijven staan)
         double LaserHold(Stroke s)
         {
             if (s.FadeNow) return 0;
-            return Cfg.LaserMode == 1 ? 2500 : Cfg.LaserMode == 2 ? 1e12 : 700;
+            if (Cfg.LaserMode == 2) return 1e12;
+            return Math.Max(150, Cfg.LaserSeconds * 1000 - LaserFadeMs);   // samen met het vervagen precies zo lang als je koos
         }
-        double LaserFadeMs { get { return Cfg.LaserMode == 1 ? 1000 : 800; } }
+        double LaserFadeMs { get { return Math.Min(800, Cfg.LaserSeconds * 1000 * 0.45); } }
 
         // Laser die bleef staan: nu laten verdwijnen (bij een nieuwe laserlijn, Esc of een ander gereedschap)
         void FadeLasersNow()

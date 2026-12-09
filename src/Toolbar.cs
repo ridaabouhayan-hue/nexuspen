@@ -15,7 +15,7 @@ namespace NexusPen
         public const string DefaultLayout = "muis,selecteer|pen,markeer,laser|vormen,tekst,gum|kleur,stempel,focus,loep|undo,bord,timer,foto|opslaan,wis,instellingen,afsluiten,weg";
 
         // alle knoppen die in de balk kunnen; de losse vormen, Krijt en Opnieuw staan standaard in de bak
-        public static readonly string[] Catalog = { "muis", "selecteer", "pen", "krijt", "markeer", "laser", "vormen", "lijn", "pijl", "rechthoek", "cirkel",
+        public static readonly string[] Catalog = { "muis", "selecteer", "pen", "krijt", "kalligrafie", "markeer", "laser", "vormen", "lijn", "pijl", "rechthoek", "cirkel",
             "tekst", "gum", "kleur", "stempel", "focus", "loep", "timer", "undo", "redo", "wis", "bord", "foto", "opslaan", "instellingen", "afsluiten", "weg" };
 
         public static string NameOf(string key)
@@ -26,6 +26,7 @@ namespace NexusPen
                 case "selecteer": return L.T("Selecteren");
                 case "pen": return L.T("Pen");
                 case "krijt": return L.T("Krijt");
+                case "kalligrafie": return L.T("Kalligrafie");
                 case "markeer": return L.T("Markeerstift");
                 case "laser": return L.T("Laserpen");
                 case "vormen": return L.T("Vormen");
@@ -306,8 +307,24 @@ namespace NexusPen
                 case "muis": it = ToolBtn(r, key, Shortcuts.Tip(L.T("Muis: gewoon klikken op je scherm"), "") + "  (Esc)", Tool.Mouse); break;
                 case "selecteer": it = ToolBtn(r, key, Shortcuts.Tip(L.T("Selecteren en verplaatsen"), "selecteer"), Tool.Select); break;
                 case "pen":
-                    it = Button(r, "pen", Shortcuts.Tip(L.T("Pen"), "pen"), delegate { Use(key); ClosePopups(); if (Layout(o.Cfg).Contains("krijt")) { o.Cfg.Chalk = false; o.Cfg.Save(); } o.SetTool(Tool.Pen); o.RefreshSettingsWindow(); },
-                        delegate { return o.DrawMode && o.CurrentTool == Tool.Pen && !(o.Cfg.Chalk && Layout(o.Cfg).Contains("krijt")); }, null);
+                    it = Button(r, "pen", Shortcuts.Tip(L.T("Pen"), "pen"), delegate
+                        {
+                            Use(key); ClosePopups();
+                            // staan krijt of kalligrafie als eigen knop in de balk, dan is deze knop de gewone pen
+                            List<string> lay = Layout(o.Cfg);
+                            if (lay.Contains("krijt")) o.Cfg.Chalk = false;
+                            if (lay.Contains("kalligrafie")) o.Cfg.PenStyle = 0;
+                            o.Cfg.Save(); o.SetTool(Tool.Pen); o.RefreshSettingsWindow();
+                        },
+                        delegate
+                        {
+                            List<string> lay = Layout(o.Cfg);
+                            return o.DrawMode && o.CurrentTool == Tool.Pen && !(o.Cfg.Chalk && lay.Contains("krijt")) && !(!o.Cfg.Chalk && o.Cfg.PenStyle == 1 && lay.Contains("kalligrafie"));
+                        }, null);
+                    break;
+                case "kalligrafie":
+                    it = Button(r, "kalligrafie", L.T("Kalligrafiepen: dik en dun, zoals een schuine penpunt"), delegate { Use(key); ClosePopups(); o.Cfg.Chalk = false; o.Cfg.PenStyle = 1; o.Cfg.Save(); o.SetTool(Tool.Pen); o.RefreshSettingsWindow(); },
+                        delegate { return o.DrawMode && o.CurrentTool == Tool.Pen && !o.Cfg.Chalk && o.Cfg.PenStyle == 1; }, null);
                     break;
                 case "krijt":
                     it = Button(r, "krijt", L.T("Krijt: een pen met een korrelige streep, zoals krijt op een bord"), delegate { Use(key); ClosePopups(); o.Cfg.Chalk = true; o.Cfg.Save(); o.SetTool(Tool.Pen); o.RefreshSettingsWindow(); },
@@ -731,6 +748,7 @@ namespace NexusPen
         void EndDrag()
         {
             dragging = false;
+            if (ov.BoardMode != Board.None) ov.Rebuild();   // de lijnen op het bord houden rekening met waar de balk staat
             ov.Cfg.ToolbarX = Left; ov.Cfg.ToolbarY = Top; ov.Cfg.Save();
             ov.RefreshSettingsWindow();
         }
@@ -848,7 +866,7 @@ namespace NexusPen
             Action save = delegate { c.Save(); o.ApplySettings(); Refresh2(); o.RefreshSettingsWindow(); };
             switch (key)
             {
-                case "pen": case "krijt":
+                case "pen": case "krijt": case "kalligrafie":
                     // soort pen: gewoon, kalligrafie (dik en dun zoals een schuine penpunt) of krijt
                     m.AddCheck(L.T("Gewone pen"), !c.Chalk && c.PenStyle == 0, delegate { c.Chalk = false; c.PenStyle = 0; save(); o.SetTool(Tool.Pen); });
                     m.AddCheck(L.T("Kalligrafiepen"), !c.Chalk && c.PenStyle == 1, delegate { c.Chalk = false; c.PenStyle = 1; save(); o.SetTool(Tool.Pen); });
@@ -867,8 +885,14 @@ namespace NexusPen
                     return true;
                 case "laser":
                 {
-                    string[] names = { L.T("Snel weg"), L.T("Langzaam"), L.T("Blijft staan") };
-                    for (int i = 0; i < 3; i++) { int idx = i; m.AddCheck(names[i], c.LaserMode == idx, delegate { c.LaserMode = idx; save(); o.SetTool(Tool.Laser); }); }
+                    // hoe lang de lijn te zien is, in seconden (of tot je een nieuwe lijn trekt)
+                    foreach (float sec0 in Settings.LaserChoices)
+                    {
+                        float sec = sec0;
+                        string label = sec == 1 ? L.T("1 seconde") : L.F("{0} seconden", sec.ToString(System.Globalization.CultureInfo.CurrentCulture));
+                        m.AddCheck(label, c.LaserMode != 2 && Math.Abs(c.LaserSeconds - sec) < 0.05f, delegate { c.LaserMode = 0; c.LaserSeconds = sec; save(); o.SetTool(Tool.Laser); });
+                    }
+                    m.AddCheck(L.T("Blijft staan (tot een nieuwe lijn)"), c.LaserMode == 2, delegate { c.LaserMode = 2; save(); o.SetTool(Tool.Laser); });
                     return true;
                 }
                 case "vormen": case "lijn": case "pijl": case "rechthoek": case "cirkel":
@@ -1109,6 +1133,7 @@ namespace NexusPen
             {
                 if (k == hoverKey) return;
                 hoverKey = k;
+                if (Shielded(Control.MousePosition)) return;   // net een venster weggesprongen: pas openen als je de knop weer verlaat en terugkomt
                 if (hoverOpen == null)
                 {
                     hoverOpen = new System.Windows.Forms.Timer(); hoverOpen.Interval = 280;

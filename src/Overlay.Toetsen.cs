@@ -431,7 +431,8 @@ namespace NexusPen
                 if (!e.Control && !e.Alt)
                 {
                     Point mp = Control.MousePosition;
-                    if (W.WindowFromPoint(new W.POINT(mp.X, mp.Y)) != overlayHwnd) return null;
+                    IntPtr under = W.WindowFromPoint(new W.POINT(mp.X, mp.Y));
+                    if (under != overlayHwnd && !IsOurs(under)) return null;   // de werkbalk en andere vensters van NexusPen tellen ook mee
                 }
                 a = ShortcutAction(e, false);
             }

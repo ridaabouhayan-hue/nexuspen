@@ -47,7 +47,8 @@ namespace NexusPen
         public int LoupeShape = 0;              // 0 rechthoek (om te lezen), 1 rond
         public bool Buttons130;                 // eenmalig: timer en vergrootglas in een eigen balk zetten (vanaf 1.3.0)
         public string ShotFolder = "";          // eigen map voor schermafbeeldingen; leeg = Afbeeldingen\NexusPen
-        public int LaserMode = 0;               // laser: 0 snel weg, 1 langzaam, 2 blijft staan tot een nieuwe lijn of Esc
+        public int LaserMode = 0;               // laser: 0 verdwijnt na LaserSeconds, 2 blijft staan tot een nieuwe lijn of Esc (1 was "langzaam", wordt 3 seconden)
+        public float LaserSeconds = 1.5f;       // hoe lang een laserlijn te zien is
         public int ActiveStyle = 0;             // gekozen knop: 0 rustig (ingedrukt), 1 in de accentkleur
         public bool ChalkChecked;               // eenmalige controle bij het bijwerken naar 1.2.6
         // tekst
@@ -88,6 +89,7 @@ namespace NexusPen
 
         public const float MaxWidth = 68;
         public static readonly int[] FadeChoices = { 3, 5, 7, 12 };
+        public static readonly float[] LaserChoices = { 1f, 2f, 3f, 5f, 10f };   // seconden voor de laserpen
         public static readonly float[] BoardScales = { 0.75f, 1f, 1.4f, 2f };
         public const float MinZoom = 0.5f, MaxZoom = 6f;
 
@@ -209,6 +211,9 @@ namespace NexusPen
             PenStyle = Math.Max(0, Math.Min(1, PenStyle));
             ActiveStyle = Math.Max(0, Math.Min(1, ActiveStyle));
             LaserMode = Math.Max(0, Math.Min(2, LaserMode));
+            if (LaserMode == 1) { LaserMode = 0; LaserSeconds = 3; }   // oude stand "langzaam"
+            if (float.IsNaN(LaserSeconds) || float.IsInfinity(LaserSeconds)) LaserSeconds = 1.5f;
+            LaserSeconds = Math.Max(0.5f, Math.Min(30f, LaserSeconds));
             if (float.IsNaN(LoupeZoom) || float.IsInfinity(LoupeZoom)) LoupeZoom = 2f;
             LoupeZoom = Math.Max(1.5f, Math.Min(10f, LoupeZoom));
             LoupeShape = Math.Max(0, Math.Min(1, LoupeShape));

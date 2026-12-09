@@ -40,16 +40,26 @@ namespace NexusPen
             {
                 // waardoor ging het bord open of dicht? (de naam van de handeling in NexusPen, nooit iets van je scherm)
                 string via = "";
-                try
-                {
-                    System.Diagnostics.StackTrace st = new System.Diagnostics.StackTrace(1, false);
-                    for (int i = 0; i < Math.Min(4, st.FrameCount); i++) { System.Reflection.MethodBase mb = st.GetFrame(i).GetMethod(); if (mb != null) via += (via.Length > 0 ? " < " : "") + mb.Name; }
-                }
-                catch { }
+                if (Cfg.Usage)
+                    try
+                    {
+                        System.Diagnostics.StackTrace st = new System.Diagnostics.StackTrace(1, false);
+                        int n = 0;
+                        for (int i = 0; i < st.FrameCount && n < 4; i++)
+                        {
+                            System.Reflection.MethodBase mb = st.GetFrame(i).GetMethod();
+                            if (mb == null || mb.Name == "SetBoard") continue;
+                            Type t = mb.DeclaringType;
+                            while (t != null && t.Name.StartsWith("<") && t.DeclaringType != null) t = t.DeclaringType;   // anonieme stukjes: de klasse eromheen
+                            via += (via.Length > 0 ? " < " : "") + (t != null ? t.Name + "." : "") + mb.Name;
+                            n++;
+                        }
+                    }
+                    catch { }
                 Usage.Log("bord", b.ToString(), via);
             }
             // een bord kiezen zet geen tekengereedschap aan: je komt op Selecteren en kiest zelf wat je nodig hebt
-            if (byUser && b != Board.None && !DrawMode) SetTool(Tool.Select);
+            if (byUser && b != Board.None && !DrawMode) { SetTool(Tool.Select); selectByBoard = true; }
             Rebuild();
             RefreshUi();
             MouseOffBoard();
@@ -222,7 +232,14 @@ namespace NexusPen
         }
 
         // de wijzer zonder bord: dan gewoon met de muis op je scherm werken (klikken gaan weer naar je programma's)
-        void MouseOffBoard() { if (DrawMode && CurrentTool == Tool.Mouse && BoardMode == Board.None) SetDrawMode(false); }
+        // Bord dicht en je had de wijzer (of Selecteren dat het bord zelf koos): dan ook de tekenlaag weg, zodat je je scherm weer kunt gebruiken.
+        // Anders bleef er een onzichtbare laag over je scherm liggen en kon je nergens op klikken.
+        bool selectByBoard;
+        void MouseOffBoard()
+        {
+            if (!DrawMode || BoardMode != Board.None) return;
+            if (CurrentTool == Tool.Mouse || (CurrentTool == Tool.Select && selectByBoard && selected == null)) { selectByBoard = false; SetDrawMode(false); }
+        }
 
         public void ToggleAllHidden() { if (allHidden) ExpandAll(); else CollapseAll(); }
 

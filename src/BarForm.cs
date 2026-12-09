@@ -413,9 +413,22 @@ namespace NexusPen
         // Zelf slepen (de werkbalk): true = geregeld, anders sleept Windows het venster
         protected virtual bool BeginCustomDrag(MouseEventArgs e) { return false; }
 
+        // Klikschild: springt een venster net onder je muis weg (de timer naar het andere scherm), dan telt een tweede klik
+        // op dezelfde plek vlak daarna niet. Anders kwam die klik op wat eronder lag terecht, zoals de bordknop.
+        public static DateTime ShieldUntil = DateTime.MinValue;
+        public static Point ShieldAt;
+        public static void RaiseShield() { ShieldAt = Control.MousePosition; ShieldUntil = DateTime.Now.AddMilliseconds(SystemInformation.DoubleClickTime + 300); }
+        public static bool Shielded(Point screen)
+        {
+            if (DateTime.Now > ShieldUntil) return false;
+            Size d = SystemInformation.DoubleClickSize;
+            return Math.Abs(screen.X - ShieldAt.X) <= d.Width * 3 && Math.Abs(screen.Y - ShieldAt.Y) <= d.Height * 3;
+        }
+
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            if (Shielded(Control.MousePosition)) return;   // tweede klik na een wegspringend venster: niets doen
             double t0 = Perf.Now;
             if (OnPress(e)) return;
             Item it = ItemAt(e.Location);

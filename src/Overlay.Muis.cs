@@ -60,6 +60,7 @@ namespace NexusPen
         {
             base.OnMouseDown(e);
             if (!DrawMode || RealMouseInSelfTest) return;
+            if (BarForm.Shielded(Control.MousePosition)) return;   // tweede klik na een wegspringend venster
             if (e.Clicks < 2) skipDoubleClick = false;
             if (toolbar != null) toolbar.ClosePopups();
             MenuPopup.CloseOpen();

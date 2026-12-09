@@ -14,7 +14,7 @@ MAP = {
  "ster": "star", "vraag": "circle-question-mark", "hekje": "hash", "lijnen": "align-justify", "ruitjes": "grid-3x3",
  "schrijflijnen": "text", "leeg": "square", "scherm": "monitor", "whiteboard": "square", "krijtbord": "square",
  "meer": "chevrons-right", "rand": "type-outline", "groter": "maximize-2", "aftekenen": "log-out", "vergrootglas": "search",
- "afsluiten": "power", "verplaats": "move", "krijt": "brush", "zoom": "zoom-in",
+ "afsluiten": "power", "verplaats": "move", "krijt": "pencil-line", "kalligrafie": "pen-tool", "zoom": "zoom-in",
  "puntjes": "ellipsis", "puntjesstaand": "ellipsis-vertical", "zandloper": "hourglass", "timer": "timer",
  "download": "download", "pauze": "pause", "afspelen": "play", "terugzetten": "rotate-ccw", "vastzetten": "pin", "losmaken": "pin-off",
 }

@@ -3,9 +3,13 @@ NexusPen 1.3.33 for Windows 10 and 11.
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
 **New in 1.3.33**
-- **Smaller margins for board lines:** handwriting lines, lines and grids run almost to the edge of the board, with much less empty space at the top.
-- **No board opening by itself:** with shortcuts set to single letters, a letter you type in another program (for example a chat on your other screen) while the pen is on no longer counts as a NexusPen shortcut. Single-letter shortcuts only work when your mouse is over your drawing.
-- To find any remaining cause, NexusPen now notes (locally, in your usage data) which action opened or closed the board.
+- **Clicking on your own screen works again after the board:** opening the board picked the Select tool (which is not in every toolbar). After closing the board an invisible drawing layer stayed over your screen. Now NexusPen goes back to the mouse pointer.
+- **No board after the timer jumps:** after "To the other screen" (or leaving the full screen timer) a quick second click no longer lands on the board button under your mouse.
+- **Laser in seconds:** right-click the laser button and choose 1, 2, 3, 5 or 10 seconds, or Stays until a new line. Also in Settings > Pen and colours.
+- **Calligraphy pen button:** add it in Settings > Toolbar (under "Not in your toolbar"), next to the pen. The chalk button has a new icon.
+- **Board lines:** handwriting lines and lines run almost to the edge, but never under the toolbar, the taskbar or the page note at the bottom right.
+- With shortcuts set to single letters, a letter typed in another program no longer counts as a NexusPen shortcut unless your mouse is over NexusPen.
+- NexusPen notes locally which action opened or closed the board, so a cause is easy to find.
 
 **Also in 1.3.32**
 - **Thickness and size no longer mix up:** when you select a line or shape, the small bar shows **Thickness** (minus, number, plus) and, separately, two buttons to make the shape itself smaller or bigger. Before, the number was the thickness while minus and plus changed the size. Text and stamps keep one size control.

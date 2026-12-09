@@ -12,8 +12,10 @@ namespace NexusPen
 
         public static readonly Version[] All = {
             V("1.3.33", "9 December 2026",
-                I("bord", "Lines on the board run almost to the edge, with less empty space at the top"),
-                I("toetsen", "While drawing, typing single letters in another program no longer triggers NexusPen shortcuts")),
+                I("muis", "After closing the board you can click on your own screen again right away"),
+                I("laser", "Choose in seconds how long the laser line stays (right-click the laser button)"),
+                I("kalligrafie", "Calligraphy pen as its own toolbar button, and a new chalk icon"),
+                I("bord", "Lines on the board run almost to the edge, and never under the toolbar")),
             V("1.3.32", "30 November 2026",
                 I("vormen", "Selected lines and shapes: thickness and size are now separate controls"),
                 I("muis", "The mouse wheel works on what you selected: thickness for lines and shapes, size for text and stamps")),
