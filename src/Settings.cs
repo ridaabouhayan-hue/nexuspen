@@ -89,7 +89,7 @@ namespace NexusPen
 
         public const float MaxWidth = 68;
         public static readonly int[] FadeChoices = { 3, 5, 7, 12 };
-        public static readonly float[] LaserChoices = { 1f, 2f, 3f, 5f, 10f };   // seconden voor de laserpen
+        public static readonly float[] LaserChoices = { 1f, 1.5f, 3f, 5f, 10f };   // seconden voor de laserpen (1,5 is de standaard)
         public static readonly float[] BoardScales = { 0.75f, 1f, 1.4f, 2f };
         public const float MinZoom = 0.5f, MaxZoom = 6f;
 

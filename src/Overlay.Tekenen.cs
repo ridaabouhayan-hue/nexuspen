@@ -104,19 +104,22 @@ namespace NexusPen
                 float topY = b.Top + 60 * s;
                 Rectangle wab = Screen.FromPoint(new Point(vs.X + b.X + b.Width / 2, vs.Y + b.Y + b.Height / 2)).WorkingArea;
                 wab.Offset(-vs.X, -vs.Y);
-                bool infoHere = wab.Contains(w - 10, h - 10) || b.Contains(w - 10, h - 10);
+                bool infoHere = BoardInfoRect().IntersectsWith(b);
                 float bottomY = Math.Min(b.Bottom, wab.Bottom) - (infoHere ? 42 : 20) * s;
                 if (toolbar != null && toolbar.Visible && !toolbar.Collapsed)
                 {
                     Rectangle bar = toolbar.Bounds; bar.Offset(-vs.X, -vs.Y);
+                    // alleen als de balk tegen een rand staat (staat hij midden op het bord, dan gewoon doortekenen)
+                    float nearX = b.Width * 0.25f, nearY = b.Height * 0.25f;
                     if (bar.IntersectsWith(b))
                     {
                         if (bar.Height > bar.Width)   // staand: links of rechts
                         {
-                            if (bar.Left - b.Left < b.Right - bar.Right) L0 = Math.Max(L0, bar.Right + 16 * s); else R0 = Math.Min(R0, bar.Left - 16 * s);
+                            if (bar.Left - b.Left < nearX) L0 = Math.Max(L0, bar.Right + 16 * s);
+                            else if (b.Right - bar.Right < nearX) R0 = Math.Min(R0, bar.Left - 16 * s);
                         }
-                        else if (bar.Top - b.Top < b.Bottom - bar.Bottom) topY = Math.Max(topY, bar.Bottom + 20 * s);   // liggend bovenaan
-                        else bottomY = Math.Min(bottomY, bar.Top - 16 * s);   // liggend onderaan
+                        else if (bar.Top - b.Top < nearY) topY = Math.Max(topY, bar.Bottom + 20 * s);   // liggend bovenaan
+                        else if (b.Bottom - bar.Bottom < nearY) bottomY = Math.Min(bottomY, bar.Top - 16 * s);   // liggend onderaan
                     }
                 }
                 g.SetClip(b, CombineMode.Intersect);
@@ -128,7 +131,7 @@ namespace NexusPen
                         float step = 32 * s * z;
                         float y0 = topY;   // (was 190 pixels bovenaan)
                         // heel ver ingezoomd: past er geen groep onder de balk, zet er dan een in het midden
-                        if (y0 + step * 3 >= bottomY) y0 = b.Top + Math.Max(10 * s, (b.Height - step * 3) / 2);
+                        if (y0 + step * 3 >= bottomY) { y0 = b.Top + Math.Max(10 * s, (b.Height - step * 3) / 2); bottomY = Math.Max(bottomY, y0 + step * 3 + 1); }
                         for (float y = y0; y + step * 3 < bottomY; y += step * 5)
                         {
                             g.DrawLine(pb, L0, y, R0, y);

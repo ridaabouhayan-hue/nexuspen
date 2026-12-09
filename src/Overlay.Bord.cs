@@ -40,7 +40,7 @@ namespace NexusPen
             {
                 // waardoor ging het bord open of dicht? (de naam van de handeling in NexusPen, nooit iets van je scherm)
                 string via = "";
-                if (Cfg.Usage)
+                if (Cfg.Usage && (Cfg.UsageCats & Usage.Clicks) != 0)
                     try
                     {
                         System.Diagnostics.StackTrace st = new System.Diagnostics.StackTrace(1, false);
@@ -216,9 +216,9 @@ namespace NexusPen
             if (!allHidden) return;
             allHidden = false;
             Show();
+            if (toolbar != null) toolbar.ShowExpanded();   // eerst de balk terug: de lijnen op het bord houden rekening met waar hij staat
             Rebuild();
             RenderFrame();
-            if (toolbar != null) toolbar.ShowExpanded();
             if (timerWasVisible && lesTimer != null && !lesTimer.IsDisposed) { lesTimer.Show(); timerWasVisible = false; }
             if (collapsedDraw && !DrawMode)
             {
@@ -238,7 +238,9 @@ namespace NexusPen
         void MouseOffBoard()
         {
             if (!DrawMode || BoardMode != Board.None) return;
-            if (CurrentTool == Tool.Mouse || (CurrentTool == Tool.Select && selectByBoard && selected == null)) { selectByBoard = false; SetDrawMode(false); }
+            // ook als Selecteren niet in je balk staat: dan zou je het niet eens zien en zit je vast
+            bool hiddenSelect = CurrentTool == Tool.Select && selected == null && (selectByBoard || !Toolbar.Layout(Cfg).Contains("selecteer"));
+            if (CurrentTool == Tool.Mouse || hiddenSelect) { selectByBoard = false; SetDrawMode(false); }
         }
 
         public void ToggleAllHidden() { if (allHidden) ExpandAll(); else CollapseAll(); }

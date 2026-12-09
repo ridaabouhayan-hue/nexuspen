@@ -64,6 +64,7 @@ namespace NexusPen
         // ---------- modus en gereedschap
         void SetDrawMode(bool on)
         {
+            if (!on) selectByBoard = false;
             if (!on) DropTapDot("wijzer");
             if (on && allHidden) { collapsedDraw = false; ExpandAll(); }   // je kiest zelf een gereedschap: dat gaat voor
             if (on && !DrawMode) RememberOtherWindow();

@@ -1133,7 +1133,7 @@ namespace NexusPen
             {
                 if (k == hoverKey) return;
                 hoverKey = k;
-                if (Shielded(Control.MousePosition)) return;   // net een venster weggesprongen: pas openen als je de knop weer verlaat en terugkomt
+                if (Shielded(Control.MousePosition)) { if (hoverOpen != null) hoverOpen.Stop(); return; }   // net een venster weggesprongen: pas openen als je de knop weer verlaat en terugkomt
                 if (hoverOpen == null)
                 {
                     hoverOpen = new System.Windows.Forms.Timer(); hoverOpen.Interval = 280;

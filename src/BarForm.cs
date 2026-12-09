@@ -415,12 +415,13 @@ namespace NexusPen
 
         // Klikschild: springt een venster net onder je muis weg (de timer naar het andere scherm), dan telt een tweede klik
         // op dezelfde plek vlak daarna niet. Anders kwam die klik op wat eronder lag terecht, zoals de bordknop.
-        public static DateTime ShieldUntil = DateTime.MinValue;
+        static int shieldUntil; static bool shieldUp;
         public static Point ShieldAt;
-        public static void RaiseShield() { ShieldAt = Control.MousePosition; ShieldUntil = DateTime.Now.AddMilliseconds(SystemInformation.DoubleClickTime + 300); }
+        public static void RaiseShield() { ShieldAt = Control.MousePosition; shieldUntil = Environment.TickCount + SystemInformation.DoubleClickTime + 300; shieldUp = true; }
         public static bool Shielded(Point screen)
         {
-            if (DateTime.Now > ShieldUntil) return false;
+            if (!shieldUp) return false;
+            if (Environment.TickCount - shieldUntil > 0) { shieldUp = false; return false; }
             Size d = SystemInformation.DoubleClickSize;
             return Math.Abs(screen.X - ShieldAt.X) <= d.Width * 3 && Math.Abs(screen.Y - ShieldAt.Y) <= d.Height * 3;
         }

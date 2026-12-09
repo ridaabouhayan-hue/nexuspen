@@ -226,7 +226,6 @@ namespace NexusPen
         public void ExitFull()
         {
             if (!full) return;
-            RaiseShield();
             full = false;
             baseS = Math.Max(1f, W.UiScaleAt(beforeFull));
             S = baseS * ov.Cfg.TimerZoom;
@@ -350,13 +349,13 @@ namespace NexusPen
                 scr.Paint = delegate(Graphics g, Item it, bool hv) { PaintBigButton(g, it, hv, "naarscherm", false); };
                 x += btn + gap;
             }
-            Item small = Add(new RectangleF(x, by, btn, btn), L.T("Weer klein (Esc)"), delegate { ExitFull(); });
+            Item small = Add(new RectangleF(x, by, btn, btn), L.T("Weer klein (Esc)"), delegate { RaiseShield(); ExitFull(); });
             small.Paint = delegate(Graphics g, Item it, bool hv) { PaintBigButton(g, it, hv, "volterug", false); };
             x += btn + gap;
             Item mute = Add(new RectangleF(x, by, btn, btn), L.T("Geluid aan of uit"), delegate { ov.Cfg.TimerMute = !ov.Cfg.TimerMute; if (ov.Cfg.TimerMute) TimerSound.Stop(); ov.Cfg.Save(); });
             mute.Paint = delegate(Graphics g, Item it, bool hv) { PaintBigButton(g, it, hv, ov.Cfg.TimerMute ? "geluiduit" : "geluid", false); };
             x += btn + gap;
-            Item close = Add(new RectangleF(x, by, btn, btn), L.T("Timer sluiten"), delegate { running = false; clock.Stop(); TimerSound.Stop(); ExitFull(); Hide(); });
+            Item close = Add(new RectangleF(x, by, btn, btn), L.T("Timer sluiten"), delegate { RaiseShield(); running = false; clock.Stop(); TimerSound.Stop(); ExitFull(); Hide(); });
             close.Paint = delegate(Graphics g, Item it, bool hv) { PaintBigButton(g, it, hv, "kruis", false); };
             ClientSize = new Size(fullScreen.Width, fullScreen.Height);
         }
