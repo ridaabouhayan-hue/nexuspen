@@ -99,7 +99,7 @@ namespace NexusPen
             foreach (Rectangle b in areas)
             {
                 float s = W.DpiScaleAt(new Point(vs.X + b.X + b.Width / 2, vs.Y + b.Y + b.Height / 2));
-                float margin = 120 * s, L0 = b.Left + margin, R0 = b.Right - margin;
+                float margin = 40 * s, L0 = b.Left + margin, R0 = b.Right - margin;   // lijnen lopen bijna tot de rand (was 120)
                 g.SetClip(b, CombineMode.Intersect);
                 using (Pen pb = new Pen(blue, 1.2f * s * Math.Max(1f, z * 0.8f)))
                 using (Pen pr = new Pen(red, 1.6f * s * Math.Max(1f, z * 0.8f)))
@@ -107,7 +107,7 @@ namespace NexusPen
                     if (Cfg.BoardBg == 1)
                     {
                         float step = 32 * s * z;
-                        float y0 = b.Top + 190 * s;
+                        float y0 = b.Top + 90 * s;   // bovenaan alleen ruimte voor een liggende werkbalk (was 190)
                         // heel ver ingezoomd: past er geen groep onder de balk, zet er dan een in het midden
                         if (y0 + step * 3 >= b.Bottom - 40 * s) y0 = b.Top + Math.Max(10 * s, (b.Height - step * 3) / 2);
                         for (float y = y0; y + step * 3 < b.Bottom - 10 * s; y += step * 5)
@@ -130,7 +130,7 @@ namespace NexusPen
                     else if (Cfg.BoardBg == 3)
                     {
                         float step = 44 * s * z;
-                        for (float y = b.Top + 150 * s; y < b.Bottom - 30 * s; y += step) g.DrawLine(pb, L0, y, R0, y);
+                        for (float y = b.Top + 80 * s; y < b.Bottom - 30 * s; y += step) g.DrawLine(pb, L0, y, R0, y);   // (was 150)
                     }
                 }
                 g.Restore(keep); keep = g.Save();

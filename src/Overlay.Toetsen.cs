@@ -424,7 +424,17 @@ namespace NexusPen
             if (KeyDown(0x12)) k |= Keys.Alt;
             KeyEventArgs e = new KeyEventArgs(k);
             Action a;
-            if (DrawMode) a = ShortcutAction(e, false);   // je tekent: alle sneltoetsen zijn van NexusPen
+            if (DrawMode)
+            {
+                // je tekent: de sneltoetsen zijn van NexusPen. Maar een losse letter of cijfer (zonder Ctrl of Alt) alleen als je muis
+                // boven je tekening staat: typ je in een ander programma (bijv. Teams op je andere scherm), dan zijn die letters van jou
+                if (!e.Control && !e.Alt)
+                {
+                    Point mp = Control.MousePosition;
+                    if (W.WindowFromPoint(new W.POINT(mp.X, mp.Y)) != overlayHwnd) return null;
+                }
+                a = ShortcutAction(e, false);
+            }
             else
             {
                 // je werkt in een ander programma: alleen als je dat aanzette, en alleen Ctrl+Shift + letter of cijfer

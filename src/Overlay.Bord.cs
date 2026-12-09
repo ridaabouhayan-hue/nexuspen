@@ -36,7 +36,18 @@ namespace NexusPen
             if (switching) LoadHist();
             if (b != Board.None) Cfg.LastBoard = (int)b;   // de bordknop opent de volgende keer dit bord
             strokes = b == Board.None ? screenStrokes : pages[pageIndex];
-            if (byUser) Usage.Log("bord", b.ToString(), "");
+            if (byUser)
+            {
+                // waardoor ging het bord open of dicht? (de naam van de handeling in NexusPen, nooit iets van je scherm)
+                string via = "";
+                try
+                {
+                    System.Diagnostics.StackTrace st = new System.Diagnostics.StackTrace(1, false);
+                    for (int i = 0; i < Math.Min(4, st.FrameCount); i++) { System.Reflection.MethodBase mb = st.GetFrame(i).GetMethod(); if (mb != null) via += (via.Length > 0 ? " < " : "") + mb.Name; }
+                }
+                catch { }
+                Usage.Log("bord", b.ToString(), via);
+            }
             // een bord kiezen zet geen tekengereedschap aan: je komt op Selecteren en kiest zelf wat je nodig hebt
             if (byUser && b != Board.None && !DrawMode) SetTool(Tool.Select);
             Rebuild();

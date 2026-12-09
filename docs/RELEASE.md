@@ -1,13 +1,18 @@
-NexusPen 1.3.32 for Windows 10 and 11.
+NexusPen 1.3.33 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.3.32**
+**New in 1.3.33**
+- **Smaller margins for board lines:** handwriting lines, lines and grids run almost to the edge of the board, with much less empty space at the top.
+- **No board opening by itself:** with shortcuts set to single letters, a letter you type in another program (for example a chat on your other screen) while the pen is on no longer counts as a NexusPen shortcut. Single-letter shortcuts only work when your mouse is over your drawing.
+- To find any remaining cause, NexusPen now notes (locally, in your usage data) which action opened or closed the board.
+
+**Also in 1.3.32**
 - **Thickness and size no longer mix up:** when you select a line or shape, the small bar shows **Thickness** (minus, number, plus) and, separately, two buttons to make the shape itself smaller or bigger. Before, the number was the thickness while minus and plus changed the size. Text and stamps keep one size control.
 - **Mouse wheel on a selection:** with something selected, the wheel changes what you selected: the thickness of a line or shape, or the size of text and stamps.
 - The right-click menu of the shapes now also has Thin, Normal, Thick and Extra thick, just like the pen.
 
-**Also in 1.3.31**
+**Earlier: 1.3.31**
 - **Pen size with the mouse wheel works again:** Windows sent the scroll wheel to the program that had the keyboard, so only text (which has the keyboard while you type) got bigger or smaller. NexusPen now catches the wheel itself while you draw over its layer, for every tool, also with mouse software such as Logitech. Ctrl+wheel still zooms on a board. Over the toolbar or another program, and whenever you are not drawing, the wheel works as usual. On some touchpads two-finger scrolling may still go to the program underneath; let us know if that happens.
 - With shortcuts set to Off, NexusPen no longer looks at your keyboard at all.
 
