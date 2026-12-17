@@ -178,9 +178,10 @@ namespace NexusPen
                                 StartBand(new PointF(280, 280), false); bandTo = new PointF(420, 400); FinishBand();
                                 bool picked = GroupCount == 2 && groupSet.Contains(ga) && groupSet.Contains(gb);
                                 int u0 = undo.Count;
-                                StartGroupLift(); bool liftOk = lifted && groupSprite != null; groupMoving = true; gdx = 50; gdy = 20; EndGroupLift();
+                                RectangleF gb0 = GroupBounds(); StartGroupLift(); bool liftOk = lifted && groupSprite != null; groupMoving = true; gdx = 50; gdy = 20; EndGroupLift();
                                 RectangleF gbx = GroupBounds();
-                                bool movedOk = group != null && Math.Abs(gbx.X - 350) < 1 && Math.Abs(gbx.Y - 320) < 1 && undo.Count == u0 + 1 && !lifted;
+                                bool movedOk = group != null && Math.Abs(gbx.X - gb0.X - 50) < 1 && Math.Abs(gbx.Y - gb0.Y - 20) < 1 && undo.Count == u0 + 1 && !lifted;
+                                if (!movedOk) Console.WriteLine("Groep verplaatst: van " + gb0 + " naar " + gbx + ", stappen " + (undo.Count - u0) + ", opgetild " + lifted + ", groep " + (group != null));
                                 float wBefore = GroupBounds().Width; ScaleGroupStep(2f); bool scaledOk = Math.Abs(GroupBounds().Width - wBefore * 2) < 1.5f;
                                 SelectAll(); bool allOk = GroupCount == strokes.Count;
                                 Undo(); Undo(); bool undoOk = Render.Bounds(strokes[strokes.IndexOf(ga) >= 0 ? strokes.IndexOf(ga) : 0]).X < 305;
