@@ -756,6 +756,67 @@ namespace NexusPen
             }
         }
 
+        // Dekkende afbeelding (zonder doorzichtige stukjes) rij voor rij rechtstreeks in het beeldgeheugen zetten.
+        // false = kan niet (doorzichtig, andere grootte zonder kopie, of bezet): dan gewoon tekenen.
+        static readonly Dictionary<string, bool> opaqueKnown = new Dictionary<string, bool>();
+        public static bool BlitOpaqueImage(Stroke s, IntPtr dst, int dstStride, int dstW, int dstH, Rectangle clip)
+        {
+            if (QuickImages || dst == IntPtr.Zero) return false;
+            try
+            {
+                RectangleF r = Bounds(s);
+                int w = (int)Math.Round(r.Width), h = (int)Math.Round(r.Height);
+                if (w < 1 || h < 1) return false;
+                Bitmap b = ImageStore.Get(s.Text);
+                if (b == null) return false;
+                lock (scaled)
+                {
+                    bool trueSize = Math.Abs(r.Width - b.Width) < 0.5f && Math.Abs(r.Height - b.Height) < 0.5f;
+                    Bitmap src = trueSize ? b : ScaledCopy(s.Text, b, w, h);
+                    if (src == null || src.Width != w || src.Height != h) return false;
+                    string key = s.Text + "|" + w + "x" + h;
+                    bool opaque;
+                    if (!opaqueKnown.TryGetValue(key, out opaque))
+                    {
+                        opaque = IsOpaque(src);
+                        if (opaqueKnown.Count > 64) opaqueKnown.Clear();
+                        opaqueKnown[key] = opaque;
+                    }
+                    if (!opaque) return false;
+                    Rectangle dest = new Rectangle((int)Math.Round(r.X), (int)Math.Round(r.Y), w, h);
+                    Rectangle part = dest; part.Intersect(clip); part.Intersect(new Rectangle(0, 0, dstW, dstH));
+                    if (part.Width <= 0 || part.Height <= 0) return true;   // niets te zien hier: klaar
+                    BitmapData bd = src.LockBits(new Rectangle(part.X - dest.X, part.Y - dest.Y, part.Width, part.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+                    try
+                    {
+                        long rowBytes = (long)part.Width * 4;
+                        for (int y = 0; y < part.Height; y++)
+                            W.CopyMemory(new IntPtr(dst.ToInt64() + (long)(part.Y + y) * dstStride + part.X * 4L),
+                                new IntPtr(bd.Scan0.ToInt64() + (long)y * bd.Stride), new UIntPtr((ulong)rowBytes));
+                    }
+                    finally { src.UnlockBits(bd); }
+                    return true;
+                }
+            }
+            catch { return false; }   // bijv. de afbeelding is net elders in gebruik: dan gewoon tekenen
+        }
+
+        static bool IsOpaque(Bitmap b)
+        {
+            BitmapData bd = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+            try
+            {
+                int[] row = new int[b.Width];
+                for (int y = 0; y < b.Height; y++)
+                {
+                    Marshal.Copy(new IntPtr(bd.Scan0.ToInt64() + (long)y * bd.Stride), row, 0, row.Length);
+                    for (int x = 0; x < row.Length; x++) if ((row[x] >> 24 & 0xFF) != 0xFF) return false;
+                }
+                return true;
+            }
+            finally { b.UnlockBits(bd); }
+        }
+
         // Aan tijdens het groter of kleiner maken van een afbeelding: dan snel tekenen in plaats van mooi
         public static bool QuickImages;
 

@@ -1,8 +1,12 @@
-NexusPen 1.5.1 for Windows 10 and 11.
+NexusPen 1.5.2 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.5.1**
+**New in 1.5.2**
+- **No more trail of corner marks:** moving or resizing a selection (an image, line, shape or text) could leave small white corner marks behind. The area NexusPen refreshes was a little too tight for the corner handles; it is now wide enough.
+- **Dragging images is much faster:** most images (screenshots and photos) have no transparent parts. NexusPen now copies such an image straight into the picture row by row, instead of drawing it again on every mouse move. Images with transparent parts are drawn as before.
+
+**Also in 1.5.1**
 - **Smooth images:** moving an image no longer stutters. NexusPen now makes one sharp copy at the right size and only slides that around. While you resize an image it shows a quick preview, and the moment you let go it is razor sharp again.
 - **Delete works again on a selection:** Delete (or Backspace) removes the image, line, shape or text you selected, and the arrow keys move it. This now also works with shortcuts set to Off. A missed key release while typing could make NexusPen ignore every later Delete; that can no longer happen. With your mouse over another program, Delete stays with that program.
 

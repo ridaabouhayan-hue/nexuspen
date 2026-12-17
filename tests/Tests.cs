@@ -271,6 +271,16 @@ static class Tests {
           Color c = b.GetPixel(50, 40);
           Check(c.G > 150 && c.R < 60 && b.GetPixel(110, 90).A == 0, "Afbeelding wordt getekend in zijn vlak (" + c + ")");
         }
+        if (Environment.OSVersion.Platform == PlatformID.Win32NT) {   // rechtstreeks kopieren gebruikt Windows zelf
+          int bw = 120, bh = 100;
+          IntPtr buf = System.Runtime.InteropServices.Marshal.AllocHGlobal(bw * bh * 4);
+          try {
+            for (int i = 0; i < bw * bh; i++) System.Runtime.InteropServices.Marshal.WriteInt32(buf, i * 4, 0);
+            bool ok = Render.BlitOpaqueImage(im, buf, bw * 4, bw, bh, new Rectangle(0, 0, 60, 100));
+            int inside = System.Runtime.InteropServices.Marshal.ReadInt32(buf, (40 * bw + 50) * 4), cut = System.Runtime.InteropServices.Marshal.ReadInt32(buf, (40 * bw + 70) * 4);
+            Check(ok && ((inside >> 24) & 0xFF) == 255 && ((inside >> 8) & 0xFF) > 150 && cut == 0, "Dekkende afbeelding wordt rechtstreeks gekopieerd, alleen binnen het stuk dat ververst wordt");
+          } finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(buf); }
+        }
         string iPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_afbeelding.dat");
         StrokeStore.Save(new List<Stroke>{im}, iPath); var il = StrokeStore.Load(iPath);
         Check(il.Count == 1 && il[0].Tool == Tool.Image && il[0].Text == id && ImageStore.Get(id) != null, "Afbeelding blijft bewaard en laadt weer");

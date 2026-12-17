@@ -643,7 +643,7 @@ namespace NexusPen
             foreach (Stroke s in fading) if (Animating(s, false, nowT)) transient = U(transient, StrokeBounds(s));
             if (selected != null)
             {
-                RectangleF sb = SelectionBox(); sb.Inflate(3, 3);
+                RectangleF sb = SelectionBox(); sb.Inflate(8, 8);   // de hoekjes steken 5 buiten het kader uit: ruim genoeg, anders blijft er een spoor achter
                 transient = U(transient, U(Clip(sb), StrokeBounds(selected)));
             }
             bool focus = FocusOn;
@@ -660,6 +660,14 @@ namespace NexusPen
             if (area.Width <= 0 || area.Height <= 0) { inputAt = -1; return; }
 
             CopyFromCommitted(area);
+            // een dekkende afbeelding die je versleept: rechtstreeks in het beeld kopieren (veel sneller dan tekenen)
+            bool blitted = false;
+            if (selected != null && lifted && selected.Tool == Tool.Image && !resizing)
+            {
+                Rectangle clip = area, act = ActiveArea();
+                if (act.Width > 0) clip.Intersect(act);
+                blitted = Render.BlitOpaqueImage(selected, bits, w * 4, w, h, clip);
+            }
             if ((transient.Width > 0 && transient.Height > 0) || focus || current != null)
             {
                 using (Graphics g = Graphics.FromImage(frame))
@@ -689,7 +697,7 @@ namespace NexusPen
                     }
                     if (selected != null)
                     {
-                        if (lifted) SafeDraw(g, selected, 1f);
+                        if (lifted && !blitted) SafeDraw(g, selected, 1f);
                         DrawSelection(g);
                     }
                     if (typing != null) DrawTyping(g);
