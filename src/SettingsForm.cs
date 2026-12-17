@@ -89,7 +89,7 @@ namespace NexusPen
         }
 
         // ---- ontwerpmaten op een plek (in punten, keer S)
-        const float RowH = 52, RowH2 = 70;       // regel met een of twee regels uitleg
+        const float RowH = 52;                   // regel met een regel uitleg (elke regel uitleg meer: 18 erbij)
         const float RowPad = 10;                 // tekst en knoppen staan 10 van de rand van een regel
         const float TitlePx = 14, SubPx = 12;    // titel en uitleg van een regel
         const float SegW = 340;                  // keuzeknoppen: allemaal even breed en rechts uitgelijnd
@@ -183,6 +183,19 @@ namespace NexusPen
         {
             using (Font f = F(px, bold)) return TextRenderer.MeasureText(text ?? "", f, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width;
         }
+
+        // Hoeveel regels heeft de uitleg nodig in deze breedte (hoogstens drie), en hoe hoog wordt de regel dan
+        int SubLines(string text, float width)
+        {
+            if (string.IsNullOrEmpty(text)) return 0;
+            using (Font f = F(SubPx, false))
+            {
+                int h = TextRenderer.MeasureText(text, f, new Size(Math.Max(1, (int)width), int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak).Height;
+                int one = TextRenderer.MeasureText("Ag", f).Height;
+                return Math.Max(1, Math.Min(3, (int)Math.Round(h / (float)Math.Max(1, one))));
+            }
+        }
+        float RowHeight(int lines) { return (lines <= 1 ? RowH : RowH + (lines - 1) * 18) * S; }
 
         Item Add(RectangleF r, string tipText, Action click, Action<Graphics, Item, bool> paint)
         {
@@ -286,14 +299,14 @@ namespace NexusPen
         {
             float x = contentX, w = contentW;
             float textW = w - (2 * RowPad + SwitchW + 30) * S;
-            bool twoLines = sub != null && Measure(sub, SubPx, false) > textW;
-            float h = (twoLines ? RowH2 : RowH) * S;
+            int lines = SubLines(sub, textW);
+            float h = RowHeight(lines);
             Item it = Add(new RectangleF(x, y, w, h), null, delegate { set(!get()); Changed(); }, delegate(Graphics g, Item item, bool hv)
             {
                 Theme t = T;
                 if (hv) RoundFill(g, item.R, t.Hover, 8);
                 Txt(g, title, new RectangleF(item.R.X + RowPad * S, item.R.Y + (sub != null ? 7 : 16) * S, textW, 20 * S), t.Text, TitlePx, true, StringAlignment.Near, false);
-                if (sub != null) Txt(g, sub, new RectangleF(item.R.X + RowPad * S, item.R.Y + 27 * S, textW, (twoLines ? 36 : 18) * S), t.Muted, SubPx, false, StringAlignment.Near, twoLines);
+                if (sub != null) Txt(g, sub, new RectangleF(item.R.X + RowPad * S, item.R.Y + 27 * S, textW, lines * 18 * S), t.Muted, SubPx, false, StringAlignment.Near, lines > 1);
                 DrawSwitch(g, new RectangleF(item.R.Right - (RowPad + SwitchW) * S, item.R.Y + (h - SwitchH * S) / 2, SwitchW * S, SwitchH * S), get());
             });
             Later(delegate(Graphics g) { using (SolidBrush b = new SolidBrush(T.Sep)) g.FillRectangle(b, x, y + h, w, 1 * S); });
@@ -314,27 +327,40 @@ namespace NexusPen
         float Segments(float y, string title, string sub, string[] options, Func<int> get, Action<int> set)
         {
             float x = contentX, w = contentW, h = RowH * S;
-            float optW = 0;
-            foreach (string o in options) optW = Math.Max(optW, Measure(o, 12, true) + 24 * S);
-            // alle rijen even breed (dan staan ze onder elkaar netjes in een kolom); alleen breder als de woorden niet passen
-            float boxW = Math.Max(SegW * S, optW * options.Length + 6 * S);
-            optW = (boxW - 6 * S) / options.Length;
+            // alle rijen even breed, dan staan ze onder elkaar netjes in een kolom
+            float[] need = new float[options.Length];
+            float maxW = 0, sum = 0;
+            for (int i = 0; i < options.Length; i++) { need[i] = Measure(options[i], 12, true) + 24 * S; maxW = Math.Max(maxW, need[i]); sum += need[i]; }
+            float inner = SegW * S - 6 * S;
+            float[] optWs = new float[options.Length];
+            if (maxW * options.Length <= inner) for (int i = 0; i < options.Length; i++) optWs[i] = inner / options.Length;   // past: allemaal even breed
+            else
+            {
+                // lange woorden: elke knop zo breed als zijn woord, de rest van de ruimte eerlijk verdeeld
+                inner = Math.Max(inner, sum);
+                for (int i = 0; i < options.Length; i++) optWs[i] = need[i] + (inner - sum) / options.Length;
+            }
+            float boxW = inner + 6 * S;
             float boxX = x + w - boxW - RowPad * S;
-            bool twoLines = sub != null && Measure(sub, SubPx, false) > boxX - x - 24 * S;
-            if (twoLines) h = RowH2 * S;
+            int lines = SubLines(sub, boxX - x - 24 * S);
+            h = RowHeight(lines);
             float boxY = y + (h - SegH * S) / 2;
             Later(delegate(Graphics g)
             {
                 Txt(g, title, new RectangleF(x + RowPad * S, y + (sub != null ? 7 : 16) * S, boxX - x - 20 * S, 20 * S), T.Text, TitlePx, true, StringAlignment.Near, false);
-                if (sub != null) Txt(g, sub, new RectangleF(x + RowPad * S, y + 27 * S, boxX - x - 20 * S, (twoLines ? 36 : 18) * S), T.Muted, SubPx, false, StringAlignment.Near, twoLines);
+                if (sub != null) Txt(g, sub, new RectangleF(x + RowPad * S, y + 27 * S, boxX - x - 20 * S, lines * 18 * S), T.Muted, SubPx, false, StringAlignment.Near, lines > 1);
                 RoundFill(g, new RectangleF(boxX, boxY, boxW, SegH * S), Field, 9);
                 using (SolidBrush b = new SolidBrush(T.Sep)) g.FillRectangle(b, x, y + h, w, 1 * S);
             });
             Mark(y + h);
+            float ox = boxX + 3 * S;
             for (int i = 0; i < options.Length; i++)
             {
                 int idx = i;
-                Add(new RectangleF(boxX + 3 * S + i * optW, boxY + 3 * S, optW, 28 * S), null, delegate { set(idx); Changed(); }, delegate(Graphics g, Item it, bool hv)
+                float optW = optWs[i];
+                RectangleF orr = new RectangleF(ox, boxY + 3 * S, optW, 28 * S);
+                ox += optW;
+                Add(orr, null, delegate { set(idx); Changed(); }, delegate(Graphics g, Item it, bool hv)
                 {
                     Theme t = T;
                     bool on = get() == idx;
@@ -1548,12 +1574,12 @@ namespace NexusPen
         {
             float x = contentX, w = contentW;
             float bw = Measure(button, 13, true) + 30 * S;
-            bool twoLines = Measure(sub, SubPx, false) > w - bw - 40 * S;
-            float h = (twoLines ? RowH2 : RowH) * S;
+            int lines = SubLines(sub, w - bw - 40 * S);
+            float h = RowHeight(lines);
             Later(delegate(Graphics g)
             {
                 Txt(g, title, new RectangleF(x + RowPad * S, y + 7 * S, w - bw - 40 * S, 20 * S), T.Text, TitlePx, true, StringAlignment.Near, false);
-                Txt(g, sub, new RectangleF(x + RowPad * S, y + 27 * S, w - bw - 40 * S, (twoLines ? 36 : 18) * S), T.Muted, SubPx, false, StringAlignment.Near, twoLines);
+                Txt(g, sub, new RectangleF(x + RowPad * S, y + 27 * S, w - bw - 40 * S, lines * 18 * S), T.Muted, SubPx, false, StringAlignment.Near, lines > 1);
                 using (SolidBrush b = new SolidBrush(T.Sep)) g.FillRectangle(b, x, y + h, w, 1 * S);
             });
             Mark(y + h);
