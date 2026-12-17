@@ -478,6 +478,7 @@ namespace NexusPen
             Overlay o = ov;
             float pad = 6 * S, sw = 26 * S, d = 18 * S, h = 30 * S;
             float x = pad + 2 * S;
+            if (o.GroupCount > 0) { BuildGroup(o, pad, h, x); return; }
             // de eerste zes kleuren uit jouw lijst (je meest gebruikte), plus een knop voor een andere kleur
             Color[] cols = o.Colors;
             bool img = o.SelectionIsImage;   // een afbeelding heeft geen kleur: dan geen kleurbolletjes
@@ -559,6 +560,33 @@ namespace NexusPen
             x += TextButton(x, pad, h, "achter", L.T("Naar achteren"), L.T("Onder de andere dingen leggen"), delegate { o.SendSelectedToBack(); }) + 2 * S;
             barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
             Item del = Add(new RectangleF(x, pad, h, h), L.T("Verwijderen") + "  (Delete)", delegate { o.DeleteSelected(); });
+            del.Paint = delegate(Graphics g, Item item, bool hv)
+            {
+                if (hv) using (SolidBrush b = new SolidBrush(T.Hover)) using (GraphicsPath gp = Svg.RoundRect(item.R, 8 * S)) g.FillPath(b, gp);
+                Icons.Draw(g, "prullenbak", item.R, 18 * S, ColorTranslator.FromHtml("#EF4444"), 2f);
+            };
+            x += h + pad + 2 * S;
+            ClientSize = new Size((int)x, (int)(h + pad * 2));
+        }
+
+        // Meerdere dingen tegelijk: hoeveel, samen kleiner of groter, en dezelfde knoppen als bij een ding
+        void BuildGroup(Overlay o, float pad, float h, float x)
+        {
+            string count = L.F("{0} dingen", o.GroupCount);
+            float lw = TextWidth(count, 12) + 12 * S;
+            Item lab = Add(new RectangleF(x, pad, lw, h), null, null);
+            lab.Inert = true;
+            lab.Paint = delegate(Graphics g, Item item, bool hv) { Label(g, count, item.R, T.Text, 12, true, StringAlignment.Near); };
+            x += lw;
+            barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
+            Button(new RectangleF(x, pad, h, h), "min", L.T("Alles kleiner"), delegate { o.ScaleGroupStep(1 / 1.12f); Invalidate(); }, null, null); x += h + 2 * S;
+            Button(new RectangleF(x, pad, h, h), "plus", L.T("Alles groter"), delegate { o.ScaleGroupStep(1.12f); Invalidate(); }, null, null); x += h;
+            barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
+            x += TextButton(x, pad, h, "dupliceer", L.T("Kopie"), Shortcuts.Tip(L.T("Kopie maken"), "kopie"), delegate { o.DuplicateSelected(); }) + 4 * S;
+            x += TextButton(x, pad, h, "voren", L.T("Naar voren"), L.T("Over de andere dingen heen leggen"), delegate { o.BringSelectedToFront(); }) + 4 * S;
+            x += TextButton(x, pad, h, "achter", L.T("Naar achteren"), L.T("Onder de andere dingen leggen"), delegate { o.SendSelectedToBack(); }) + 2 * S;
+            barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
+            Item del = Add(new RectangleF(x, pad, h, h), L.T("Alles verwijderen") + "  (Delete)", delegate { o.DeleteSelected(); });
             del.Paint = delegate(Graphics g, Item item, bool hv)
             {
                 if (hv) using (SolidBrush b = new SolidBrush(T.Hover)) using (GraphicsPath gp = Svg.RoundRect(item.R, 8 * S)) g.FillPath(b, gp);

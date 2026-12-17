@@ -152,6 +152,22 @@ namespace NexusPen
                             if ((DateTime.Now - lastZoomLog).TotalSeconds > 2) { lastZoomLog = DateTime.Now; Usage.Log("bord", "zoom", "sneltoets"); }
                         };
                 }
+                // Ctrl+A: alles selecteren (alleen als je muis boven NexusPen staat: anders is het van je eigen programma)
+                if (e.Control && !e.Shift && !e.Alt && e.KeyCode == Keys.A && typing == null && DrawMode && StrokesVisible && strokes.Count > 0)
+                {
+                    Point amp = Control.MousePosition;
+                    IntPtr aUnder = W.WindowFromPoint(new W.POINT(amp.X, amp.Y));
+                    if (aUnder == overlayHwnd || IsOurs(aUnder)) return delegate { SelectAll(); };
+                }
+                // een groep: schuiven met de pijltjes, Delete = alles weg
+                if (group != null && !GroupLifting && !e.Control && !e.Alt)
+                {
+                    float gstep = e.Shift ? 10 : 1;
+                    float gx = e.KeyCode == Keys.Left ? -gstep : e.KeyCode == Keys.Right ? gstep : 0;
+                    float gy = e.KeyCode == Keys.Up ? -gstep : e.KeyCode == Keys.Down ? gstep : 0;
+                    if (gx != 0 || gy != 0) return delegate { if (group != null) NudgeGroup(gx, gy); };
+                    if (e.KeyCode == Keys.Delete || e.KeyCode == Keys.Back) return delegate { if (group != null) DeleteGroup(); };
+                }
                 if (selected != null && !dragging && !e.Control && !e.Alt)
                 {
                     float step = e.Shift ? 10 : 1;
@@ -265,7 +281,7 @@ namespace NexusPen
 
         // de draad laten weten dat er iets veranderd is (tekenen aan of uit, sneltoetsen aan of uit)
         // Sneltoetsen uit: dan kijkt NexusPen niet naar je toetsenbord, behalve als er iets geselecteerd is (voor Delete en de pijltjes)
-        bool WantKeys { get { return Cfg.ShortcutMode != 2 || selected != null; } }
+        bool WantKeys { get { return Cfg.ShortcutMode != 2 || selected != null || group != null; } }
 
         void PokeHooks()
         {
@@ -427,7 +443,7 @@ namespace NexusPen
             {
                 // sneltoetsen uit: alleen Delete, Backspace en de pijltjes voor wat je geselecteerd hebt
                 bool selKey = vk == 0x2E || vk == 0x08 || (vk >= 0x25 && vk <= 0x28);
-                if (!selKey || selected == null || !DrawMode) return null;
+                if (!selKey || (selected == null && group == null) || !DrawMode) return null;
             }
             if ((vk >= 0x10 && vk <= 0x12) || (vk >= 0xA0 && vk <= 0xA5) || vk == 0x5B || vk == 0x5C || vk == 0x1B) return null;   // Ctrl, Shift, Alt, Windows, Esc
             if (KeyDown(0x5B) || KeyDown(0x5C)) return null;   // Windows-toets erbij: altijd van Windows

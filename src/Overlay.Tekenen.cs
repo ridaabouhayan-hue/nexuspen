@@ -33,7 +33,7 @@ namespace NexusPen
                 if (DrawMode && BoardMode != Board.None) DrawBoard(g);
                 if (ShowStrokesNow)
                     foreach (Stroke s in strokes)
-                        if (!(lifted && s == selected)) SafeDraw(g, s, 1f);
+                        if (!IsLifted(s)) SafeDraw(g, s, 1f);
             }
             fullDirty = true;
             dirty = true;
@@ -56,7 +56,7 @@ namespace NexusPen
                 if (DrawMode && BoardMode != Board.None) DrawBoard(g);
                 if (ShowStrokesNow)
                     foreach (Stroke s in strokes)
-                        if (!(lifted && s == selected) && StrokeBounds(s).IntersectsWith(r)) SafeDraw(g, s, 1f);
+                        if (!IsLifted(s) && StrokeBounds(s).IntersectsWith(r)) SafeDraw(g, s, 1f);
             }
             pendingDirty = U(pendingDirty, r);
             dirty = true;
@@ -224,6 +224,7 @@ namespace NexusPen
 
         RectangleF SelectionBox()
         {
+            if (group != null) return GroupBox();
             RectangleF r = Render.Bounds(selected);
             r.Inflate(7, 7);
             return r;
@@ -325,6 +326,7 @@ namespace NexusPen
                 if (!dirty) foreach (Stroke s in fading) if (Animating(s, false, now)) { dirty = true; break; }
             }
             if (wheelScaling && (DateTime.Now - wheelScaleAt).TotalMilliseconds > 350) EndWheelScaling(true);
+            if (groupWheeling && (DateTime.Now - gWheelAt).TotalMilliseconds > 350) EndGroupLift();
             if (dirty) RenderFrame();
 
             // Esc werkt altijd, ook als de tekenlaag niet het actieve venster is
@@ -343,7 +345,7 @@ namespace NexusPen
                 DropTapDot("Esc");
                 // Esc: eerst de selectie weg, dan een gewone wijzer, dan het bord dicht (net als op de bordknop klikken).
                 // Alles verbergen gaat alleen met inklappen (het logo), alles weghalen alleen met de prullenbak.
-                if (selected != null) Deselect();
+                if (selected != null || group != null || banding) Deselect();
                 else if (CurrentTool != Tool.Mouse) SetTool(Tool.Mouse);
                 else if (BoardMode != Board.None) CloseBoard();
             }
@@ -549,6 +551,7 @@ namespace NexusPen
                 erasing = false;
                 dragging = false; quietMove = false;
                 wheelScaling = false; Render.QuickImages = false;
+                StopGroupLift(); group = null; groupSet.Clear(); banding = false;
                 lifted = false;
                 Rebuild();
                 RenderFrame();
@@ -599,7 +602,7 @@ namespace NexusPen
         {
             dirty = true;
             // aan een hoekje slepen: hooguit 60 keer per seconde (sneller zie je niet, en de muis hoeft dan nooit te wachten); de klok tekent de rest
-            if (perfForceRender || Perf.Now - lastRenderAt >= (resizing || wheelScaling ? 16 : 4)) RenderFrame();
+            if (perfForceRender || Perf.Now - lastRenderAt >= (resizing || wheelScaling || GroupLifting ? 16 : 4)) RenderFrame();
         }
 
         // Is deze laser- of vervaaglijn net nieuw of aan het verdwijnen? In de wachttijd ertussen staat hij al
@@ -649,6 +652,13 @@ namespace NexusPen
                 RectangleF sb = SelectionBox(); sb.Inflate(8, 8);   // de hoekjes steken 5 buiten het kader uit: ruim genoeg, anders blijft er een spoor achter
                 transient = U(transient, U(Clip(sb), StrokeBounds(selected)));
             }
+            if (group != null)
+            {
+                RectangleF gb = SelectionBox(); gb.Inflate(8, 8);
+                transient = U(transient, Clip(gb));
+                if (lifted && groupSprite != null) { RectangleF sr = Tf(gSpriteRect); sr.Inflate(2, 2); transient = U(transient, Clip(sr)); }
+            }
+            if (banding) transient = U(transient, Clip(RectangleF.Inflate(BandRect(), 4, 4)));
             bool focus = FocusOn;
             if (focus) transient = U(transient, Clip(FocusRect()));
             if (typing != null) transient = U(transient, TypingArea(typing));
@@ -677,6 +687,15 @@ namespace NexusPen
                     Rectangle dest = new Rectangle((int)Math.Round(rb.X), (int)Math.Round(rb.Y), Math.Max(1, (int)Math.Round(rb.Width)), Math.Max(1, (int)Math.Round(rb.Height)));
                     try { blitted = resizeStretch.Draw(memDC, dest, clip); } catch (Exception ex) { Quiet("Snel vergroten tekenen", ex); StopQuickStretch(); }
                 }
+            }
+            if (group != null && lifted && groupSprite != null)
+            {
+                // de opgetilde groep: Windows verschuift of rekt het plaatje (soepel)
+                Rectangle clip = area, act = ActiveArea();
+                if (act.Width > 0) clip.Intersect(act);
+                RectangleF sr = Tf(gSpriteRect);
+                Rectangle dest = new Rectangle((int)Math.Round(sr.X), (int)Math.Round(sr.Y), Math.Max(1, (int)Math.Round(sr.Width)), Math.Max(1, (int)Math.Round(sr.Height)));
+                try { groupSprite.Draw(memDC, dest, clip); } catch (Exception ex) { Quiet("Groep tekenen", ex); }
             }
             if ((transient.Width > 0 && transient.Height > 0) || focus || current != null)
             {
@@ -710,6 +729,8 @@ namespace NexusPen
                         if (lifted && !blitted) SafeDraw(g, selected, 1f);
                         DrawSelection(g);
                     }
+                    else if (group != null) DrawSelection(g);
+                    if (banding) DrawBand(g);
                     if (typing != null) DrawTyping(g);
                     if (focus) DrawFocus(g, area);
                 }

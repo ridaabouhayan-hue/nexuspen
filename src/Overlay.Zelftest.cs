@@ -166,6 +166,32 @@ namespace NexusPen
                                 if (keepDraw) SetTool(keepTool); else SetTool(Tool.Mouse);
                                 Rebuild();
                             }
+                            // meerdere dingen: een gebied trekken pakt wat er helemaal in valt, samen verplaatsen en groter maken is een stap bij Ongedaan maken
+                            {
+                                Tool keepTool2 = CurrentTool; bool keepDraw2 = DrawMode;
+                                List<List<Stroke>> keepUndo2 = new List<List<Stroke>>(undo), keepRedo2 = new List<List<Stroke>>(redo); List<Stroke> keepStrokes2 = new List<Stroke>(strokes);
+                                SetTool(Tool.Select);
+                                Stroke ga = new Stroke(); ga.Tool = Tool.Pen; ga.Color = Color.Red; ga.Width = 4; ga.Pts.Add(new PointF(300, 300)); ga.Pts.Add(new PointF(360, 330));
+                                Stroke gb = new Stroke(); gb.Tool = Tool.Rect; gb.Color = Color.Blue; gb.Width = 4; gb.Pts.Add(new PointF(320, 340)); gb.Pts.Add(new PointF(400, 380));
+                                Stroke gc = new Stroke(); gc.Tool = Tool.Pen; gc.Color = Color.Green; gc.Width = 4; gc.Pts.Add(new PointF(900, 300)); gc.Pts.Add(new PointF(950, 320));
+                                strokes.Add(ga); strokes.Add(gb); strokes.Add(gc); Rebuild();
+                                StartBand(new PointF(280, 280), false); bandTo = new PointF(420, 400); FinishBand();
+                                bool picked = GroupCount == 2 && groupSet.Contains(ga) && groupSet.Contains(gb);
+                                int u0 = undo.Count;
+                                StartGroupLift(); bool liftOk = lifted && groupSprite != null; groupMoving = true; gdx = 50; gdy = 20; EndGroupLift();
+                                RectangleF gbx = GroupBounds();
+                                bool movedOk = group != null && Math.Abs(gbx.X - 350) < 1 && Math.Abs(gbx.Y - 320) < 1 && undo.Count == u0 + 1 && !lifted;
+                                float wBefore = GroupBounds().Width; ScaleGroupStep(2f); bool scaledOk = Math.Abs(GroupBounds().Width - wBefore * 2) < 1.5f;
+                                SelectAll(); bool allOk = GroupCount == strokes.Count;
+                                Undo(); Undo(); bool undoOk = Render.Bounds(strokes[strokes.IndexOf(ga) >= 0 ? strokes.IndexOf(ga) : 0]).X < 305;
+                                Console.WriteLine("Meerdere dingen: gebied " + picked + ", opgetild " + liftOk + ", samen verplaatst " + movedOk + ", samen groter " + scaledOk + ", alles " + allOk + ", ongedaan " + undoOk);
+                                if (!(picked && liftOk && movedOk && scaledOk && allOk && undoOk)) { Program.SelfTestErrors++; Console.Error.WriteLine("Meerdere dingen selecteren werkt niet goed"); }
+                                Deselect();
+                                strokes.Clear(); strokes.AddRange(keepStrokes2); StoreActive();
+                                undo.Clear(); undo.AddRange(keepUndo2); redo.Clear(); redo.AddRange(keepRedo2);
+                                if (keepDraw2) SetTool(keepTool2); else SetTool(Tool.Mouse);
+                                Rebuild();
+                            }
                             {
                                 // Opnieuw blijft bewaard als je van pagina wisselt of het bord dicht en weer open doet
                                 SetBoard(Board.White);

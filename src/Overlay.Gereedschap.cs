@@ -387,6 +387,16 @@ namespace NexusPen
                 return;
             }
             if (!Cfg.WheelWidth) return;
+            // meerdere dingen geselecteerd: het wiel maakt alles samen groter of kleiner
+            if (DrawMode && CurrentTool == Tool.Select && group != null && typing == null && !groupMoving && !groupResizing)
+            {
+                if (Math.Sign(delta) != Math.Sign(wheelAcc)) wheelAcc = 0;
+                wheelAcc += delta;
+                if (Math.Abs(wheelAcc) < 120) return;
+                int gd = wheelAcc; wheelAcc = 0;
+                WheelScaleGroup(gd > 0 ? 1.08f : 1 / 1.08f);
+                return;
+            }
             // iets geselecteerd: het wiel werkt op wat je vasthebt (lijn of vorm: de dikte; tekst of stempel: de grootte)
             if (DrawMode && CurrentTool == Tool.Select && selected != null && typing == null && !dragging && !resizing)
             {

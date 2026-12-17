@@ -500,3 +500,7 @@ Klik: terug naar 100% (de echte grootte, het scherpst) | Click: back to 100% (th
 Kopie | Copy | Copie | Copia | Cópia | Kopya | Копия | نسخة | 副本
 Over de andere dingen heen leggen | Put on top of the other things | Placer au-dessus des autres éléments | Poner encima de lo demás | Colocar por cima dos outros itens | Diğerlerinin üstüne koy | Положить поверх остального | ضعه فوق العناصر الأخرى | 放到其他内容上面
 Onder de andere dingen leggen | Put under the other things | Placer sous les autres éléments | Poner debajo de lo demás | Colocar por baixo dos outros itens | Diğerlerinin altına koy | Положить под остальное | ضعه تحت العناصر الأخرى | 放到其他内容下面
+{0} dingen | {0} items | {0} éléments | {0} elementos | {0} itens | {0} öğe | Элементов: {0} | {0} عناصر | {0} 项
+Alles kleiner | Everything smaller | Tout plus petit | Todo más pequeño | Tudo menor | Hepsi daha küçük | Всё меньше | الكل أصغر | 全部缩小
+Alles groter | Everything bigger | Tout plus grand | Todo más grande | Tudo maior | Hepsi daha büyük | Всё больше | الكل أكبر | 全部放大
+Alles verwijderen | Delete everything | Tout supprimer | Eliminar todo | Excluir tudo | Hepsini sil | Удалить всё | حذف الكل | 全部删除

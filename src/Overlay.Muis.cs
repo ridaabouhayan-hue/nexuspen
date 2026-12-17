@@ -63,6 +63,7 @@ namespace NexusPen
             if (!DrawMode || RealMouseInSelfTest) return;
             if (BarForm.Shielded(Control.MousePosition)) return;   // tweede klik na een wegspringend venster
             EndWheelScaling(false);   // net nog met het wiel vergroot: eerst netjes afronden
+            if (groupWheeling) EndGroupLift();
             if (shellPaused) { shellPaused = false; lastTopAt = DateTime.MinValue; shellIgnore = W.GetForegroundWindow(); }   // je klikt weer op je tekening: meteen weer bovenop (de taakbalk die nog vooraan staat telt dan niet meer)
             if (e.Clicks < 2) skipDoubleClick = false;
             if (toolbar != null) toolbar.ClosePopups();
@@ -109,6 +110,8 @@ namespace NexusPen
             if (CurrentTool == Tool.Select)
             {
                 if (!StrokesVisible) return;
+                // meerdere dingen: Shift + klik (eentje erbij of eraf), of een groep die al vastzit
+                if (GroupMouseDown(p, (Control.ModifierKeys & Keys.Shift) != 0)) return;
                 int corner = CornerAt(p);
                 if (corner >= 0)
                 {
@@ -124,7 +127,7 @@ namespace NexusPen
                     return;
                 }
                 Stroke hit = (selected != null && SelectionBox().Contains(p)) ? selected : TopHit(p);
-                if (hit == null) { Deselect(); return; }
+                if (hit == null) { StartBand(p, false); return; }   // lege plek: een gebied trekken (alles wat erin valt)
                 if (hit != selected) SelectStroke(hit);
                 dragging = true; movedThisDrag = false; dragLast = p;
                 if (toolbar != null) toolbar.HideMiniBar();
@@ -202,6 +205,7 @@ namespace NexusPen
             PointF p = drawLoupe != null && (current != null || erasing) ? ClampActive(LoupePoint(e.Location)) : ClampActive(e.Location);
             if (CurrentTool == Tool.Focus) { focusAt = p; dirty = true; inputAt = -1; return; }   // spotlicht: groot vlak, de timer is snel genoeg
             if (erasing) { EraseAt(p); return; }
+            if (GroupMouseMove(p)) return;
             if (resizing && selected != null)
             {
                 float f = Math.Max(0.1f, Dist(p, resizeAnchor) / resizeStartDist);
@@ -216,7 +220,7 @@ namespace NexusPen
             if (CurrentTool == Tool.Select && !dragging)
             {
                 int corner = CornerAt(p);
-                SetOverlayCursor(corner == 0 || corner == 3 ? Cursors.SizeNWSE : corner >= 0 ? Cursors.SizeNESW : selected != null && SelectionBox().Contains(p) ? Cursors.SizeAll : Cursors.Default);
+                SetOverlayCursor(corner == 0 || corner == 3 ? Cursors.SizeNWSE : corner >= 0 ? Cursors.SizeNESW : (selected != null || group != null) && SelectionBox().Contains(p) ? Cursors.SizeAll : Cursors.Default);
             }
             if (dragging && selected != null)
             {
@@ -273,7 +277,7 @@ namespace NexusPen
             if (textDrag != 0 && (Control.MouseButtons & MouseButtons.Left) == 0) textDrag = 0;   // muis kwijt: stoppen met slepen
             if (Program.SelfTest) return;
             if ((Control.MouseButtons & (MouseButtons.Left | MouseButtons.Right)) != 0) return;
-            if (current != null || erasing || dragging || resizing)
+            if (current != null || erasing || dragging || resizing || banding || groupMoving || groupResizing)
             {
                 Point mp = PointToClient(Control.MousePosition);
                 OnMouseUp(new MouseEventArgs(MouseButtons.Left, 1, mp.X, mp.Y, 0));
@@ -301,6 +305,7 @@ namespace NexusPen
             }
             if (textDrag != 0) { textDrag = 0; textDropIdx = -1; Capture = false; RenderSoon(); return; }
             if (erasing) { erasing = false; return; }
+            if (GroupMouseUp(e.Location)) return;
             if (resizing)
             {
                 resizing = false; Render.QuickImages = false; StopQuickStretch();

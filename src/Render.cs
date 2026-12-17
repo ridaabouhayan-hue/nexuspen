@@ -823,11 +823,14 @@ namespace NexusPen
         {
             IntPtr dc, hbmp, old;
             int w, h;
+            bool alpha;   // met doorzichtige stukken (een groep lijnen): dan mengen met wat eronder ligt
 
-            public static QuickStretch From(Bitmap src)
+            public static QuickStretch From(Bitmap src) { return From(src, false); }
+            public static QuickStretch From(Bitmap src, bool withAlpha)
             {
-                if (src == null || src.Width < 1 || src.Height < 1 || (long)src.Width * src.Height > 16000000L) return null;
+                if (src == null || src.Width < 1 || src.Height < 1 || (long)src.Width * src.Height > (withAlpha ? 40000000L : 16000000L)) return null;
                 QuickStretch q = new QuickStretch();
+                q.alpha = withAlpha;
                 try
                 {
                     q.w = src.Width; q.h = src.Height;
@@ -862,7 +865,13 @@ namespace NexusPen
                 {
                     W.SelectClipRgn(dst, rgn);
                     W.SetStretchBltMode(dst, 3);   // COLORONCOLOR: snel, bij loslaten wordt het weer haarscherp
-                    bool ok = W.StretchBlt(dst, dest.X, dest.Y, dest.Width, dest.Height, dc, 0, 0, w, h, 0x00CC0020u);
+                    bool ok;
+                    if (alpha)
+                    {
+                        W.BLENDFUNCTION bf = new W.BLENDFUNCTION(); bf.BlendOp = 0; bf.BlendFlags = 0; bf.SourceConstantAlpha = 255; bf.AlphaFormat = 1;
+                        ok = W.AlphaBlend(dst, dest.X, dest.Y, dest.Width, dest.Height, dc, 0, 0, w, h, bf);
+                    }
+                    else ok = W.StretchBlt(dst, dest.X, dest.Y, dest.Width, dest.Height, dc, 0, 0, w, h, 0x00CC0020u);
                     W.SelectClipRgn(dst, IntPtr.Zero);
                     W.GdiFlush();   // klaar voordat er weer met .NET op hetzelfde beeld getekend wordt
                     return ok;

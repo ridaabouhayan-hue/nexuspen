@@ -31,6 +31,8 @@ namespace NexusPen
         public void Deselect()
         {
             quietMove = false;   // stil verplaatsen van een tekst is hiermee ook klaar
+            if (banding) { banding = false; dirty = true; pendingDirty = U(pendingDirty, Clip(RectangleF.Inflate(BandRect(), 4, 4))); }
+            ClearGroup();
             if (selected == null) return;
             selected = null;
             wheelScaling = false; dragging = false; resizing = false; Render.QuickImages = false; StopQuickStretch();
@@ -67,6 +69,7 @@ namespace NexusPen
 
         public void DeleteSelected()
         {
+            if (group != null) { DeleteGroup(); return; }
             if (selected == null) return;
             Checkpoint();
             strokes.Remove(selected);
@@ -76,6 +79,7 @@ namespace NexusPen
 
         public void DuplicateSelected()
         {
+            if (group != null) { DuplicateGroup(); return; }
             if (selected == null) return;
             Checkpoint();
             Stroke c = selected.Clone();
@@ -273,6 +277,7 @@ namespace NexusPen
 
         public void SendSelectedToBack()
         {
+            if (group != null) { GroupToBack(); return; }
             if (selected == null || strokes.IndexOf(selected) == 0) return;
             Checkpoint();
             strokes.Remove(selected);
@@ -283,6 +288,7 @@ namespace NexusPen
 
         public void BringSelectedToFront()
         {
+            if (group != null) { GroupToFront(); return; }
             if (selected == null || strokes.IndexOf(selected) == strokes.Count - 1) return;
             Checkpoint();
             strokes.Remove(selected);
@@ -293,7 +299,7 @@ namespace NexusPen
         // Klik je in de buurt van een hoekje van de selectie? Dan maak je hem groter of kleiner.
         int CornerAt(PointF p)
         {
-            if (selected == null) return -1;
+            if (selected == null && group == null) return -1;
             RectangleF r = SelectionBox();
             PointF[] c = { r.Location, new PointF(r.Right, r.Top), new PointF(r.Left, r.Bottom), new PointF(r.Right, r.Bottom) };
             for (int i = 0; i < 4; i++) if (Math.Abs(p.X - c[i].X) <= 9 && Math.Abs(p.Y - c[i].Y) <= 9) return i;
