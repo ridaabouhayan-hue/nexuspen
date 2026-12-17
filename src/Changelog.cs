@@ -11,6 +11,10 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.5.0", "17 December 2026",
+                I("kleuren", "Settings are tidier: all choice rows line up in one column, and longer explanations are fully readable"),
+                I("bord", "Spotlight shape and the magnifier pointer moved to Board and background, Keep drawing after closing moved to Save"),
+                I("toetsen", "Shortcuts: the letters line up in one column")),
             V("1.4.0", "17 December 2026",
                 I("afbeelding", "Images: paste one with Ctrl+V or add one with the new Image button, then move, resize and write over it"),
                 I("info", "Watchdog: NexusPen frees your screen and keyboard when it hangs, and restarts itself with your drawing"),

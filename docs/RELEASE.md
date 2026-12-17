@@ -1,8 +1,16 @@
-NexusPen 1.4.0 for Windows 10 and 11.
+NexusPen 1.5.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.4.0**
+**New in 1.5.0: tidier settings**
+- All choice rows (such as Round, Rectangle, Square) are the same width and line up on the right, in one neat column. A row only gets wider when the words do not fit.
+- Longer explanations under a setting now wrap onto two or three lines instead of being cut off.
+- Clear headings on the pages: Colours, Pen and Laser pointer on Pen and colours; Board, and Spotlight and magnifier on Board and background.
+- Some settings moved to where you would look for them: **Spotlight shape** and **Magnifier pointer** are now under Board and background, **Keep drawing after closing** is under Save. General now only has Start-up and Drawing.
+- Shortcuts: the last key (the letter) always has the same width, so all letters line up in one column.
+- The empty "Read aloud" page is hidden until that feature exists.
+
+**Also in 1.4.0**
 - **Images on your screen or board:** copy an image or a screen clip and press **Ctrl+V** while drawing, or click the new **Image** button (an image with a plus) to pick a file. The file window always opens on top of NexusPen and the board. The image lands under your ink and is selected straight away: drag it to move it, pull a corner to make it bigger or smaller (it never gets stretched), and write or highlight on top of it. The eraser only removes ink, never the image; to remove an image, select it and press Delete. Very large photos are made smaller first so NexusPen stays smooth, photos from a phone are turned upright, and transparent images stay transparent. Images stay on your own computer, and images that are no longer in any drawing are removed after a day.
 - **Watchdog, a safety net:**
   - If NexusPen stops responding for a moment, your keys and mouse wheel go straight to your own program again.
