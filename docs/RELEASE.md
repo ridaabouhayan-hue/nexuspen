@@ -1,8 +1,13 @@
-NexusPen 1.5.2 for Windows 10 and 11.
+NexusPen 1.5.3 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.5.2**
+**New in 1.5.3**
+- **Smooth resizing of images:** while you pull a corner, Windows itself stretches the image, which is much faster, and NexusPen updates at most 60 times per second so your mouse never has to wait. When you let go, the image is razor sharp again.
+- **Image size in percent:** instead of a width in pixels, the small bar shows a percentage. 100% is the real size of the image (the sharpest). Minus and plus jump to handy steps (25%, 50%, 75%, 100%, 125%, 150%, 200% and so on). Click the number to go back to 100%.
+- **Clearer buttons:** the selection bar now shows a word next to its icons: **Copy**, **Bring to front** and **Send to back**.
+
+**Also in 1.5.2**
 - **No more trail of corner marks:** moving or resizing a selection (an image, line, shape or text) could leave small white corner marks behind. The area NexusPen refreshes was a little too tight for the corner handles; it is now wide enough.
 - **Dragging images is much faster:** most images (screenshots and photos) have no transparent parts. NexusPen now copies such an image straight into the picture row by row, instead of drawing it again on every mouse move. Images with transparent parts are drawn as before.
 

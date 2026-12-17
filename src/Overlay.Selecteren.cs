@@ -33,7 +33,7 @@ namespace NexusPen
             quietMove = false;   // stil verplaatsen van een tekst is hiermee ook klaar
             if (selected == null) return;
             selected = null;
-            dragging = false; resizing = false; Render.QuickImages = false;
+            dragging = false; resizing = false; Render.QuickImages = false; StopQuickStretch();
             if (lifted) { lifted = false; Rebuild(); }
             dirty = true;
             if (toolbar != null) toolbar.HideMiniBar();
@@ -147,6 +147,53 @@ namespace NexusPen
             ScaleStroke(selected, f, Center(Render.Bounds(selected)));
             Rebuild();
             ShowSelectionFeedback();
+        }
+
+        void StartQuickStretch()
+        {
+            StopQuickStretch();
+            if (selected == null || selected.Tool != Tool.Image) return;
+            try
+            {
+                Bitmap b = ImageStore.Get(selected.Text);
+                if (b != null && Render.IsOpaque(b)) resizeStretch = Render.QuickStretch.From(b);
+            }
+            catch (Exception ex) { Quiet("Snel vergroten", ex); }
+        }
+
+        void StopQuickStretch() { if (resizeStretch != null) { resizeStretch.Dispose(); resizeStretch = null; } }
+
+        // ---- afbeelding: grootte in procenten (100% = de echte grootte, dan het scherpst)
+        static readonly int[] ImageSteps = { 10, 25, 33, 50, 67, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400 };
+
+        public int SelectedImagePercent
+        {
+            get
+            {
+                if (selected == null || selected.Tool != Tool.Image) return 0;
+                Bitmap b = ImageStore.Get(selected.Text);
+                if (b == null || b.Width < 1) return 100;
+                return (int)Math.Round(Render.Bounds(selected).Width * 100.0 / b.Width);
+            }
+        }
+
+        // een stap kleiner (-1) of groter (+1), of 0 = terug naar 100%
+        public void StepImagePercent(int dir)
+        {
+            if (selected == null || selected.Tool != Tool.Image) return;
+            Bitmap b = ImageStore.Get(selected.Text);
+            float w = Render.Bounds(selected).Width;
+            if (b == null || b.Width < 1 || w < 1) return;
+            float now = w * 100f / b.Width;
+            int target = 100;
+            if (dir > 0) { target = ImageSteps[ImageSteps.Length - 1]; foreach (int st in ImageSteps) if (st > now + 0.5f) { target = st; break; } }
+            else if (dir < 0) { target = ImageSteps[0]; for (int i = ImageSteps.Length - 1; i >= 0; i--) if (ImageSteps[i] < now - 0.5f) { target = ImageSteps[i]; break; } }
+            if (Math.Abs(target - now) < 0.5f) return;
+            ScaleSelected(target / now);
+            // precies op het getal uitkomen (de grootte heeft een onder- en bovengrens, en hoekpunten worden afgerond)
+            if (selected == null) return;
+            float want = b.Width * target / 100f, got = Render.Bounds(selected).Width;
+            if (got >= 1 && Math.Abs(got - want) >= 0.5f && Math.Abs(got - want) < want * 0.05f) ScaleSelected(want / got, true);
         }
 
         static PointF Center(RectangleF r) { return new PointF(r.X + r.Width / 2, r.Y + r.Height / 2); }

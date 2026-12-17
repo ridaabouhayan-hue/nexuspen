@@ -118,7 +118,7 @@ namespace NexusPen
                     resizeStartDist = Math.Max(4, Dist(p, resizeAnchor));
                     EditSelected();
                     resizeOriginal = selected.Clone();
-                    resizing = true; lifted = true; Render.QuickImages = selected.Tool == Tool.Image; Rebuild();
+                    resizing = true; lifted = true; Render.QuickImages = selected.Tool == Tool.Image; StartQuickStretch(); Rebuild();
                     if (toolbar != null) toolbar.HideMiniBar();
                     return;
                 }
@@ -302,7 +302,7 @@ namespace NexusPen
             if (erasing) { erasing = false; return; }
             if (resizing)
             {
-                resizing = false; Render.QuickImages = false;
+                resizing = false; Render.QuickImages = false; StopQuickStretch();
                 if (lifted) { lifted = false; Rebuild(); }
                 if (selected != null && toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect());
                 return;

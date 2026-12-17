@@ -54,6 +54,7 @@ namespace NexusPen
         PointF dragLast, resizeAnchor;
         float resizeStartDist;
         Stroke resizeOriginal;
+        Render.QuickStretch resizeStretch;   // snelle kopie tijdens het slepen aan een hoekje van een afbeelding
 
         // spotlicht
         PointF focusAt = new PointF(-10000, -10000);

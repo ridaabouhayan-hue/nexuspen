@@ -520,6 +520,20 @@ namespace NexusPen
                 Button(new RectangleF(x, pad, h, h), "volterug", L.T("Vorm kleiner maken (de lijn blijft even dik)"), delegate { o.ScaleSelected(1 / 1.12f); Invalidate(); }, null, null); x += h + 2 * S;
                 Button(new RectangleF(x, pad, h, h), "vol", L.T("Vorm groter maken (de lijn blijft even dik)"), delegate { o.ScaleSelected(1.12f); Invalidate(); }, null, null); x += h;
             }
+            else if (img)
+            {
+                // afbeelding: grootte in procenten (100% = echte grootte, dan het scherpst); klik op het getal = terug naar 100%
+                Button(new RectangleF(x, pad, h, h), "min", L.T("Kleiner"), delegate { o.StepImagePercent(-1); Invalidate(); }, null, null); x += h + 2 * S;
+                float pw = TextWidth("400%", 13) + 14 * S;
+                Item pct = Add(new RectangleF(x, pad, pw, h), L.T("Klik: terug naar 100% (de echte grootte, het scherpst)"), delegate { o.StepImagePercent(0); Invalidate(); });
+                pct.Paint = delegate(Graphics g, Item item, bool hv)
+                {
+                    if (hv) using (SolidBrush b = new SolidBrush(T.Hover)) using (GraphicsPath gp = Svg.RoundRect(item.R, 8 * S)) g.FillPath(b, gp);
+                    Label(g, o.SelectedImagePercent + "%", item.R, T.Text, 13, true, StringAlignment.Center);
+                };
+                x += pw + 2 * S;
+                Button(new RectangleF(x, pad, h, h), "plus", L.T("Groter"), delegate { o.StepImagePercent(1); Invalidate(); }, null, null); x += h;
+            }
             else
             {
                 // tekst of stempel: alleen een grootte
@@ -539,9 +553,10 @@ namespace NexusPen
                 x += rw + 2 * S;
             }
             barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
-            Button(new RectangleF(x, pad, h, h), "dupliceer", Shortcuts.Tip(L.T("Kopie maken"), "kopie"), delegate { o.DuplicateSelected(); }, null, null); x += h + 2 * S;
-            Button(new RectangleF(x, pad, h, h), "voren", L.T("Naar voren"), delegate { o.BringSelectedToFront(); }, null, null); x += h + 2 * S;
-            Button(new RectangleF(x, pad, h, h), "achter", L.T("Naar achteren"), delegate { o.SendSelectedToBack(); }, null, null); x += h + 2 * S;
+            // met een woordje erbij: dan zie je meteen wat ze doen
+            x += TextButton(x, pad, h, "dupliceer", L.T("Kopie"), Shortcuts.Tip(L.T("Kopie maken"), "kopie"), delegate { o.DuplicateSelected(); }) + 4 * S;
+            x += TextButton(x, pad, h, "voren", L.T("Naar voren"), L.T("Over de andere dingen heen leggen"), delegate { o.BringSelectedToFront(); }) + 4 * S;
+            x += TextButton(x, pad, h, "achter", L.T("Naar achteren"), L.T("Onder de andere dingen leggen"), delegate { o.SendSelectedToBack(); }) + 2 * S;
             barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
             Item del = Add(new RectangleF(x, pad, h, h), L.T("Verwijderen") + "  (Delete)", delegate { o.DeleteSelected(); });
             del.Paint = delegate(Graphics g, Item item, bool hv)
@@ -551,6 +566,14 @@ namespace NexusPen
             };
             x += h + pad + 2 * S;
             ClientSize = new Size((int)x, (int)(h + pad * 2));
+        }
+
+        float TextButton(float x, float y, float h, string icon, string text, string tip, Action click)
+        {
+            float bw = TextWidth(text, 13) + 40 * S;
+            Item it = Add(new RectangleF(x, y + 3 * S, bw, h - 6 * S), tip, click);
+            it.Paint = delegate(Graphics g, Item item, bool hv) { PaintChip(g, item.R, false, hv, text, icon, Color.Empty); };
+            return bw;
         }
 
         void PickColor()

@@ -596,7 +596,8 @@ namespace NexusPen
         void RenderSoon()
         {
             dirty = true;
-            if (perfForceRender || Perf.Now - lastRenderAt >= 4) RenderFrame();
+            // aan een hoekje slepen: hooguit 60 keer per seconde (sneller zie je niet, en de muis hoeft dan nooit te wachten); de klok tekent de rest
+            if (perfForceRender || Perf.Now - lastRenderAt >= (resizing ? 16 : 4)) RenderFrame();
         }
 
         // Is deze laser- of vervaaglijn net nieuw of aan het verdwijnen? In de wachttijd ertussen staat hij al
@@ -662,11 +663,18 @@ namespace NexusPen
             CopyFromCommitted(area);
             // een dekkende afbeelding die je versleept: rechtstreeks in het beeld kopieren (veel sneller dan tekenen)
             bool blitted = false;
-            if (selected != null && lifted && selected.Tool == Tool.Image && !resizing)
+            if (selected != null && lifted && selected.Tool == Tool.Image)
             {
                 Rectangle clip = area, act = ActiveArea();
                 if (act.Width > 0) clip.Intersect(act);
-                blitted = Render.BlitOpaqueImage(selected, bits, w * 4, w, h, clip);
+                if (!resizing) blitted = Render.BlitOpaqueImage(selected, bits, w * 4, w, h, clip);
+                else if (resizeStretch != null)
+                {
+                    // aan een hoekje slepen: Windows rekt de afbeelding zelf op (veel sneller)
+                    RectangleF rb = Render.Bounds(selected);
+                    Rectangle dest = new Rectangle((int)Math.Round(rb.X), (int)Math.Round(rb.Y), Math.Max(1, (int)Math.Round(rb.Width)), Math.Max(1, (int)Math.Round(rb.Height)));
+                    try { blitted = resizeStretch.Draw(memDC, dest, clip); } catch (Exception ex) { Quiet("Snel vergroten tekenen", ex); StopQuickStretch(); }
+                }
             }
             if ((transient.Width > 0 && transient.Height > 0) || focus || current != null)
             {

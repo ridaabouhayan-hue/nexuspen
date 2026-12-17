@@ -713,7 +713,7 @@ namespace NexusPen
                 if (QuickImages)
                 {
                     // tijdens groter of kleiner maken: snel en net iets minder scherp (bij loslaten weer haarscherp)
-                    g.InterpolationMode = InterpolationMode.Bilinear;
+                    g.InterpolationMode = InterpolationMode.NearestNeighbor;   // het snelst; bij loslaten weer haarscherp
                     g.PixelOffsetMode = PixelOffsetMode.HighSpeed;
                     r = new RectangleF((float)Math.Round(r.X), (float)Math.Round(r.Y), r.Width, r.Height);
                     if (alpha >= 1f) g.DrawImage(b, r);
@@ -801,7 +801,7 @@ namespace NexusPen
             catch { return false; }   // bijv. de afbeelding is net elders in gebruik: dan gewoon tekenen
         }
 
-        static bool IsOpaque(Bitmap b)
+        public static bool IsOpaque(Bitmap b)
         {
             BitmapData bd = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
             try
@@ -815,6 +815,68 @@ namespace NexusPen
                 return true;
             }
             finally { b.UnlockBits(bd); }
+        }
+
+        // Snel vergroten of verkleinen met Windows zelf (StretchBlt): voor een dekkende afbeelding terwijl je aan een hoekje sleept.
+        // Een eigen kopie in het geheugen van Windows; bij loslaten weer weg (dan tekent NexusPen hem haarscherp).
+        public sealed class QuickStretch : IDisposable
+        {
+            IntPtr dc, hbmp, old;
+            int w, h;
+
+            public static QuickStretch From(Bitmap src)
+            {
+                if (src == null || src.Width < 1 || src.Height < 1 || (long)src.Width * src.Height > 16000000L) return null;
+                QuickStretch q = new QuickStretch();
+                try
+                {
+                    q.w = src.Width; q.h = src.Height;
+                    q.dc = W.CreateCompatibleDC(IntPtr.Zero);
+                    W.BITMAPINFOHEADER bi = new W.BITMAPINFOHEADER();
+                    bi.biSize = (uint)Marshal.SizeOf(typeof(W.BITMAPINFOHEADER));
+                    bi.biWidth = q.w; bi.biHeight = -q.h; bi.biPlanes = 1; bi.biBitCount = 32;
+                    IntPtr px;
+                    q.hbmp = W.CreateDIBSection(q.dc, ref bi, 0, out px, IntPtr.Zero, 0);
+                    if (q.dc == IntPtr.Zero || q.hbmp == IntPtr.Zero || px == IntPtr.Zero) { q.Dispose(); return null; }
+                    q.old = W.SelectObject(q.dc, q.hbmp);
+                    BitmapData bd = src.LockBits(new Rectangle(0, 0, q.w, q.h), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+                    try
+                    {
+                        for (int y = 0; y < q.h; y++)
+                            W.CopyMemory(new IntPtr(px.ToInt64() + (long)y * q.w * 4), new IntPtr(bd.Scan0.ToInt64() + (long)y * bd.Stride), new UIntPtr((ulong)q.w * 4));
+                    }
+                    finally { src.UnlockBits(bd); }
+                    return q;
+                }
+                catch { q.Dispose(); return null; }
+            }
+
+            // In 'dst' tekenen op plek 'dest', alleen binnen 'clip'
+            public bool Draw(IntPtr dst, Rectangle dest, Rectangle clip)
+            {
+                if (dc == IntPtr.Zero || dst == IntPtr.Zero || dest.Width < 1 || dest.Height < 1) return false;
+                clip.Intersect(dest);
+                if (clip.Width <= 0 || clip.Height <= 0) return true;
+                IntPtr rgn = W.CreateRectRgn(clip.Left, clip.Top, clip.Right, clip.Bottom);
+                try
+                {
+                    W.SelectClipRgn(dst, rgn);
+                    W.SetStretchBltMode(dst, 3);   // COLORONCOLOR: snel, bij loslaten wordt het weer haarscherp
+                    bool ok = W.StretchBlt(dst, dest.X, dest.Y, dest.Width, dest.Height, dc, 0, 0, w, h, 0x00CC0020u);
+                    W.SelectClipRgn(dst, IntPtr.Zero);
+                    W.GdiFlush();   // klaar voordat er weer met .NET op hetzelfde beeld getekend wordt
+                    return ok;
+                }
+                finally { W.DeleteObject(rgn); }
+            }
+
+            public void Dispose()
+            {
+                if (dc != IntPtr.Zero && old != IntPtr.Zero) W.SelectObject(dc, old);
+                if (hbmp != IntPtr.Zero) W.DeleteObject(hbmp);
+                if (dc != IntPtr.Zero) W.DeleteDC(dc);
+                dc = hbmp = old = IntPtr.Zero;
+            }
         }
 
         // Aan tijdens het groter of kleiner maken van een afbeelding: dan snel tekenen in plaats van mooi

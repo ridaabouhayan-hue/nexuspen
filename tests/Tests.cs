@@ -281,6 +281,21 @@ static class Tests {
             Check(ok && ((inside >> 24) & 0xFF) == 255 && ((inside >> 8) & 0xFF) > 150 && cut == 0, "Dekkende afbeelding wordt rechtstreeks gekopieerd, alleen binnen het stuk dat ververst wordt");
           } finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(buf); }
         }
+        if (Environment.OSVersion.Platform == PlatformID.Win32NT) {   // snel vergroten met Windows: kleur en dekking blijven goed, alleen binnen het stuk
+          using (var red = new Bitmap(10, 10, PixelFormat.Format32bppPArgb)) {
+            using (var g = Graphics.FromImage(red)) g.Clear(Color.FromArgb(255, 220, 20, 20));
+            var q = Render.QuickStretch.From(red);
+            IntPtr dc = W.CreateCompatibleDC(IntPtr.Zero);
+            var bi = new W.BITMAPINFOHEADER(); bi.biSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(W.BITMAPINFOHEADER));
+            bi.biWidth = 80; bi.biHeight = -60; bi.biPlanes = 1; bi.biBitCount = 32;
+            IntPtr px; IntPtr hb = W.CreateDIBSection(dc, ref bi, 0, out px, IntPtr.Zero, 0); IntPtr oldSel = W.SelectObject(dc, hb);
+            try {
+              bool ok = q != null && q.Draw(dc, new Rectangle(10, 10, 40, 40), new Rectangle(0, 0, 30, 60));
+              int inside = System.Runtime.InteropServices.Marshal.ReadInt32(px, (20 * 80 + 20) * 4), cut = System.Runtime.InteropServices.Marshal.ReadInt32(px, (20 * 80 + 40) * 4);
+              Check(ok && ((inside >> 24) & 0xFF) == 255 && ((inside >> 16) & 0xFF) > 200 && cut == 0, "Snel vergroten houdt kleur en dekking, en blijft binnen het stuk (" + inside.ToString("X8") + ")");
+            } finally { W.SelectObject(dc, oldSel); W.DeleteObject(hb); W.DeleteDC(dc); if (q != null) q.Dispose(); }
+          }
+        }
         string iPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_afbeelding.dat");
         StrokeStore.Save(new List<Stroke>{im}, iPath); var il = StrokeStore.Load(iPath);
         Check(il.Count == 1 && il[0].Tool == Tool.Image && il[0].Text == id && ImageStore.Get(id) != null, "Afbeelding blijft bewaard en laadt weer");
