@@ -134,6 +134,29 @@ namespace NexusPen
                                 if (!(afterUndo == before - 1 && afterRedo == before)) { Program.SelfTestErrors++; Console.Error.WriteLine("Ongedaan maken of opnieuw werkt niet: " + r); }
                             }
                             strokes.Clear(); undo.Clear(); redo.Clear(); Rebuild(); SetTool(Tool.Mouse);
+                            // afbeelding plakken: komt onder de inkt, is geselecteerd, en de gum laat hem staan
+                            {
+                                Tool keepTool = CurrentTool; bool keepDraw = DrawMode;   // daarna alles terug zoals het was (de volgende tests rekenen erop)
+                                List<List<Stroke>> keepUndo = new List<List<Stroke>>(undo), keepRedo = new List<List<Stroke>>(redo);
+                                Stroke ink = new Stroke(); ink.Tool = Tool.Pen; ink.Color = Color.Red; ink.Width = 6; ink.Pts.Add(new PointF(200, 200)); ink.Pts.Add(new PointF(260, 230));
+                                strokes.Add(ink);
+                                Stroke img;
+                                using (Bitmap bmp = new Bitmap(300, 200)) { using (Graphics g = Graphics.FromImage(bmp)) g.Clear(Color.SteelBlue); img = AddImage(bmp, "zelftest"); }
+                                int iImg = strokes.IndexOf(img), iInk = strokes.IndexOf(ink);
+                                bool under = img != null && img.Tool == Tool.Image && iImg >= 0 && iInk > iImg;
+                                if (!under) Console.WriteLine("Afbeelding: plek " + iImg + ", inkt op " + iInk + ", lijnen " + strokes.Count + ", bord " + BoardMode + ", tekenen " + DrawMode);
+                                bool sel = selected == img && CurrentTool == Tool.Select;
+                                RectangleF ib = img != null ? Render.Bounds(img) : RectangleF.Empty;
+                                erasedThisDrag = false; EraseAt(new PointF(ib.X + ib.Width / 2, ib.Y + ib.Height / 2));
+                                bool stays = strokes.Contains(img);
+                                bool ok = under && sel && stays;
+                                Console.WriteLine("Afbeelding onder de inkt " + under + ", meteen geselecteerd " + sel + ", gum laat hem staan " + stays);
+                                if (!ok) { Program.SelfTestErrors++; Console.Error.WriteLine("Afbeelding plakken werkt niet goed"); }
+                                Deselect(); strokes.Remove(img); strokes.Remove(ink);
+                                undo.Clear(); undo.AddRange(keepUndo); redo.Clear(); redo.AddRange(keepRedo);
+                                if (keepDraw) SetTool(keepTool); else SetTool(Tool.Mouse);
+                                Rebuild();
+                            }
                             {
                                 // Opnieuw blijft bewaard als je van pagina wisselt of het bord dicht en weer open doet
                                 SetBoard(Board.White);
@@ -497,29 +520,6 @@ namespace NexusPen
                     bool ok = penOk && colorOk && undoFree && plainFree;
                     Console.WriteLine("Sneltoetsen in een ander programma: pen " + penOk + ", kleur " + colorOk + ", Ctrl+Z en Ctrl+S vrij " + undoFree + ", gewone letter vrij " + plainFree);
                     if (!ok) { Program.SelfTestErrors++; Console.Error.WriteLine("Sneltoetsen in een ander programma kloppen niet"); }
-                }
-                // afbeelding plakken: komt onder de inkt, is geselecteerd, en de gum laat hem staan
-                {
-                    Tool keepTool = CurrentTool; bool keepDraw = DrawMode;   // daarna alles terug zoals het was (de volgende tests rekenen erop)
-                    List<List<Stroke>> keepUndo = new List<List<Stroke>>(undo), keepRedo = new List<List<Stroke>>(redo);
-                    Stroke ink = new Stroke(); ink.Tool = Tool.Pen; ink.Color = Color.Red; ink.Width = 6; ink.Pts.Add(new PointF(200, 200)); ink.Pts.Add(new PointF(260, 230));
-                    strokes.Add(ink);
-                    Stroke img;
-                    using (Bitmap bmp = new Bitmap(300, 200)) { using (Graphics g = Graphics.FromImage(bmp)) g.Clear(Color.SteelBlue); img = AddImage(bmp, "zelftest"); }
-                    int iImg = strokes.IndexOf(img), iInk = strokes.IndexOf(ink);
-                    bool under = img != null && img.Tool == Tool.Image && iImg >= 0 && iInk > iImg;
-                    if (!under) Console.WriteLine("Afbeelding: plek " + iImg + ", inkt op " + iInk + ", lijnen " + strokes.Count + ", bord " + BoardMode + ", tekenen " + DrawMode);
-                    bool sel = selected == img && CurrentTool == Tool.Select;
-                    RectangleF ib = img != null ? Render.Bounds(img) : RectangleF.Empty;
-                    erasedThisDrag = false; EraseAt(new PointF(ib.X + ib.Width / 2, ib.Y + ib.Height / 2));
-                    bool stays = strokes.Contains(img);
-                    bool ok = under && sel && stays;
-                    Console.WriteLine("Afbeelding onder de inkt " + under + ", meteen geselecteerd " + sel + ", gum laat hem staan " + stays);
-                    if (!ok) { Program.SelfTestErrors++; Console.Error.WriteLine("Afbeelding plakken werkt niet goed"); }
-                    Deselect(); strokes.Remove(img); strokes.Remove(ink);
-                    undo.Clear(); undo.AddRange(keepUndo); redo.Clear(); redo.AddRange(keepRedo);
-                    if (keepDraw) SetTool(keepTool); else SetTool(Tool.Mouse);
-                    Rebuild();
                 }
                 // misklik met de pen: een stip die je meteen gevolgd door de wijzer zette, gaat weg (en de geschiedenis klopt nog)
                 {
