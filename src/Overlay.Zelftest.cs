@@ -179,6 +179,7 @@ namespace NexusPen
                                 Stroke diag = new Stroke(); diag.Tool = Tool.Line; diag.Width = 4; diag.Pts.Add(new PointF(500, 300)); diag.Pts.Add(new PointF(700, 500));
                                 bool diagOk = !BandTouches(diag, RectangleF.FromLTRB(650, 300, 700, 340)) && BandTouches(diag, RectangleF.FromLTRB(590, 390, 610, 410));   // alleen de lijn zelf telt, niet de lege hoek
                                 bool picked = GroupCount == 2 && groupSet.Contains(ga) && groupSet.Contains(gb) && diagOk;
+                                if (!picked) { string names = ""; if (group != null) foreach (Stroke gs in group) names += gs.Tool + "@" + Render.Bounds(gs) + " "; Console.WriteLine("Gebied: " + GroupCount + " stuks, schuine lijn goed " + diagOk + ", gekozen " + (selected != null ? "een: " + selected.Tool : names) + ", op de pagina " + strokes.Count); }
                                 int u0 = undo.Count;
                                 RectangleF gb0 = GroupBounds(); StartGroupLift(); bool liftOk = lifted && groupSprite != null; groupMoving = true; gdx = 50; gdy = 20; EndGroupLift();
                                 RectangleF gbx = GroupBounds();
