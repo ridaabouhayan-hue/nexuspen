@@ -1,8 +1,12 @@
-NexusPen 1.6.0 for Windows 10 and 11.
+NexusPen 1.6.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.6.0: select several things at once**
+**New in 1.6.1**
+- **Selecting an area takes what it touches:** you no longer have to drag around a whole photo. Everything your rectangle touches comes along: a piece of an image, text or shape is enough. A line or arrow only comes along when the rectangle touches the line itself, not just the empty space around it. Took one too many? Shift + click it to take it out.
+- **Sharper text:** the toolbar, the small selection bar, tips and messages now use ClearType, the same sharp text as File Explorer, instead of plain grey smoothing. Text you write on your screen or board stays as it was.
+
+**Also in 1.6.0: select several things at once**
 - **Drag over an area:** with the Select tool, start dragging on an empty spot. A dashed rectangle follows your mouse, and everything that lies fully inside it is selected together, for example a photo with your writing on it. Things that only stick in halfway stay where they are.
 - **Move and resize together:** drag inside the frame to move everything, pull a corner or use the mouse wheel to make it all bigger or smaller. Lines, text and images keep their places on each other, and line thickness and text size scale along, just like a picture. While you drag, NexusPen draws the group once as a picture and lets Windows slide or stretch it, so it stays smooth; when you let go, everything is redrawn sharp.
 - **The small bar** shows how many things you selected, with minus and plus for the size, Copy, Bring to front, Send to back and Delete. Delete and Backspace remove the group, the arrow keys move it.

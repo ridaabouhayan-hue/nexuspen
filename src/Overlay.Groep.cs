@@ -336,15 +336,45 @@ namespace NexusPen
             List<Stroke> list = new List<Stroke>();
             if (bandAdd) { if (group != null) list.AddRange(group); else if (selected != null) list.Add(selected); }
             foreach (Stroke s in strokes)
-            {
-                RectangleF b = Render.Bounds(s);
-                if (b.Width <= 0 && b.Height <= 0) continue;
-                if (r.Contains(b) && !list.Contains(s)) list.Add(s);   // alleen wat er helemaal in valt
-            }
+                if (!list.Contains(s) && BandTouches(s, r)) list.Add(s);   // alles wat het gebied raakt
             if (list.Count == 0) return;
             SelectGroup(list);
             if (group != null) Usage.Log("selecteren", "gebied", group.Count.ToString());
         }
+
+        // Raakt het gebied dit ding? Een lijn of pijl alleen als het gebied de lijn zelf raakt (niet de lege ruimte eromheen).
+        static bool BandTouches(Stroke s, RectangleF r)
+        {
+            if (s.Pts.Count == 0) return false;
+            RectangleF b = Render.Bounds(s);
+            if (!r.IntersectsWith(RectangleF.Inflate(b, 1, 1))) return false;
+            if (s.Tool == Tool.Pen || s.Tool == Tool.Marker || s.Tool == Tool.Line || s.Tool == Tool.Arrow)
+            {
+                RectangleF rr = RectangleF.Inflate(r, s.Width / 2, s.Width / 2);   // de dikte van de lijn telt mee
+                if (s.Pts.Count == 1) return rr.Contains(s.Pts[0]);
+                PointF a = s.Pts[0], z = s.Pts[s.Pts.Count - 1];
+                if (s.Tool == Tool.Line || s.Tool == Tool.Arrow) return SegmentTouches(a, z, rr);
+                for (int i = 1; i < s.Pts.Count; i++) if (SegmentTouches(s.Pts[i - 1], s.Pts[i], rr)) return true;
+                return false;
+            }
+            return true;   // tekst, stempel, afbeelding, rechthoek, cirkel: het vlak raakt
+        }
+
+        // Raakt het lijnstuk a-b de rechthoek? (een punt erin, of het snijdt een van de vier randen)
+        static bool SegmentTouches(PointF a, PointF b, RectangleF r)
+        {
+            if (r.Contains(a) || r.Contains(b)) return true;
+            PointF tl = new PointF(r.Left, r.Top), tr = new PointF(r.Right, r.Top), bl = new PointF(r.Left, r.Bottom), br = new PointF(r.Right, r.Bottom);
+            return Cross(a, b, tl, tr) || Cross(a, b, tr, br) || Cross(a, b, br, bl) || Cross(a, b, bl, tl);
+        }
+
+        static bool Cross(PointF p1, PointF p2, PointF p3, PointF p4)
+        {
+            float d1 = Side(p3, p4, p1), d2 = Side(p3, p4, p2), d3 = Side(p1, p2, p3), d4 = Side(p1, p2, p4);
+            return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+        }
+
+        static float Side(PointF a, PointF b, PointF c) { return (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X); }
 
         void DrawBand(Graphics g)
         {

@@ -11,6 +11,9 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.6.1", "17 December 2026",
+                I("selecteer", "Dragging an area now takes everything it touches, not only what lies fully inside"),
+                I("tekst", "Sharper text in the toolbar, the small bars, tips and messages (ClearType, like in File Explorer)")),
             V("1.6.0", "17 December 2026",
                 I("selecteer", "Select several things at once: drag over an empty spot, and everything fully inside comes along"),
                 I("vormen", "Move and resize the whole group together, smoothly, also with the mouse wheel"),

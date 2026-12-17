@@ -166,7 +166,7 @@ namespace NexusPen
                                 if (keepDraw) SetTool(keepTool); else SetTool(Tool.Mouse);
                                 Rebuild();
                             }
-                            // meerdere dingen: een gebied trekken pakt wat er helemaal in valt, samen verplaatsen en groter maken is een stap bij Ongedaan maken
+                            // meerdere dingen: een gebied trekken pakt alles wat het raakt, samen verplaatsen en groter maken is een stap bij Ongedaan maken
                             {
                                 Tool keepTool2 = CurrentTool; bool keepDraw2 = DrawMode;
                                 List<List<Stroke>> keepUndo2 = new List<List<Stroke>>(undo), keepRedo2 = new List<List<Stroke>>(redo); List<Stroke> keepStrokes2 = new List<Stroke>(strokes);
@@ -175,8 +175,10 @@ namespace NexusPen
                                 Stroke gb = new Stroke(); gb.Tool = Tool.Rect; gb.Color = Color.Blue; gb.Width = 4; gb.Pts.Add(new PointF(320, 340)); gb.Pts.Add(new PointF(400, 380));
                                 Stroke gc = new Stroke(); gc.Tool = Tool.Pen; gc.Color = Color.Green; gc.Width = 4; gc.Pts.Add(new PointF(900, 300)); gc.Pts.Add(new PointF(950, 320));
                                 strokes.Add(ga); strokes.Add(gb); strokes.Add(gc); Rebuild();
-                                StartBand(new PointF(280, 280), false); bandTo = new PointF(420, 400); FinishBand();
-                                bool picked = GroupCount == 2 && groupSet.Contains(ga) && groupSet.Contains(gb);
+                                StartBand(new PointF(280, 280), false); bandTo = new PointF(340, 400); FinishBand();   // raakt de lijn en de rechthoek half, de groene lijn ver weg niet
+                                Stroke diag = new Stroke(); diag.Tool = Tool.Line; diag.Width = 4; diag.Pts.Add(new PointF(500, 300)); diag.Pts.Add(new PointF(700, 500));
+                                bool diagOk = !BandTouches(diag, RectangleF.FromLTRB(650, 300, 700, 340)) && BandTouches(diag, RectangleF.FromLTRB(590, 390, 610, 410));   // alleen de lijn zelf telt, niet de lege hoek
+                                bool picked = GroupCount == 2 && groupSet.Contains(ga) && groupSet.Contains(gb) && diagOk;
                                 int u0 = undo.Count;
                                 RectangleF gb0 = GroupBounds(); StartGroupLift(); bool liftOk = lifted && groupSprite != null; groupMoving = true; gdx = 50; gdy = 20; EndGroupLift();
                                 RectangleF gbx = GroupBounds();

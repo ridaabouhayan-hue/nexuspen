@@ -355,7 +355,8 @@ namespace NexusPen
             Theme t = T;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            // de balk is helemaal dicht: dan de scherpe ClearType-tekst van Windows (zoals in Verkenner); doorzichtig zetten gebeurt pas daarna, over het hele balkje
+            g.TextRenderingHint = t.Bar.A == 255 ? TextRenderingHint.ClearTypeGridFit : TextRenderingHint.AntiAlias;
             g.Clear(t.Bar);
             // rand van een hele pixel breed, precies op de pixels: scherp in plaats van wazig
             float bw = Math.Max(1, Px((t.Thick ? 2 : 1) * S));
