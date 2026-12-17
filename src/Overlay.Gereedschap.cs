@@ -395,6 +395,7 @@ namespace NexusPen
                 if (Math.Abs(wheelAcc) < 120) return;
                 int dd = wheelAcc; wheelAcc = 0;
                 if (SelectionHasWidth) ChangeSelectedWidth(dd > 0 ? 1 : -1);
+                else if (selected.Tool == Tool.Image) WheelScaleImage(dd > 0 ? 1.08f : 1 / 1.08f);
                 else ScaleSelected(dd > 0 ? 1.08f : 1 / 1.08f, true);
                 return;
             }

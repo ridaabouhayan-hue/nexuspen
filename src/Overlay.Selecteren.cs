@@ -33,7 +33,7 @@ namespace NexusPen
             quietMove = false;   // stil verplaatsen van een tekst is hiermee ook klaar
             if (selected == null) return;
             selected = null;
-            dragging = false; resizing = false; Render.QuickImages = false; StopQuickStretch();
+            wheelScaling = false; dragging = false; resizing = false; Render.QuickImages = false; StopQuickStretch();
             if (lifted) { lifted = false; Rebuild(); }
             dirty = true;
             if (toolbar != null) toolbar.HideMiniBar();
@@ -159,6 +159,38 @@ namespace NexusPen
                 if (b != null && Render.IsOpaque(b)) resizeStretch = Render.QuickStretch.From(b);
             }
             catch (Exception ex) { Quiet("Snel vergroten", ex); }
+        }
+
+        // ---- afbeelding groter of kleiner met het muiswiel: zoals aan een hoekje slepen (snel opgerekt), even na de laatste klik weer haarscherp
+        bool wheelScaling;
+        DateTime wheelScaleAt;
+
+        void WheelScaleImage(float f)
+        {
+            if (selected == null) return;
+            if (!wheelScaling)
+            {
+                wheelScaling = true;
+                lifted = true;
+                Render.QuickImages = true;
+                StartQuickStretch();
+                Rebuild();   // een keer: de vaste laag zonder de afbeelding
+                if (toolbar != null) toolbar.HideMiniBar();   // niet bij elke klik meespringen
+            }
+            EditGrouped();   // al het scrollen achter elkaar is een stap bij Ongedaan maken
+            ScaleStroke(selected, f, Center(Render.Bounds(selected)));
+            wheelScaleAt = DateTime.Now;
+            RenderSoon();
+        }
+
+        // klaar met scrollen (of je doet iets anders): weer haarscherp, en het balkje terug
+        void EndWheelScaling(bool showBar)
+        {
+            if (!wheelScaling) return;
+            wheelScaling = false;
+            if (!resizing) { Render.QuickImages = false; StopQuickStretch(); }
+            if (lifted && !dragging && !resizing) { lifted = false; Rebuild(); }
+            if (showBar && selected != null) ShowSelectionFeedback();
         }
 
         void StopQuickStretch() { if (resizeStretch != null) { resizeStretch.Dispose(); resizeStretch = null; } }

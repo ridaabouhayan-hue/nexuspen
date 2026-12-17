@@ -62,6 +62,7 @@ namespace NexusPen
             base.OnMouseDown(e);
             if (!DrawMode || RealMouseInSelfTest) return;
             if (BarForm.Shielded(Control.MousePosition)) return;   // tweede klik na een wegspringend venster
+            EndWheelScaling(false);   // net nog met het wiel vergroot: eerst netjes afronden
             if (shellPaused) { shellPaused = false; lastTopAt = DateTime.MinValue; shellIgnore = W.GetForegroundWindow(); }   // je klikt weer op je tekening: meteen weer bovenop (de taakbalk die nog vooraan staat telt dan niet meer)
             if (e.Clicks < 2) skipDoubleClick = false;
             if (toolbar != null) toolbar.ClosePopups();

@@ -11,6 +11,8 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.5.4", "17 December 2026",
+                I("afbeelding", "Resizing an image with the mouse wheel is smooth too")),
             V("1.5.3", "17 December 2026",
                 I("afbeelding", "Resizing an image by a corner is smooth, and its size is shown in percent (click it for 100%)"),
                 I("dupliceer", "The selection bar says what its buttons do: Copy, Bring to front, Send to back")),

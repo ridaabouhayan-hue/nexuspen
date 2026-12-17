@@ -1,8 +1,11 @@
-NexusPen 1.5.3 for Windows 10 and 11.
+NexusPen 1.5.4 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.5.3**
+**New in 1.5.4**
+- **Smooth mouse wheel on images:** scrolling on a selected image now works like pulling a corner: Windows stretches the image quickly while you scroll, the small bar steps aside, and a moment after your last scroll the image is razor sharp again and the bar comes back with the new percentage. All scrolling in one go is a single step for Undo. Lines, shapes and text work as before.
+
+**Also in 1.5.3**
 - **Smooth resizing of images:** while you pull a corner, Windows itself stretches the image, which is much faster, and NexusPen updates at most 60 times per second so your mouse never has to wait. When you let go, the image is razor sharp again.
 - **Image size in percent:** instead of a width in pixels, the small bar shows a percentage. 100% is the real size of the image (the sharpest). Minus and plus jump to handy steps (25%, 50%, 75%, 100%, 125%, 150%, 200% and so on). Click the number to go back to 100%.
 - **Clearer buttons:** the selection bar now shows a word next to its icons: **Copy**, **Bring to front** and **Send to back**.

@@ -149,7 +149,16 @@ namespace NexusPen
                                 RectangleF ib = img != null ? Render.Bounds(img) : RectangleF.Empty;
                                 erasedThisDrag = false; EraseAt(new PointF(ib.X + ib.Width / 2, ib.Y + ib.Height / 2));
                                 bool stays = strokes.Contains(img);
-                                bool ok = under && sel && stays;
+                                // muiswiel: eerst snel opgerekt (opgetild), even later weer haarscherp in de vaste laag, en een stap bij Ongedaan maken
+                                float w0 = Render.Bounds(selected).Width; int undo0 = undo.Count;
+                                WheelScaleImage(1.08f); WheelScaleImage(1.08f);
+                                bool wheelLift = wheelScaling && lifted;
+                                EndWheelScaling(false);
+                                float w1 = selected != null ? Render.Bounds(selected).Width : 0;
+                                bool wheelOk = wheelLift && !wheelScaling && !lifted && w1 > w0 * 1.1f && undo.Count == undo0 + 1;
+                                Console.WriteLine("Afbeelding met het wiel: opgetild " + wheelLift + ", breedte " + (int)w0 + " > " + (int)w1 + ", stappen ongedaan " + (undo.Count - undo0));
+                                img = selected; stays = stays && strokes.Contains(img);
+                                bool ok = under && sel && stays && wheelOk;
                                 Console.WriteLine("Afbeelding onder de inkt " + under + ", meteen geselecteerd " + sel + ", gum laat hem staan " + stays);
                                 if (!ok) { Program.SelfTestErrors++; Console.Error.WriteLine("Afbeelding plakken werkt niet goed"); }
                                 Deselect(); strokes.Remove(img); strokes.Remove(ink);
