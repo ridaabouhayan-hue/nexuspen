@@ -354,7 +354,7 @@ namespace NexusPen
 
         // Op het scherm (of bord) zetten: onder je inkt, in het midden van waar je muis is, nooit groter dan ruim 2/3 van het scherm.
         // Een heel grote foto wordt eerst kleiner gemaakt (tot schermformaat), dan blijft NexusPen soepel.
-        public void AddImage(Bitmap src, string how)
+        public Stroke AddImage(Bitmap src, string how)
         {
             Program.Busy(10);   // een grote foto verkleinen en bewaren mag even duren
             Point mouse = Control.MousePosition;
@@ -383,16 +383,19 @@ namespace NexusPen
                 float x0 = (float)Math.Round(cx - w / 2), y0 = (float)Math.Round(cy - h / 2);   // op hele pixels: scherp
                 st.Pts.Add(new PointF(x0, y0)); st.Pts.Add(new PointF(x0 + (float)Math.Round(w), y0 + (float)Math.Round(h)));
                 CloseTextInput(true);
+                // eerst naar Selecteren (zet tekenen aan, en daarmee de goede lijst: scherm of bordpagina), dan pas de afbeelding erin
+                SetTool(Tool.Select);
                 if (!StrokesVisible) StrokesVisible = true;
                 Checkpoint();
                 // onder alle inkt, boven eerdere afbeeldingen: zo schrijf je er meteen overheen
                 int at = 0; while (at < strokes.Count && strokes[at].Tool == Tool.Image) at++;
                 strokes.Insert(at, st);
                 MarkChanged();
-                SetTool(Tool.Select); SelectStroke(st);   // meteen vastpakken: verplaatsen of aan een hoekje groter of kleiner maken
+                SelectStroke(st);   // meteen vastpakken: verplaatsen of aan een hoekje groter of kleiner maken
                 Rebuild(); RenderFrame();
                 if (toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect());
                 Usage.Log("afbeelding", how, bmp.Width + "x" + bmp.Height + (scaled ? " (kleiner gemaakt)" : ""));   // alleen de maat, nooit de inhoud
+                return st;
             }
             finally { if (scaled) bmp.Dispose(); }
         }
