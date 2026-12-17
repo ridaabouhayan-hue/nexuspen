@@ -252,6 +252,55 @@ namespace NexusPen
 
         bool FocusOn { get { return DrawMode && CurrentTool == Tool.Focus; } }
 
+        // ---- Windows-toets: het startmenu en de taakbalk gaan altijd voor.
+        // Druk je op de Windows-toets (of staat het startmenu of de taakbalk vooraan), dan gaat de tekenlaag even achter de taakbalk.
+        // Zo kun je altijd bij Start en de taakbalk, ook met het bord open, en NexusPen eventueel sluiten. Daarna komt hij vanzelf weer bovenop.
+        bool shellPaused, shellFront; DateTime shellPausedAt; int lastShellCheck;
+        void WatchShell()
+        {
+            bool win = (W.GetAsyncKeyState(0x5B) & 0x8001) != 0 || (W.GetAsyncKeyState(0x5C) & 0x8001) != 0;
+            // welk venster vooraan staat hoeft niet elke tik (dat vraagt meer werk): een paar keer per seconde is genoeg
+            if (Environment.TickCount - lastShellCheck > 150) { lastShellCheck = Environment.TickCount; shellFront = W.ShellInFront(); }
+            bool shell = shellFront;
+            if (win || shell)
+            {
+                if (!shellPaused && IsHandleCreated)
+                {
+                    shellPaused = true;
+                    W.SetWindowPos(Handle, W.HWND_NOTOPMOST, 0, 0, 0, 0, W.SWP_NOMOVE | W.SWP_NOSIZE | W.SWP_NOACTIVATE);
+                    if (lesTimer != null && !lesTimer.IsDisposed && lesTimer.Visible && lesTimer.IsFull)
+                        W.SetWindowPos(lesTimer.Handle, W.HWND_NOTOPMOST, 0, 0, 0, 0, W.SWP_NOMOVE | W.SWP_NOSIZE | W.SWP_NOACTIVATE);
+                }
+                shellPausedAt = DateTime.Now;
+                return;
+            }
+            // startmenu en taakbalk weer weg: na een korte pauze weer bovenop
+            if (shellPaused && (DateTime.Now - shellPausedAt).TotalMilliseconds > 1200)
+            {
+                shellPaused = false;
+                lastTopAt = DateTime.MinValue;   // meteen weer bovenop (in dezelfde tik)
+            }
+        }
+
+        // ---- Nooit onzichtbaar vastzitten: tekenen staat aan, maar met een gereedschap dat niet in je balk staat en waar je niets mee doet
+        // (zoals Selecteren zonder iets geselecteerd). Dan terug naar de muis, zodat je scherm weer werkt.
+        DateTime trapSince = DateTime.MinValue; int lastTrapCheck;
+        void WatchTrap()
+        {
+            if (Environment.TickCount - lastTrapCheck < 1000) return;
+            lastTrapCheck = Environment.TickCount;
+            bool trapped = DrawMode && !allHidden && BoardMode == Board.None && typing == null && current == null && !dragging && !resizing
+                && CurrentTool == Tool.Select && selected == null && !Toolbar.Layout(Cfg).Contains("selecteer")
+                && (Control.MouseButtons & (MouseButtons.Left | MouseButtons.Right)) == 0;
+            if (!trapped) { trapSince = DateTime.MinValue; return; }
+            if (trapSince == DateTime.MinValue) { trapSince = DateTime.Now; return; }
+            if ((DateTime.Now - trapSince).TotalSeconds < 4) return;
+            trapSince = DateTime.MinValue;
+            Log.Info("Onzichtbaar vast (Selecteren zonder knop in de balk): terug naar de muis");
+            Usage.Log("waakhond", "terug naar muis", "selecteren zonder knop");
+            SetTool(Tool.Mouse);
+        }
+
         void Tick()
         {
             Program.Ping();
@@ -295,7 +344,9 @@ namespace NexusPen
             if (toolbar != null) toolbar.WatchClickElsewhere();
 
             // Bovenop blijven liggen (taakbalk, startmenu en Zoom duwen ons anders weg)
-            if ((DateTime.Now - lastTopAt).TotalMilliseconds > 900 && IsHandleCreated && !W.OtherTopmostInFront())
+            WatchShell();
+            WatchTrap();
+            if (!shellPaused && !ChoosingImage && (DateTime.Now - lastTopAt).TotalMilliseconds > 900 && IsHandleCreated && !W.OtherTopmostInFront())
             {
                 lastTopAt = DateTime.Now;
                 // vangnet: is het scherm veranderd zonder dat Windows het meldde? Dan alsnog passend maken

@@ -26,7 +26,7 @@ namespace NexusPen
             SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, VK_ESCAPE = 0x1B;
         // Windows Ink: geen 'lang drukken = rechtermuisklik', geen tikrondjes, geen flicks
         public const int TABLET_FLAGS = 0x00000001 | 0x00000008 | 0x00000010 | 0x00010000;
-        public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1), HWND_NOTOPMOST = new IntPtr(-2);
 
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; public POINT(int x, int y) { X = x; Y = y; } }
         [StructLayout(LayoutKind.Sequential)] public struct SIZE { public int cx, cy; public SIZE(int x, int y) { cx = x; cy = y; } }
@@ -287,6 +287,40 @@ namespace NexusPen
         }
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder name, int max);
+
+        // Staat het startmenu, de taakbalk, zoeken of het meldingenvak van Windows vooraan?
+        public static bool ShellInFront()
+        {
+            try
+            {
+                IntPtr fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero) return false;
+                System.Text.StringBuilder cls = new System.Text.StringBuilder(64);
+                GetClassName(fg, cls, 64);
+                string c = cls.ToString();
+                if (c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || c == "NotifyIconOverflowWindow" || c == "TopLevelWindowForOverflowXamlIsland" || c == "XamlExplorerHostIslandWindow") return true;
+                if (c == "Windows.UI.Core.CoreWindow")
+                {
+                    // startmenu en zoeken horen bij Windows zelf (niet bij een gewone app)
+                    uint pid; GetWindowThreadProcessId(fg, out pid);
+                    using (System.Diagnostics.Process p = System.Diagnostics.Process.GetProcessById((int)pid))
+                    {
+                        string n = p.ProcessName;
+                        return n == "StartMenuExperienceHost" || n == "SearchHost" || n == "SearchApp" || n == "ShellExperienceHost" || n == "explorer";
+                    }
+                }
+                return false;
+            }
+            catch { return false; }
+        }
+
+        [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint format);
+        // staat er een afbeelding (of een gekopieerd bestand) op het klembord? Werkt vanaf elke draad, zonder het klembord te openen
+        public static bool ClipboardHasImage()
+        {
+            try { return IsClipboardFormatAvailable(2) || IsClipboardFormatAvailable(8) || IsClipboardFormatAvailable(17) || IsClipboardFormatAvailable(15); }   // bitmap, DIB, DIBV5, bestanden
+            catch { return false; }
+        }
 
         public static void KeepOnTop(IntPtr hwnd)
         {

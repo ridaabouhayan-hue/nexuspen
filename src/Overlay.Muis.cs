@@ -42,6 +42,7 @@ namespace NexusPen
             bool removed = false;
             for (int i = strokes.Count - 1; i >= 0; i--)
             {
+                if (strokes[i].Tool == Tool.Image) continue;   // de gum haalt je inkt weg, niet de afbeelding eronder (die weg: selecteren en Delete)
                 if (Render.Hit(strokes[i], p, EraserRadius))
                 {
                     if (!erasedThisDrag) { Checkpoint(); erasedThisDrag = true; }

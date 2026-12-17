@@ -15,7 +15,7 @@ using Microsoft.Win32;
 
 namespace NexusPen
 {
-    enum Tool { Mouse, Pen, Marker, Laser, Line, Arrow, Rect, Ellipse, Text, Eraser, Select, Stamp, Focus, Loupe }
+    enum Tool { Mouse, Pen, Marker, Laser, Line, Arrow, Rect, Ellipse, Text, Eraser, Select, Stamp, Focus, Loupe, Image }   // Image: een geplakte afbeelding (Text = de naam van het bestand, Pts = linksboven en rechtsonder)
     enum Board { None, White, Black, Dark }   // Black = groen krijtbord, Dark = zwart bord
 
     class Stroke

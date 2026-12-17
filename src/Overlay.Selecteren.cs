@@ -85,6 +85,7 @@ namespace NexusPen
 
         public Color SelectedColor { get { return selected == null ? Color.Empty : selected.Color; } }
         public bool SelectionIsText { get { return selected != null && selected.Tool == Tool.Text; } }
+        public bool SelectionIsImage { get { return selected != null && selected.Tool == Tool.Image; } }
         public bool SelectionCanOutline { get { return selected != null && (selected.Tool == Tool.Text || (Render.CanOutline(selected.Tool) && !Render.IsVarWidth(selected))); } }
         public bool SelectionHasOutline { get { return selected != null && selected.Outline; } }
 
@@ -95,12 +96,13 @@ namespace NexusPen
             {
                 if (selected == null) return 0;
                 if (selected.Tool == Tool.Text || selected.Tool == Tool.Stamp) return (int)Math.Round(selected.FontSize);
+                if (selected.Tool == Tool.Image) { RectangleF b = Render.Bounds(selected); return (int)Math.Round(b.Width); }   // breedte in pixels
                 return (int)Math.Round(selected.Width);
             }
         }
 
         // Lijnen en vormen hebben twee dingen: de dikte van de lijn, en hoe groot de vorm is. Tekst en stempels alleen een grootte.
-        public bool SelectionHasWidth { get { return selected != null && selected.Tool != Tool.Text && selected.Tool != Tool.Stamp; } }
+        public bool SelectionHasWidth { get { return selected != null && selected.Tool != Tool.Text && selected.Tool != Tool.Stamp && selected.Tool != Tool.Image; } }
         public int SelectedWidth { get { return selected == null ? 0 : (int)Math.Round(selected.Width); } }
 
         // Dikte van de geselecteerde lijn of vorm een stapje dikker of dunner (snel achter elkaar = een stap ongedaan maken)
@@ -249,6 +251,113 @@ namespace NexusPen
             for (int i = strokes.Count - 1; i >= 0; i--)
                 if (Render.Hit(strokes[i], p, 6)) return strokes[i];
             return null;
+        }
+
+        // ---------- afbeeldingen: plakken (Ctrl+V) of kiezen in de verkenner (de knop Afbeelding)
+        static readonly string[] ImageExts = { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff" };
+
+        // Ctrl+V tijdens het tekenen: een gekopieerde afbeelding, een schermknipsel of een gekopieerd plaatjesbestand
+        public void PasteImage()
+        {
+            try
+            {
+                Bitmap bmp = null;
+                if (Clipboard.ContainsImage()) using (Image im = Clipboard.GetImage()) if (im != null) bmp = new Bitmap(im);
+                if (bmp == null && Clipboard.ContainsFileDropList())
+                    foreach (string f in Clipboard.GetFileDropList())
+                        if (Array.IndexOf(ImageExts, Path.GetExtension(f).ToLowerInvariant()) >= 0) { bmp = LoadImageFile(f); if (bmp != null) break; }
+                if (bmp == null) { if (toolbar != null) toolbar.ShowToast(L.T("Er staat geen afbeelding op het klembord"), "", null, "info"); return; }
+                using (bmp) AddImage(bmp, "plakken");
+            }
+            catch (Exception ex) { Log.Error("Afbeelding plakken", ex); if (toolbar != null) toolbar.ShowToast(L.T("Plakken lukte niet"), "", null, "info"); }
+        }
+
+        // De knop Afbeelding: de verkenner, altijd bovenop (ook boven het bord), om een plaatje te kiezen
+        public bool ChoosingImage;
+        public void ChooseImage()
+        {
+            if (ChoosingImage) return;
+            ChoosingImage = true;
+            Form owner = null;
+            try
+            {
+                // een onzichtbaar venster dat bovenop staat: dan staat de verkenner er ook bovenop
+                owner = new Form();
+                owner.FormBorderStyle = FormBorderStyle.None; owner.ShowInTaskbar = false; owner.TopMost = true;
+                owner.StartPosition = FormStartPosition.Manual; owner.Size = new Size(1, 1); owner.Opacity = 0;
+                Point m = Control.MousePosition; owner.Location = new Point(m.X, m.Y);
+                owner.Show();
+                using (OpenFileDialog dlg = new OpenFileDialog())
+                {
+                    dlg.Title = L.T("Afbeelding toevoegen");
+                    dlg.Filter = L.T("Afbeeldingen") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|" + L.T("Alle bestanden") + "|*.*";
+                    try { dlg.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures); } catch { }
+                    if (dlg.ShowDialog(owner) != DialogResult.OK) return;
+                    Bitmap bmp = LoadImageFile(dlg.FileName);
+                    if (bmp == null) { if (toolbar != null) toolbar.ShowToast(L.T("Deze afbeelding kan NexusPen niet openen"), "", null, "info"); return; }
+                    using (bmp) AddImage(bmp, "verkenner");
+                }
+            }
+            catch (Exception ex) { Log.Error("Afbeelding kiezen", ex); }
+            finally
+            {
+                ChoosingImage = false;
+                if (owner != null) { try { owner.Close(); owner.Dispose(); } catch { } }
+            }
+        }
+
+        static Bitmap LoadImageFile(string path)
+        {
+            try
+            {
+                if (new FileInfo(path).Length > 60L * 1024 * 1024) return null;   // te groot
+                using (MemoryStream ms = new MemoryStream(File.ReadAllBytes(path)))
+                using (Image im = Image.FromStream(ms)) return new Bitmap(im);
+            }
+            catch (Exception ex) { Log.Error("Afbeelding openen", ex); return null; }
+        }
+
+        // Op het scherm (of bord) zetten: onder je inkt, in het midden van waar je muis is, nooit groter dan ruim 2/3 van het scherm.
+        // Een heel grote foto wordt eerst kleiner gemaakt (tot schermformaat), dan blijft NexusPen soepel.
+        public void AddImage(Bitmap src, string how)
+        {
+            Point mouse = Control.MousePosition;
+            Rectangle wa = Screen.FromPoint(mouse).WorkingArea;
+            Rectangle act = ActiveArea();
+            if (act.Width > 0) { wa = act; wa.Offset(vs.X, vs.Y); if (!wa.Contains(mouse)) mouse = new Point(wa.X + wa.Width / 2, wa.Y + wa.Height / 2); }
+            int maxSide = Math.Max(wa.Width, wa.Height);
+            Bitmap bmp = src;
+            bool scaled = false;
+            if (src.Width > maxSide || src.Height > maxSide)
+            {
+                float k = Math.Min((float)maxSide / src.Width, (float)maxSide / src.Height);
+                bmp = new Bitmap(Math.Max(1, (int)(src.Width * k)), Math.Max(1, (int)(src.Height * k)));
+                using (Graphics g = Graphics.FromImage(bmp)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(src, 0, 0, bmp.Width, bmp.Height); }
+                scaled = true;
+            }
+            try
+            {
+                string id = ImageStore.Save(bmp);
+                // grootte op het scherm: echte grootte, maar hooguit 70% van het scherm
+                float fit = Math.Min(1f, Math.Min(wa.Width * 0.7f / bmp.Width, wa.Height * 0.7f / bmp.Height));
+                float w = bmp.Width * fit, h = bmp.Height * fit;
+                float cx = Math.Max(wa.Left + w / 2, Math.Min(wa.Right - w / 2, mouse.X)) - vs.X, cy = Math.Max(wa.Top + h / 2, Math.Min(wa.Bottom - h / 2, mouse.Y)) - vs.Y;
+                Stroke st = new Stroke();
+                st.Tool = Tool.Image; st.Text = id; st.Width = 1; st.Color = Color.Black;
+                st.Pts.Add(new PointF(cx - w / 2, cy - h / 2)); st.Pts.Add(new PointF(cx + w / 2, cy + h / 2));
+                CloseTextInput(true);
+                if (!StrokesVisible) StrokesVisible = true;
+                Checkpoint();
+                // onder alle inkt, boven eerdere afbeeldingen: zo schrijf je er meteen overheen
+                int at = 0; while (at < strokes.Count && strokes[at].Tool == Tool.Image) at++;
+                strokes.Insert(at, st);
+                MarkChanged();
+                SetTool(Tool.Select); SelectStroke(st);   // meteen vastpakken: verplaatsen of aan een hoekje groter of kleiner maken
+                Rebuild(); RenderFrame();
+                if (toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect());
+                Usage.Log("afbeelding", how, bmp.Width + "x" + bmp.Height + (scaled ? " (kleiner gemaakt)" : ""));   // alleen de maat, nooit de inhoud
+            }
+            finally { if (scaled) bmp.Dispose(); }
         }
     }
 }

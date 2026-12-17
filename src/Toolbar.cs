@@ -12,11 +12,11 @@ namespace NexusPen
     // zodat je ze in Instellingen kunt slepen en met rechtsklik kunt verbergen.
     class Toolbar : BarForm
     {
-        public const string DefaultLayout = "muis,selecteer|pen,markeer,laser|vormen,tekst,gum|kleur,stempel,focus,loep|undo,bord,timer,foto|opslaan,wis,instellingen,afsluiten,weg";
+        public const string DefaultLayout = "muis,selecteer|pen,markeer,laser|vormen,tekst,gum|kleur,stempel,focus,loep|undo,bord,timer,foto,afbeelding|opslaan,wis,instellingen,afsluiten,weg";
 
         // alle knoppen die in de balk kunnen; de losse vormen, Krijt en Opnieuw staan standaard in de bak
         public static readonly string[] Catalog = { "muis", "selecteer", "pen", "krijt", "kalligrafie", "markeer", "laser", "vormen", "lijn", "pijl", "rechthoek", "cirkel",
-            "tekst", "gum", "kleur", "stempel", "focus", "loep", "timer", "undo", "redo", "wis", "bord", "foto", "opslaan", "instellingen", "afsluiten", "weg" };
+            "tekst", "gum", "kleur", "stempel", "focus", "loep", "timer", "undo", "redo", "wis", "bord", "foto", "afbeelding", "opslaan", "instellingen", "afsluiten", "weg" };
 
         public static string NameOf(string key)
         {
@@ -46,6 +46,7 @@ namespace NexusPen
                 case "wis": return L.T("Alles wissen");
                 case "bord": return L.T("Bord");
                 case "foto": return L.T("Schermafbeelding");
+                case "afbeelding": return L.T("Afbeelding");
                 case "opslaan": return L.T("Opslaan");
                 case "instellingen": return L.T("Instellingen");
                 case "afsluiten": return L.T("NexusPen afsluiten");
@@ -140,6 +141,22 @@ namespace NexusPen
                     if (!keys.Contains("loep")) { int fi = keys.IndexOf("focus"); keys.Insert(fi >= 0 ? fi + 1 : keys.Count, "loep"); }
                     if (!keys.Contains("timer")) { int bi = keys.IndexOf("bord"); keys.Insert(bi >= 0 ? bi + 1 : keys.Count, "timer"); }
                     ov.Cfg.BarLayout = LayoutString(keys);
+                }
+                ov.Cfg.Save();
+            }
+            // vanaf 1.4.0: de knop Afbeelding een keer in een eigen balk zetten (naast de schermafbeelding, anders achter het bord)
+            if (!ov.Cfg.ImageButtonAdded)
+            {
+                ov.Cfg.ImageButtonAdded = true;
+                if (!string.IsNullOrEmpty(ov.Cfg.BarLayout))
+                {
+                    List<string> keys = Layout(ov.Cfg);
+                    if (!keys.Contains("afbeelding"))
+                    {
+                        int fi = keys.IndexOf("foto"); if (fi < 0) fi = keys.IndexOf("timer"); if (fi < 0) fi = keys.IndexOf("bord");
+                        keys.Insert(fi >= 0 ? fi + 1 : keys.Count, "afbeelding");
+                        ov.Cfg.BarLayout = LayoutString(keys);
+                    }
                 }
                 ov.Cfg.Save();
             }
@@ -379,6 +396,10 @@ namespace NexusPen
                 case "bord":
                     it = Button(r, "bord", Shortcuts.Tip(L.T("Bord: whiteboard of krijtbord, met lijnen en pagina's"), "bord"),
                         delegate { Use(key); ClosePopups(); StopHoverOpen(); hoverKey = key; o.ToggleBoard(); }, null, delegate { return o.BoardMode != Board.None && o.DrawMode; });
+                    break;
+                case "afbeelding":
+                    it = Button(r, "afbeelding", L.T("Afbeelding toevoegen (of plak er een met Ctrl+V)"),
+                        delegate { Use(key); ClosePopups(); o.BeginInvoke((MethodInvoker)delegate { o.ChooseImage(); }); }, null, null);
                     break;
                 case "foto":
                     it = Button(r, "foto", Shortcuts.Tip(L.T("Schermafbeelding, naar Afbeeldingen\\NexusPen en het klembord"), "foto"),

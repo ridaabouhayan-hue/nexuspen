@@ -50,6 +50,7 @@ namespace NexusPen
         public int LaserMode = 0;               // laser: 0 verdwijnt na LaserSeconds, 2 blijft staan tot een nieuwe lijn of Esc (1 was "langzaam", wordt 3 seconden)
         public float LaserSeconds = 1.5f;       // hoe lang een laserlijn te zien is
         public int ActiveStyle = 0;             // gekozen knop: 0 rustig (ingedrukt), 1 in de accentkleur
+        public bool ImageButtonAdded;           // eenmalig: de knop Afbeelding in je balk (vanaf 1.4.0)
         public bool ChalkChecked;               // eenmalige controle bij het bijwerken naar 1.2.6
         // tekst
         public string FontName = "Andika";

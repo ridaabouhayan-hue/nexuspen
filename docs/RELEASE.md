@@ -1,8 +1,17 @@
-NexusPen 1.3.33 for Windows 10 and 11.
+NexusPen 1.4.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.3.33**
+**New in 1.4.0**
+- **Images on your screen or board:** copy an image or a screen clip and press **Ctrl+V** while drawing, or click the new **Image** button (an image with a plus) to pick a file. The file window always opens on top of NexusPen and the board. The image lands under your ink and is selected straight away: drag it to move it, pull a corner to make it bigger or smaller (it never gets stretched), and write or highlight on top of it. The eraser only removes ink, never the image; to remove an image, select it and press Delete. Very large photos are made smaller first so NexusPen stays smooth. Images stay on your own computer.
+- **Watchdog, a safety net:**
+  - If NexusPen stops responding for a moment, your keys and mouse wheel go straight to your own program again.
+  - If it hangs for more than about 5 seconds while drawing, NexusPen closes itself so your screen is free, and starts again by itself with your drawing back (at most 3 times in 10 minutes).
+  - After a fatal error NexusPen also restarts itself.
+  - If you ever end up with an invisible drawing layer and a tool that is not in your toolbar, NexusPen goes back to the mouse pointer by itself.
+- **The Windows key always comes first:** press it (or open the Start menu or the taskbar) and NexusPen steps behind the taskbar, also with the board open, so you can always reach Start and the taskbar. It comes back on top by itself.
+
+**Also in 1.3.33**
 - **Clicking on your own screen works again after the board:** opening the board picked the Select tool (which is not in every toolbar). After closing the board an invisible drawing layer stayed over your screen. Now NexusPen goes back to the mouse pointer.
 - **No board after the timer jumps:** after "To the other screen" (or leaving the full screen timer) a quick second click no longer lands on the board button under your mouse.
 - **Laser in seconds:** right-click the laser button and choose 1, 1.5, 3, 5 or 10 seconds, or Stays until a new line. Also in Settings > Pen and colours.
@@ -11,7 +20,7 @@ NexusPen 1.3.33 for Windows 10 and 11.
 - With shortcuts set to single letters, a letter typed in another program no longer counts as a NexusPen shortcut unless your mouse is over NexusPen.
 - NexusPen notes locally which action opened or closed the board, so a cause is easy to find.
 
-**Also in 1.3.32**
+**Earlier: 1.3.32**
 - **Thickness and size no longer mix up:** when you select a line or shape, the small bar shows **Thickness** (minus, number, plus) and, separately, two buttons to make the shape itself smaller or bigger. Before, the number was the thickness while minus and plus changed the size. Text and stamps keep one size control.
 - **Mouse wheel on a selection:** with something selected, the wheel changes what you selected: the thickness of a line or shape, or the size of text and stamps.
 - The right-click menu of the shapes now also has Thin, Normal, Thick and Extra thick, just like the pen.

@@ -498,6 +498,23 @@ namespace NexusPen
                     Console.WriteLine("Sneltoetsen in een ander programma: pen " + penOk + ", kleur " + colorOk + ", Ctrl+Z en Ctrl+S vrij " + undoFree + ", gewone letter vrij " + plainFree);
                     if (!ok) { Program.SelfTestErrors++; Console.Error.WriteLine("Sneltoetsen in een ander programma kloppen niet"); }
                 }
+                // afbeelding plakken: komt onder de inkt, is geselecteerd, en de gum laat hem staan
+                {
+                    Stroke ink = new Stroke(); ink.Tool = Tool.Pen; ink.Color = Color.Red; ink.Width = 6; ink.Pts.Add(new PointF(200, 200)); ink.Pts.Add(new PointF(260, 230));
+                    strokes.Add(ink);
+                    int before = strokes.Count;
+                    using (Bitmap bmp = new Bitmap(300, 200)) { using (Graphics g = Graphics.FromImage(bmp)) g.Clear(Color.SteelBlue); AddImage(bmp, "zelftest"); }
+                    Stroke img = strokes.Count > 0 ? strokes[0] : null;
+                    bool under = img != null && img.Tool == Tool.Image && strokes.Count == before + 1 && strokes.IndexOf(ink) > strokes.IndexOf(img);
+                    bool sel = selected == img && CurrentTool == Tool.Select;
+                    RectangleF ib = img != null ? Render.Bounds(img) : RectangleF.Empty;
+                    erasedThisDrag = false; EraseAt(new PointF(ib.X + ib.Width / 2, ib.Y + ib.Height / 2));
+                    bool stays = strokes.Contains(img);
+                    bool ok = under && sel && stays;
+                    Console.WriteLine("Afbeelding onder de inkt " + under + ", meteen geselecteerd " + sel + ", gum laat hem staan " + stays);
+                    if (!ok) { Program.SelfTestErrors++; Console.Error.WriteLine("Afbeelding plakken werkt niet goed"); }
+                    Deselect(); strokes.Remove(img); strokes.Remove(ink); SetTool(Tool.Mouse); Rebuild();
+                }
                 // misklik met de pen: een stip die je meteen gevolgd door de wijzer zette, gaat weg (en de geschiedenis klopt nog)
                 {
                     int before = strokes.Count, undoBefore = undo.Count;

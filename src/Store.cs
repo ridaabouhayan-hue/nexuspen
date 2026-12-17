@@ -170,4 +170,49 @@ namespace NexusPen
             return list;
         }
     }
+
+    // ------------------------------------------------------------------ Afbeeldingen die je op het scherm of bord plakt
+    // Elke afbeelding staat een keer als PNG in %APPDATA%\NexusPen\afbeeldingen (de naam is een vingerafdruk van de inhoud),
+    // de tekening onthoudt alleen die naam. Alles blijft op je eigen computer.
+    static class ImageStore
+    {
+        public static string Dir { get { return Path.Combine(StrokeStore.Dir, "afbeeldingen"); } }
+        static readonly Dictionary<string, Bitmap> cache = new Dictionary<string, Bitmap>();
+
+        public static string Save(Bitmap bmp)
+        {
+            Directory.CreateDirectory(Dir);
+            byte[] png;
+            using (MemoryStream ms = new MemoryStream()) { bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png); png = ms.ToArray(); }
+            string id;
+            using (System.Security.Cryptography.SHA1 sha = System.Security.Cryptography.SHA1.Create())
+                id = BitConverter.ToString(sha.ComputeHash(png)).Replace("-", "").Substring(0, 24).ToLowerInvariant();
+            string path = Path.Combine(Dir, id + ".png");
+            if (!File.Exists(path)) File.WriteAllBytes(path, png);
+            lock (cache) if (!cache.ContainsKey(id)) cache[id] = new Bitmap(bmp);
+            return id;
+        }
+
+        // null als het bestand weg is (dan tekenen we een leeg vlakje)
+        public static Bitmap Get(string id)
+        {
+            if (string.IsNullOrEmpty(id) || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id.Contains("..")) return null;
+            lock (cache)
+            {
+                Bitmap b;
+                if (cache.TryGetValue(id, out b)) return b;
+                string path = Path.Combine(Dir, id + ".png");
+                if (!File.Exists(path)) { cache[id] = null; return null; }
+                try
+                {
+                    // eerst in het geheugen lezen: dan blijft het bestand niet vast zitten
+                    using (MemoryStream ms = new MemoryStream(File.ReadAllBytes(path)))
+                    using (Image img = Image.FromStream(ms)) b = new Bitmap(img);
+                }
+                catch (Exception ex) { Log.Error("Afbeelding laden", ex); b = null; }
+                cache[id] = b;
+                return b;
+            }
+        }
+    }
 }

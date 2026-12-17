@@ -167,6 +167,13 @@ namespace NexusPen
                     if (e.KeyCode == Keys.Delete || e.KeyCode == Keys.Back) return delegate { if (selected != null) DeleteSelected(); };
                 }
             }
+            // Ctrl+V met een afbeelding op het klembord: op je scherm of bord zetten (alleen als je muis boven NexusPen staat)
+            if (!toolsOnly && e.Control && !e.Shift && !e.Alt && e.KeyCode == Keys.V && typing == null && W.ClipboardHasImage())
+            {
+                Point mp = Control.MousePosition;
+                IntPtr under = W.WindowFromPoint(new W.POINT(mp.X, mp.Y));
+                if (under == overlayHwnd || IsOurs(under)) return delegate { PasteImage(); };
+            }
             string act = Shortcuts.ActionFor(e);
             if (act == null && e.KeyCode == Keys.Z && e.Control && e.Shift && !e.Alt && Shortcuts.Combo("redo").Length > 0) act = "redo";   // Ctrl+Shift+Z werkt ook als Opnieuw
             if (act != null && toolsOnly && (act == "undo" || act == "redo" || act == "opslaan" || act == "kopie")) act = null;   // die horen bij je eigen programma
@@ -339,7 +346,7 @@ namespace NexusPen
         {
             try
             {
-                if (nCode >= 0)
+                if (nCode >= 0 && !Program.UiStuck)   // hangt NexusPen even? dan gaan alle toetsen gewoon naar je programma
                 {
                     int msg = wParam.ToInt32();
                     int vk = Marshal.ReadInt32(lParam);
@@ -392,7 +399,7 @@ namespace NexusPen
         {
             try
             {
-                if (nCode >= 0 && wParam.ToInt32() == 0x020A && DrawMode && !allHidden && overlayHwnd != IntPtr.Zero)
+                if (nCode >= 0 && wParam.ToInt32() == 0x020A && DrawMode && !allHidden && overlayHwnd != IntPtr.Zero && !Program.UiStuck)
                 {
                     int x = Marshal.ReadInt32(lParam), y = Marshal.ReadInt32(lParam, 4);
                     int data = Marshal.ReadInt32(lParam, 8);

@@ -695,6 +695,30 @@ namespace NexusPen
 
         public static void Draw(Graphics g, Stroke s, float fade) { Draw(g, s, fade, 1f); }
 
+        // Een geplakte afbeelding, precies in zijn vlak (zacht vergroot of verkleind). Is het bestand weg: een leeg vlakje met een stippelrand.
+        static void DrawImage(Graphics g, Stroke s, float alpha)
+        {
+            RectangleF r = Bounds(s);
+            if (r.Width < 1 || r.Height < 1) return;
+            Bitmap b = ImageStore.Get(s.Text);
+            if (b == null)
+            {
+                using (Pen p = new Pen(Color.FromArgb(140, 128, 128, 128), 1.5f) { DashPattern = new float[] { 4, 3 } }) g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
+                return;
+            }
+            InterpolationMode keep = g.InterpolationMode; PixelOffsetMode pk = g.PixelOffsetMode;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half;
+            if (alpha >= 1f) g.DrawImage(b, r);
+            else
+                using (ImageAttributes ia = new ImageAttributes())
+                {
+                    ColorMatrix cm = new ColorMatrix(); cm.Matrix33 = Math.Max(0, Math.Min(1, alpha));
+                    ia.SetColorMatrix(cm);
+                    g.DrawImage(b, Rectangle.Round(r), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel, ia);
+                }
+            g.InterpolationMode = keep; g.PixelOffsetMode = pk;
+        }
+
         // 'alpha' maakt pen en markeerstift doorzichtiger (voor lijnen die vervagen), zonder de lijn te kopieren
         public static void Draw(Graphics g, Stroke s, float fade, float alpha)
         {
@@ -727,6 +751,7 @@ namespace NexusPen
                 case Tool.Rect: using (Pen p = MakePen(s.Color, s.Width)) { RectangleF r = Norm(a, b); g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height); } break;
                 case Tool.Ellipse: using (Pen p = MakePen(s.Color, s.Width)) g.DrawEllipse(p, Norm(a, b)); break;
                 case Tool.Stamp: DrawStamp(g, s); break;
+                case Tool.Image: DrawImage(g, s, alpha); break;
                 case Tool.Text:
                     if (string.IsNullOrEmpty(s.Text)) break;
                     DrawText(g, s);
@@ -797,6 +822,7 @@ namespace NexusPen
         static RectangleF ComputeBounds(Stroke s)
         {
             if (s.Tool == Tool.Text) return TextBounds(s);
+            if (s.Tool == Tool.Image) return s.Pts.Count >= 2 ? Norm(s.Pts[0], s.Pts[s.Pts.Count - 1]) : new RectangleF(s.Pts[0], SizeF.Empty);
             if (s.Tool == Tool.Stamp)
             {
                 float z = s.FontSize > 0 ? s.FontSize : StampSize(s.Width);
@@ -823,7 +849,7 @@ namespace NexusPen
         public static bool Hit(Stroke s, PointF p, float r)
         {
             if (s.Pts.Count == 0) return false;
-            if (s.Tool == Tool.Text || s.Tool == Tool.Stamp) { RectangleF tb = Bounds(s); tb.Inflate(r, r); return tb.Contains(p); }
+            if (s.Tool == Tool.Text || s.Tool == Tool.Stamp || s.Tool == Tool.Image) { RectangleF tb = Bounds(s); tb.Inflate(r, r); return tb.Contains(p); }
             float w = (s.Tool == Tool.Marker ? MarkerWidth(s.Width) : s.Tool == Tool.Pen && IsVarWidth(s) ? PenWidest(s) : s.Width) + r * 2;   // krijt: alleen de zichtbare streep (niet het stofrandje)
             if (s.Pts.Count == 1)
             {

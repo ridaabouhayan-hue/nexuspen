@@ -257,6 +257,26 @@ static class Tests {
       }
       Check(holes == 0, "Geen gaatjes in een lijn " + (hv == 0 ? "met druk" : "met de kalligrafiepen") + " (dikte " + hw + ", " + holes + " gaatjes)");
     }
+    // 1.4.0: afbeeldingen bewaren, tekenen, raken en terugladen
+    {
+      using (var src = new Bitmap(40, 30, PixelFormat.Format32bppArgb)) {
+        using (var g = Graphics.FromImage(src)) g.Clear(Color.FromArgb(255, 10, 200, 30));
+        string id = ImageStore.Save(src);
+        var im = new Stroke{Tool=Tool.Image, Text=id, Width=1, Color=Color.Black};
+        im.Pts.Add(new PointF(10, 10)); im.Pts.Add(new PointF(90, 70));
+        RectangleF ib = Render.Bounds(im);
+        Check(Math.Abs(ib.Width - 80) < 0.5f && Math.Abs(ib.Height - 60) < 0.5f && Render.Hit(im, new PointF(50, 40), 2) && !Render.Hit(im, new PointF(150, 40), 2), "Afbeelding: omtrek en raken kloppen");
+        using (var b = new Bitmap(120, 100, PixelFormat.Format32bppArgb)) {
+          using (var g = Graphics.FromImage(b)) { Render.Setup(g); Render.Draw(g, im, 1f); }
+          Color c = b.GetPixel(50, 40);
+          Check(c.G > 150 && c.R < 60 && b.GetPixel(110, 90).A == 0, "Afbeelding wordt getekend in zijn vlak (" + c + ")");
+        }
+        string iPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_afbeelding.dat");
+        StrokeStore.Save(new List<Stroke>{im}, iPath); var il = StrokeStore.Load(iPath);
+        Check(il.Count == 1 && il[0].Tool == Tool.Image && il[0].Text == id && ImageStore.Get(id) != null, "Afbeelding blijft bewaard en laadt weer");
+        Check(ImageStore.Get("../../geheim") == null && ImageStore.Get("bestaatniet123") == null, "Rare afbeeldingsnamen geven niets terug (geen bestanden buiten de map)");
+      }
+    }
     // drukgevoeligheid en kalligrafie blijven bewaard (en oude bestanden zonder druk laden gewoon)
     {
       var ps = new Stroke{Tool=Tool.Pen, Color=Color.Black, Width=4, Style=Stroke.Callig, Press=new List<float>{0.2f, 0.9f, 0.55f}};

@@ -480,7 +480,8 @@ namespace NexusPen
             float x = pad + 2 * S;
             // de eerste zes kleuren uit jouw lijst (je meest gebruikte), plus een knop voor een andere kleur
             Color[] cols = o.Colors;
-            for (int pi = 0; pi < Math.Min(6, cols.Length); pi++)
+            bool img = o.SelectionIsImage;   // een afbeelding heeft geen kleur: dan geen kleurbolletjes
+            for (int pi = 0; pi < (img ? 0 : Math.Min(6, cols.Length)); pi++)
             {
                 Color c = cols[pi];
                 Item it = Add(new RectangleF(x, pad, sw, h), Palette.NameOf(o.PaletteIndex, c), delegate { o.RecolorSelected(c); Invalidate(); });
@@ -490,15 +491,18 @@ namespace NexusPen
                 };
                 x += sw;
             }
-            Item more = Add(new RectangleF(x, pad, sw, h), L.T("Andere kleur"), delegate { PickColor(); });
-            more.Paint = delegate(Graphics g, Item item, bool hv)
+            if (!img)
             {
-                RectangleF c = new RectangleF(item.R.X + (item.R.Width - d) / 2, item.R.Y + (item.R.Height - d) / 2, d, d);
-                using (Pen p = new Pen(T.Muted, 1.2f * S) { DashPattern = new float[] { 2, 2 } }) g.DrawEllipse(p, c);
-                Icons.Draw(g, "plus", c, 12 * S, T.Muted, 2.4f);
-            };
-            x += sw;
-            barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
+                Item more = Add(new RectangleF(x, pad, sw, h), L.T("Andere kleur"), delegate { PickColor(); });
+                more.Paint = delegate(Graphics g, Item item, bool hv)
+                {
+                    RectangleF c = new RectangleF(item.R.X + (item.R.Width - d) / 2, item.R.Y + (item.R.Height - d) / 2, d, d);
+                    using (Pen p = new Pen(T.Muted, 1.2f * S) { DashPattern = new float[] { 2, 2 } }) g.DrawEllipse(p, c);
+                    Icons.Draw(g, "plus", c, 12 * S, T.Muted, 2.4f);
+                };
+                x += sw;
+            }
+            if (!img) barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
             if (o.SelectionHasWidth)
             {
                 // lijn of vorm: links de dikte (min, getal, plus), rechts de vorm zelf groter of kleiner. Zo lopen die twee nooit door elkaar.

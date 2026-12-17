@@ -25,6 +25,32 @@ namespace NexusPen
     {
         static long uiPing;
         public static void Ping() { Interlocked.Exchange(ref uiPing, DateTime.UtcNow.Ticks); }
+        // Reageert NexusPen al even niet? Dan laten de haken je toetsen en muiswiel gewoon door naar je eigen programma.
+        public static bool UiStuck { get { long last = Interlocked.Read(ref uiPing); return last != 0 && (DateTime.UtcNow.Ticks - last) / 1e4 > 1500; } }
+
+        // ---- opnieuw starten na een vastloper of een fatale fout. De tekening komt terug (die wordt steeds bewaard).
+        // Hooguit 3 keer in 10 minuten, zodat het nooit blijft herhalen.
+        static string RestartLog { get { return Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NexusPen"), "herstarts.txt"); } }
+        static bool restarting;
+        public static void RestartSoon(string why)
+        {
+            if (SelfTest || restarting) return;
+            restarting = true;
+            try
+            {
+                List<DateTime> recent = new List<DateTime>();
+                try { foreach (string l in File.ReadAllLines(RestartLog)) { DateTime t; if (DateTime.TryParse(l, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out t) && (DateTime.Now - t).TotalMinutes < 10) recent.Add(t); } } catch { }
+                if (recent.Count >= 3) { Log.Info("Niet opnieuw gestart (" + why + "): al 3 keer in 10 minuten"); return; }
+                recent.Add(DateTime.Now);
+                List<string> lines = new List<string>(); foreach (DateTime t in recent) lines.Add(t.ToString("o"));
+                File.WriteAllLines(RestartLog, lines.ToArray());
+                Log.Info("NexusPen start opnieuw na: " + why);
+                ProcessStartInfo psi = new ProcessStartInfo(Application.ExecutablePath, "--herstart " + Process.GetCurrentProcess().Id);
+                psi.UseShellExecute = false;
+                Process.Start(psi);
+            }
+            catch (Exception ex) { Log.Error("Opnieuw starten", ex); }
+        }
 
         static void SetDpiAwareness()
         {
@@ -54,10 +80,12 @@ namespace NexusPen
                     Overlay ov = Overlay.Instance;
                     if (last == 0 || ov == null || !ov.DrawMode) { strikes = 0; continue; }
                     double sec = (now - last) / 1e7;
-                    strikes = sec > 8 ? strikes + 1 : 0;
+                    strikes = sec > 4 ? strikes + 1 : 0;
                     if (strikes >= 2)
                     {
+                        // ruim 5 seconden niets: het scherm moet vrij. Eerst een nieuwe NexusPen klaarzetten (die wacht tot deze weg is)
                         Log.Info("Programma reageerde " + sec.ToString("0") + " s niet in tekenmodus: noodstop zodat het scherm vrij komt");
+                        RestartSoon("vastgelopen in tekenmodus");
                         try { Process.GetCurrentProcess().Kill(); } catch { }
                     }
                 }
@@ -87,6 +115,14 @@ namespace NexusPen
         static int Main(string[] args)
         {
             SelfTest = Array.IndexOf(args, "--zelftest") >= 0;
+            // opnieuw gestart door de waakhond: eerst wachten tot de oude NexusPen echt weg is
+            int hi = Array.IndexOf(args, "--herstart");
+            if (hi >= 0 && hi + 1 < args.Length)
+            {
+                int oldPid;
+                if (int.TryParse(args[hi + 1], out oldPid))
+                    try { using (Process old = Process.GetProcessById(oldPid)) old.WaitForExit(15000); } catch { }
+            }
             Overlay.StartCollapsed = Array.IndexOf(args, "--opstarten") >= 0;   // bij het opstarten van Windows: ingeklapt beginnen
             bool created;
             using (Mutex m = new Mutex(true, SelfTest ? "NexusPen_Zelftest" : "NexusPen_EenKeerStarten", out created))
@@ -106,6 +142,7 @@ namespace NexusPen
                 AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
                 {
                     Log.Error("Fatale fout", e.ExceptionObject as Exception);
+                    if (e.IsTerminating) RestartSoon("fatale fout");   // NexusPen stopt: meteen een nieuwe starten
                 };
                 Log.Info("Start NexusPen " + Version + (SelfTest ? " (zelftest)" : "") + " op " + Environment.OSVersion + ", .NET " + Environment.Version + ", " + Screen.AllScreens.Length + " scherm(en)");
                 Application.EnableVisualStyles();
@@ -118,6 +155,6 @@ namespace NexusPen
             }
         }
 
-        public const string Version = "1.3.33";
+        public const string Version = "1.4.0";
     }
 }
