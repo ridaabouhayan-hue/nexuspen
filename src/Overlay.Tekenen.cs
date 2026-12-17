@@ -255,12 +255,19 @@ namespace NexusPen
         // ---- Windows-toets: het startmenu en de taakbalk gaan altijd voor.
         // Druk je op de Windows-toets (of staat het startmenu of de taakbalk vooraan), dan gaat de tekenlaag even achter de taakbalk.
         // Zo kun je altijd bij Start en de taakbalk, ook met het bord open, en NexusPen eventueel sluiten. Daarna komt hij vanzelf weer bovenop.
-        bool shellPaused, shellFront; DateTime shellPausedAt; int lastShellCheck;
+        bool shellPaused, shellFront; DateTime shellPausedAt; int lastShellCheck; IntPtr shellIgnore;
         void WatchShell()
         {
             bool win = (W.GetAsyncKeyState(0x5B) & 0x8001) != 0 || (W.GetAsyncKeyState(0x5C) & 0x8001) != 0;
             // welk venster vooraan staat hoeft niet elke tik (dat vraagt meer werk): een paar keer per seconde is genoeg
-            if (Environment.TickCount - lastShellCheck > 150) { lastShellCheck = Environment.TickCount; shellFront = W.ShellInFront(); }
+            if (Environment.TickCount - lastShellCheck > 150)
+            {
+                lastShellCheck = Environment.TickCount;
+                IntPtr fg = W.GetForegroundWindow();
+                if (fg != shellIgnore) shellIgnore = IntPtr.Zero;   // er staat iets anders vooraan: de uitzondering vervalt
+                shellFront = fg != shellIgnore && W.ShellInFront();
+            }
+            if (win) shellIgnore = IntPtr.Zero;   // de Windows-toets gaat altijd voor
             bool shell = shellFront;
             if (win || shell)
             {
@@ -322,7 +329,7 @@ namespace NexusPen
             // Esc werkt altijd, ook als de tekenlaag niet het actieve venster is
             bool rawEsc = (W.GetAsyncKeyState(W.VK_ESCAPE) & 0x8000) != 0;
             bool timerTyping = lesTimer != null && !lesTimer.IsDisposed && lesTimer.Editing;
-            bool esc = rawEsc && !timerTyping;   // de Esc van het timer-invulvak is niet voor de tekenlaag
+            bool esc = rawEsc && !timerTyping && !ChoosingImage;   // ook de Esc in de verkenner (afbeelding kiezen) is niet voor de tekenlaag   // de Esc van het timer-invulvak is niet voor de tekenlaag
             // Esc: eerst een open venstertje van de balk dicht, dan pas terug naar de muis
             if (esc && !lastEsc && MenuPopup.IsOpen) { MenuPopup.CloseOpen(); lastEsc = true; return; }   // eerst een open menu
             if (esc && !lastEsc && toolbar != null && toolbar.Sizing) { toolbar.StopSizing(false); lastEsc = true; return; }   // grootte aanpassen: terug zoals het was
@@ -339,7 +346,7 @@ namespace NexusPen
                 else if (CurrentTool != Tool.Mouse) SetTool(Tool.Mouse);
                 else if (BoardMode != Board.None) CloseBoard();
             }
-            lastEsc = esc || (timerTyping && rawEsc);   // dezelfde ingedrukte Esc telt na het sluiten van het vakje niet nog een keer
+            lastEsc = esc || ((timerTyping || ChoosingImage) && rawEsc);   // dezelfde ingedrukte Esc telt na het sluiten van het vakje niet nog een keer
 
             if (toolbar != null) toolbar.WatchClickElsewhere();
 
@@ -467,6 +474,18 @@ namespace NexusPen
                 if (pages.Count == 0) pages.Add(new List<Stroke>());
                 strokes = screenStrokes;
                 File.WriteAllText(StrokeStore.LockPath, DateTime.Now.ToString("o"));
+                // oude afbeeldingen die nergens meer in staan opruimen (op de achtergrond: het opstarten wacht er niet op)
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    try
+                    {
+                        List<string> used = new List<string>();
+                        foreach (string f in Directory.GetFiles(StrokeStore.Dir, "*.dat"))
+                            foreach (Stroke st in StrokeStore.Load(f)) if (st.Tool == Tool.Image && st.Text != null) used.Add(st.Text);
+                        ImageStore.CleanUp(used);
+                    }
+                    catch (Exception ex) { Log.Error("Afbeeldingen opruimen", ex); }
+                });
             }
             catch (Exception ex) { Log.Error("Sessie starten", ex); if (pages.Count == 0) pages.Add(new List<Stroke>()); }
         }
@@ -609,6 +628,7 @@ namespace NexusPen
 
         void RenderFrame()
         {
+            Program.Ping();   // ook tijdens druk slepen (dan komt de klok-tik soms niet aan de beurt): NexusPen leeft
             dirty = false;
             if (!IsHandleCreated || frame == null) return;
             double t0 = Perf.Now;

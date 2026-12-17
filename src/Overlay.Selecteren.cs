@@ -165,6 +165,14 @@ namespace NexusPen
                 s.FontSize = Math.Max(10, Math.Min(400, z * f));
                 return;
             }
+            if (s.Tool == Tool.Image && s.Pts.Count >= 2)
+            {
+                // een afbeelding nooit kleiner dan 16 pixels en nooit groter dan 3 keer alle schermen samen
+                RectangleF b = Render.Bounds(s);
+                Rectangle all = SystemInformation.VirtualScreen;
+                float minF = 16f / Math.Max(1f, Math.Min(b.Width, b.Height)), maxF = 3f * Math.Max(all.Width, all.Height) / Math.Max(1f, Math.Max(b.Width, b.Height));
+                f = Math.Max(minF, Math.Min(maxF, f));
+            }
             for (int i = 0; i < s.Pts.Count; i++)
             {
                 PointF p = s.Pts[i];
@@ -262,7 +270,14 @@ namespace NexusPen
             try
             {
                 Bitmap bmp = null;
-                if (Clipboard.ContainsImage()) using (Image im = Clipboard.GetImage()) if (im != null) bmp = new Bitmap(im);
+                // eerst als PNG (dan blijft een doorzichtige achtergrond doorzichtig), anders als gewone afbeelding
+                try
+                {
+                    MemoryStream pngData = Clipboard.GetData("PNG") as MemoryStream;
+                    if (pngData != null) using (Image im = Image.FromStream(pngData)) if ((long)im.Width * im.Height <= 40000000L) bmp = new Bitmap(im);
+                }
+                catch { bmp = null; }
+                if (bmp == null && Clipboard.ContainsImage()) using (Image im = Clipboard.GetImage()) if (im != null && (long)im.Width * im.Height <= 40000000L) bmp = new Bitmap(im);
                 if (bmp == null && Clipboard.ContainsFileDropList())
                     foreach (string f in Clipboard.GetFileDropList())
                         if (Array.IndexOf(ImageExts, Path.GetExtension(f).ToLowerInvariant()) >= 0) { bmp = LoadImageFile(f); if (bmp != null) break; }
@@ -306,13 +321,33 @@ namespace NexusPen
             }
         }
 
+        // Foto van een telefoon: de stand (staand of liggend) staat in de foto zelf. Die toepassen, dan staat hij rechtop.
+        static void Upright(Image src, Bitmap b)
+        {
+            try
+            {
+                if (Array.IndexOf(src.PropertyIdList, 0x0112) < 0) return;
+                int o = src.GetPropertyItem(0x0112).Value[0];
+                RotateFlipType t = o == 3 ? RotateFlipType.Rotate180FlipNone : o == 6 ? RotateFlipType.Rotate90FlipNone : o == 8 ? RotateFlipType.Rotate270FlipNone
+                    : o == 2 ? RotateFlipType.RotateNoneFlipX : o == 4 ? RotateFlipType.RotateNoneFlipY : o == 5 ? RotateFlipType.Rotate90FlipX : o == 7 ? RotateFlipType.Rotate270FlipX : RotateFlipType.RotateNoneFlipNone;
+                if (t != RotateFlipType.RotateNoneFlipNone) b.RotateFlip(t);
+            }
+            catch { }
+        }
+
         static Bitmap LoadImageFile(string path)
         {
             try
             {
                 if (new FileInfo(path).Length > 60L * 1024 * 1024) return null;   // te groot
                 using (MemoryStream ms = new MemoryStream(File.ReadAllBytes(path)))
-                using (Image im = Image.FromStream(ms)) return new Bitmap(im);
+                using (Image im = Image.FromStream(ms, false, false))   // eerst alleen de maat lezen
+                {
+                    if ((long)im.Width * im.Height > 40000000L) return null;   // meer dan 40 megapixels: te zwaar
+                    Bitmap b = new Bitmap(im);
+                    Upright(im, b);
+                    return b;
+                }
             }
             catch (Exception ex) { Log.Error("Afbeelding openen", ex); return null; }
         }
@@ -321,6 +356,7 @@ namespace NexusPen
         // Een heel grote foto wordt eerst kleiner gemaakt (tot schermformaat), dan blijft NexusPen soepel.
         public void AddImage(Bitmap src, string how)
         {
+            Program.Busy(10);   // een grote foto verkleinen en bewaren mag even duren
             Point mouse = Control.MousePosition;
             Rectangle wa = Screen.FromPoint(mouse).WorkingArea;
             Rectangle act = ActiveArea();
@@ -344,7 +380,8 @@ namespace NexusPen
                 float cx = Math.Max(wa.Left + w / 2, Math.Min(wa.Right - w / 2, mouse.X)) - vs.X, cy = Math.Max(wa.Top + h / 2, Math.Min(wa.Bottom - h / 2, mouse.Y)) - vs.Y;
                 Stroke st = new Stroke();
                 st.Tool = Tool.Image; st.Text = id; st.Width = 1; st.Color = Color.Black;
-                st.Pts.Add(new PointF(cx - w / 2, cy - h / 2)); st.Pts.Add(new PointF(cx + w / 2, cy + h / 2));
+                float x0 = (float)Math.Round(cx - w / 2), y0 = (float)Math.Round(cy - h / 2);   // op hele pixels: scherp
+                st.Pts.Add(new PointF(x0, y0)); st.Pts.Add(new PointF(x0 + (float)Math.Round(w), y0 + (float)Math.Round(h)));
                 CloseTextInput(true);
                 if (!StrokesVisible) StrokesVisible = true;
                 Checkpoint();

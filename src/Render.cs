@@ -707,14 +707,18 @@ namespace NexusPen
                 return;
             }
             InterpolationMode keep = g.InterpolationMode; PixelOffsetMode pk = g.PixelOffsetMode;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half;
+            bool trueSize = Math.Abs(r.Width - b.Width) < 0.5f && Math.Abs(r.Height - b.Height) < 0.5f && g.Transform.IsIdentity;
+            // op ware grootte: pixel voor pixel (een schermknipsel blijft haarscherp); anders zacht vergroot of verkleind
+            g.InterpolationMode = trueSize ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            r = new RectangleF((float)Math.Round(r.X), (float)Math.Round(r.Y), trueSize ? b.Width : r.Width, trueSize ? b.Height : r.Height);
             if (alpha >= 1f) g.DrawImage(b, r);
             else
                 using (ImageAttributes ia = new ImageAttributes())
                 {
                     ColorMatrix cm = new ColorMatrix(); cm.Matrix33 = Math.Max(0, Math.Min(1, alpha));
                     ia.SetColorMatrix(cm);
-                    g.DrawImage(b, Rectangle.Round(r), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel, ia);
+                    g.DrawImage(b, new PointF[] { r.Location, new PointF(r.Right, r.Top), new PointF(r.Left, r.Bottom) }, new RectangleF(0, 0, b.Width, b.Height), GraphicsUnit.Pixel, ia);
                 }
             g.InterpolationMode = keep; g.PixelOffsetMode = pk;
         }

@@ -502,7 +502,7 @@ namespace NexusPen
                 };
                 x += sw;
             }
-            if (!img) barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S;
+            if (!img) { barSeps.Add(Px(new RectangleF(x + 4 * S, pad + (h - 20 * S) / 2, Math.Max(1, Px(S)), 20 * S))); x += 9 * S; }
             if (o.SelectionHasWidth)
             {
                 // lijn of vorm: links de dikte (min, getal, plus), rechts de vorm zelf groter of kleiner. Zo lopen die twee nooit door elkaar.

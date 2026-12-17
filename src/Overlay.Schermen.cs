@@ -57,6 +57,7 @@ namespace NexusPen
         // Windows doet dat in een paar stappen; daarom meteen kijken en daarna nog twee keer, als alles klaar is.
         void OnDisplayChanged(object sender, EventArgs e)
         {
+            Program.Busy(20);   // schermen wisselen kan even duren: de waakhond geeft extra tijd
             if (!IsHandleCreated || displayChangePending) return;
             displayChangePending = true;
             BeginInvoke((MethodInvoker)delegate

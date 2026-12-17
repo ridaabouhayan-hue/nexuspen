@@ -301,13 +301,12 @@ namespace NexusPen
                 if (c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || c == "NotifyIconOverflowWindow" || c == "TopLevelWindowForOverflowXamlIsland" || c == "XamlExplorerHostIslandWindow") return true;
                 if (c == "Windows.UI.Core.CoreWindow")
                 {
-                    // startmenu en zoeken horen bij Windows zelf (niet bij een gewone app)
-                    uint pid; GetWindowThreadProcessId(fg, out pid);
-                    using (System.Diagnostics.Process p = System.Diagnostics.Process.GetProcessById((int)pid))
-                    {
-                        string n = p.ProcessName;
-                        return n == "StartMenuExperienceHost" || n == "SearchHost" || n == "SearchApp" || n == "ShellExperienceHost" || n == "explorer";
-                    }
+                    // startmenu en zoeken horen bij Windows zelf (niet bij een gewone app). Per venster onthouden: dan hoeft het maar een keer
+                    if (fg == shellCheckedHwnd) return shellCheckedResult;
+                    string n = ProcessFileName(fg);
+                    bool shell = n == "startmenuexperiencehost.exe" || n == "searchhost.exe" || n == "searchapp.exe" || n == "shellexperiencehost.exe" || n == "explorer.exe";
+                    shellCheckedHwnd = fg; shellCheckedResult = shell;
+                    return shell;
                 }
                 return false;
             }
@@ -320,6 +319,24 @@ namespace NexusPen
         {
             try { return IsClipboardFormatAvailable(2) || IsClipboardFormatAvailable(8) || IsClipboardFormatAvailable(17) || IsClipboardFormatAvailable(15); }   // bitmap, DIB, DIBV5, bestanden
             catch { return false; }
+        }
+
+        static IntPtr shellCheckedHwnd; static bool shellCheckedResult;
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool QueryFullProcessImageName(IntPtr h, uint flags, System.Text.StringBuilder name, ref int size);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        // de naam van het programma achter een venster (licht: zonder een lijst van alle programma's te maken)
+        static string ProcessFileName(IntPtr hwnd)
+        {
+            uint pid; GetWindowThreadProcessId(hwnd, out pid);
+            IntPtr h = OpenProcess(0x1000, false, pid);   // PROCESS_QUERY_LIMITED_INFORMATION
+            if (h == IntPtr.Zero) return "";
+            try
+            {
+                System.Text.StringBuilder sb = new System.Text.StringBuilder(512); int n = sb.Capacity;
+                return QueryFullProcessImageName(h, 0, sb, ref n) ? System.IO.Path.GetFileName(sb.ToString()).ToLowerInvariant() : "";
+            }
+            finally { CloseHandle(h); }
         }
 
         public static void KeepOnTop(IntPtr hwnd)

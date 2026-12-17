@@ -177,7 +177,11 @@ namespace NexusPen
     static class ImageStore
     {
         public static string Dir { get { return Path.Combine(StrokeStore.Dir, "afbeeldingen"); } }
+        // een paar afbeeldingen klaar in het geheugen (in de snelste vorm om te tekenen); de rest wordt zo nodig weer van schijf gelezen
         static readonly Dictionary<string, Bitmap> cache = new Dictionary<string, Bitmap>();
+        static readonly List<string> order = new List<string>();
+        const int MaxCached = 12;
+        static readonly System.Text.RegularExpressions.Regex IdOk = new System.Text.RegularExpressions.Regex("^[0-9a-f]{24}$");
 
         public static string Save(Bitmap bmp)
         {
@@ -188,31 +192,76 @@ namespace NexusPen
             using (System.Security.Cryptography.SHA1 sha = System.Security.Cryptography.SHA1.Create())
                 id = BitConverter.ToString(sha.ComputeHash(png)).Replace("-", "").Substring(0, 24).ToLowerInvariant();
             string path = Path.Combine(Dir, id + ".png");
-            if (!File.Exists(path)) File.WriteAllBytes(path, png);
-            lock (cache) if (!cache.ContainsKey(id)) cache[id] = new Bitmap(bmp);
+            // eerst als .tmp, dan op zijn plek: stopt NexusPen halverwege, dan blijft er nooit een half bestand staan
+            if (!File.Exists(path) || new FileInfo(path).Length != png.Length)
+            {
+                string tmp = path + ".tmp";
+                File.WriteAllBytes(tmp, png);
+                if (File.Exists(path)) File.Delete(path);
+                File.Move(tmp, path);
+            }
+            lock (cache) Put(id, Fast(bmp));
             return id;
         }
 
-        // null als het bestand weg is (dan tekenen we een leeg vlakje)
+        // null als het bestand weg is of kapot (dan tekenen we een leeg vlakje)
         public static Bitmap Get(string id)
         {
-            if (string.IsNullOrEmpty(id) || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id.Contains("..")) return null;
+            if (string.IsNullOrEmpty(id) || !IdOk.IsMatch(id)) return null;   // alleen onze eigen namen: nooit een ander bestand
             lock (cache)
             {
                 Bitmap b;
-                if (cache.TryGetValue(id, out b)) return b;
+                if (cache.TryGetValue(id, out b)) { order.Remove(id); order.Add(id); return b; }
                 string path = Path.Combine(Dir, id + ".png");
-                if (!File.Exists(path)) { cache[id] = null; return null; }
+                if (!File.Exists(path)) return null;
                 try
                 {
                     // eerst in het geheugen lezen: dan blijft het bestand niet vast zitten
                     using (MemoryStream ms = new MemoryStream(File.ReadAllBytes(path)))
-                    using (Image img = Image.FromStream(ms)) b = new Bitmap(img);
+                    using (Image img = Image.FromStream(ms)) b = Fast(img);
                 }
-                catch (Exception ex) { Log.Error("Afbeelding laden", ex); b = null; }
-                cache[id] = b;
+                catch (Exception ex) { Log.Error("Afbeelding laden", ex); return null; }   // niet onthouden: de volgende keer opnieuw proberen
+                Put(id, b);
                 return b;
             }
+        }
+
+        // in de vorm die Windows het snelst tekent (vooraf vermenigvuldigde doorzichtigheid)
+        static Bitmap Fast(Image src)
+        {
+            Bitmap b = new Bitmap(src.Width, src.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using (Graphics g = Graphics.FromImage(b)) { g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy; g.DrawImage(src, 0, 0, src.Width, src.Height); }
+            return b;
+        }
+
+        static void Put(string id, Bitmap b)
+        {
+            Bitmap old;
+            if (cache.TryGetValue(id, out old) && old != b && old != null) old.Dispose();
+            cache[id] = b; order.Remove(id); order.Add(id);
+            while (order.Count > MaxCached)
+            {
+                string drop = order[0]; order.RemoveAt(0);
+                Bitmap d; if (cache.TryGetValue(drop, out d)) { cache.Remove(drop); if (d != null) d.Dispose(); }
+            }
+        }
+
+        // Afbeeldingen die in geen enkele tekening (scherm, bord, vorige) meer voorkomen en ouder zijn dan een dag: weg.
+        // Zo blijven geplakte schermknipsels (met misschien namen van cursisten) niet voor altijd op je computer staan.
+        public static void CleanUp(IEnumerable<string> inUse)
+        {
+            try
+            {
+                if (!Directory.Exists(Dir)) return;
+                HashSet<string> keep = new HashSet<string>(inUse);
+                foreach (string f in Directory.GetFiles(Dir))
+                {
+                    string name = Path.GetFileNameWithoutExtension(f);
+                    if (f.EndsWith(".tmp") || (!keep.Contains(name) && (DateTime.Now - File.GetLastWriteTime(f)).TotalHours > 24))
+                        try { File.Delete(f); } catch { }
+                }
+            }
+            catch (Exception ex) { Log.Error("Oude afbeeldingen opruimen", ex); }
         }
     }
 }

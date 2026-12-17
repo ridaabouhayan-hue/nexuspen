@@ -42,6 +42,7 @@ namespace NexusPen
             if (Program.SelfTest) Console.WriteLine("Schermafbeelding: gevraagd (bezig " + screenshotBusy + ")");
             if (screenshotBusy) return;
             screenshotBusy = true;
+            Program.Busy(15);
             try
             {
                 if (selected != null) Deselect();

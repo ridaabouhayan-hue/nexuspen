@@ -25,8 +25,13 @@ namespace NexusPen
     {
         static long uiPing;
         public static void Ping() { Interlocked.Exchange(ref uiPing, DateTime.UtcNow.Ticks); }
+        // Bezig met iets wat even mag duren (afbeelding laden, schermafbeelding, scherm wisselen): de waakhond geeft zoveel seconden extra
+        static long busyUntil;
+        public static void Busy(int seconds) { Interlocked.Exchange(ref busyUntil, DateTime.UtcNow.AddSeconds(seconds).Ticks); }
+        static bool IsBusy { get { return DateTime.UtcNow.Ticks < Interlocked.Read(ref busyUntil); } }
+        public static volatile bool Quitting;   // je sluit NexusPen zelf af: dan nooit opnieuw starten
         // Reageert NexusPen al even niet? Dan laten de haken je toetsen en muiswiel gewoon door naar je eigen programma.
-        public static bool UiStuck { get { long last = Interlocked.Read(ref uiPing); return last != 0 && (DateTime.UtcNow.Ticks - last) / 1e4 > 1500; } }
+        public static bool UiStuck { get { long last = Interlocked.Read(ref uiPing); return last != 0 && !IsBusy && (DateTime.UtcNow.Ticks - last) / 1e4 > 1500; } }
 
         // ---- opnieuw starten na een vastloper of een fatale fout. De tekening komt terug (die wordt steeds bewaard).
         // Hooguit 3 keer in 10 minuten, zodat het nooit blijft herhalen.
@@ -34,7 +39,7 @@ namespace NexusPen
         static bool restarting;
         public static void RestartSoon(string why)
         {
-            if (SelfTest || restarting) return;
+            if (SelfTest || restarting || Quitting) return;
             restarting = true;
             try
             {
@@ -78,9 +83,9 @@ namespace NexusPen
                     if (resumed) { strikes = 0; Ping(); continue; }
                     long last = Interlocked.Read(ref uiPing);
                     Overlay ov = Overlay.Instance;
-                    if (last == 0 || ov == null || !ov.DrawMode) { strikes = 0; continue; }
+                    if (last == 0 || ov == null || !ov.DrawMode || Quitting || IsBusy || ov.ChoosingImage) { strikes = 0; continue; }   // afsluiten, iets wat even duurt, of de verkenner open: niet ingrijpen
                     double sec = (now - last) / 1e7;
-                    strikes = sec > 4 ? strikes + 1 : 0;
+                    strikes = sec > 5 ? strikes + 1 : 0;
                     if (strikes >= 2)
                     {
                         // ruim 5 seconden niets: het scherm moet vrij. Eerst een nieuwe NexusPen klaarzetten (die wacht tot deze weg is)
@@ -127,6 +132,12 @@ namespace NexusPen
             bool created;
             using (Mutex m = new Mutex(true, SelfTest ? "NexusPen_Zelftest" : "NexusPen_EenKeerStarten", out created))
             {
+                if (!created && hi >= 0)
+                {
+                    // opnieuw gestart: de oude is misschien nog net bezig met stoppen. Even wachten, zonder melding.
+                    try { created = m.WaitOne(30000); } catch (AbandonedMutexException) { created = true; }
+                    if (!created) return 0;
+                }
                 if (!created) { MessageBox.Show("NexusPen draait al. Kijk rechtsonder bij de klok.", "NexusPen"); return 0; }
                 SetDpiAwareness();
                 StartProfile();
@@ -142,7 +153,11 @@ namespace NexusPen
                 AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
                 {
                     Log.Error("Fatale fout", e.ExceptionObject as Exception);
-                    if (e.IsTerminating) RestartSoon("fatale fout");   // NexusPen stopt: meteen een nieuwe starten
+                    if (e.IsTerminating && !Quitting)
+                    {
+                        RestartSoon("fatale fout");   // NexusPen stopt: meteen een nieuwe starten
+                        try { Process.GetCurrentProcess().Kill(); } catch { }   // niet wachten op het foutrapport van Windows (dat houdt de oude soms lang open)
+                    }
                 };
                 Log.Info("Start NexusPen " + Version + (SelfTest ? " (zelftest)" : "") + " op " + Environment.OSVersion + ", .NET " + Environment.Version + ", " + Screen.AllScreens.Length + " scherm(en)");
                 Application.EnableVisualStyles();

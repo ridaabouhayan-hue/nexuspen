@@ -642,6 +642,7 @@ namespace NexusPen
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            Program.Quitting = true;   // de waakhond laat ons rustig afsluiten (bewaren kan op een schoolnetwerk even duren)
             try { CloseAllLoupes(); if (lesTimer != null && !lesTimer.IsDisposed) lesTimer.Dispose(); } catch { }
             try { CloseTextInput(true); } catch (Exception ex) { Log.Error("Tekst afmaken bij afsluiten", ex); }   // getypte tekst niet kwijtraken
             for (int i = 1; i <= 2; i++) W.UnregisterHotKey(Handle, i);
