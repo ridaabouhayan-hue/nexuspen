@@ -360,21 +360,22 @@ namespace NexusPen
             return true;   // tekst, stempel, afbeelding, rechthoek, cirkel: het vlak raakt
         }
 
-        // Raakt het lijnstuk a-b de rechthoek? (een punt erin, of het snijdt een van de vier randen)
+        // Raakt het lijnstuk a-b de rechthoek? Het lijnstuk wordt bijgeknipt tot de rechthoek (Liang-Barsky):
+        // blijft er iets over, dan raakt het. Werkt ook als de lijn precies door een hoek gaat.
         static bool SegmentTouches(PointF a, PointF b, RectangleF r)
         {
-            if (r.Contains(a) || r.Contains(b)) return true;
-            PointF tl = new PointF(r.Left, r.Top), tr = new PointF(r.Right, r.Top), bl = new PointF(r.Left, r.Bottom), br = new PointF(r.Right, r.Bottom);
-            return Cross(a, b, tl, tr) || Cross(a, b, tr, br) || Cross(a, b, br, bl) || Cross(a, b, bl, tl);
+            float dx = b.X - a.X, dy = b.Y - a.Y, t0 = 0, t1 = 1;
+            float[] p = { -dx, dx, -dy, dy };
+            float[] q = { a.X - r.Left, r.Right - a.X, a.Y - r.Top, r.Bottom - a.Y };
+            for (int i = 0; i < 4; i++)
+            {
+                if (Math.Abs(p[i]) < 1e-6f) { if (q[i] < 0) return false; continue; }
+                float t = q[i] / p[i];
+                if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+                else { if (t < t0) return false; if (t < t1) t1 = t; }
+            }
+            return t0 <= t1;
         }
-
-        static bool Cross(PointF p1, PointF p2, PointF p3, PointF p4)
-        {
-            float d1 = Side(p3, p4, p1), d2 = Side(p3, p4, p2), d3 = Side(p1, p2, p3), d4 = Side(p1, p2, p4);
-            return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
-        }
-
-        static float Side(PointF a, PointF b, PointF c) { return (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X); }
 
         void DrawBand(Graphics g)
         {
