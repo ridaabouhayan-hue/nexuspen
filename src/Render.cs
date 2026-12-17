@@ -708,19 +708,91 @@ namespace NexusPen
             }
             InterpolationMode keep = g.InterpolationMode; PixelOffsetMode pk = g.PixelOffsetMode;
             bool trueSize = Math.Abs(r.Width - b.Width) < 0.5f && Math.Abs(r.Height - b.Height) < 0.5f && g.Transform.IsIdentity;
+            if (!trueSize && g.Transform.IsIdentity)
+            {
+                if (QuickImages)
+                {
+                    // tijdens groter of kleiner maken: snel en net iets minder scherp (bij loslaten weer haarscherp)
+                    g.InterpolationMode = InterpolationMode.Bilinear;
+                    g.PixelOffsetMode = PixelOffsetMode.HighSpeed;
+                    r = new RectangleF((float)Math.Round(r.X), (float)Math.Round(r.Y), r.Width, r.Height);
+                    if (alpha >= 1f) g.DrawImage(b, r);
+                    else DrawImageAlpha(g, b, r, alpha);
+                    g.InterpolationMode = keep; g.PixelOffsetMode = pk;
+                    return;
+                }
+                // een keer mooi op deze grootte zetten en die kopie bewaren: verplaatsen is dan bijna gratis
+                lock (scaled)   // de kopie kan anders net weggegooid worden door een andere draad (bijv. bij opslaan)
+                {
+                    Bitmap sc = ScaledCopy(s.Text, b, (int)Math.Round(r.Width), (int)Math.Round(r.Height));
+                    if (sc != null)
+                    {
+                        g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                        g.PixelOffsetMode = PixelOffsetMode.Half;
+                        RectangleF rr = new RectangleF((float)Math.Round(r.X), (float)Math.Round(r.Y), sc.Width, sc.Height);
+                        if (alpha >= 1f) g.DrawImage(sc, rr);
+                        else DrawImageAlpha(g, sc, rr, alpha);
+                        g.InterpolationMode = keep; g.PixelOffsetMode = pk;
+                        return;
+                    }
+                }
+            }
             // op ware grootte: pixel voor pixel (een schermknipsel blijft haarscherp); anders zacht vergroot of verkleind
             g.InterpolationMode = trueSize ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             r = new RectangleF((float)Math.Round(r.X), (float)Math.Round(r.Y), trueSize ? b.Width : r.Width, trueSize ? b.Height : r.Height);
             if (alpha >= 1f) g.DrawImage(b, r);
-            else
-                using (ImageAttributes ia = new ImageAttributes())
-                {
-                    ColorMatrix cm = new ColorMatrix(); cm.Matrix33 = Math.Max(0, Math.Min(1, alpha));
-                    ia.SetColorMatrix(cm);
-                    g.DrawImage(b, new PointF[] { r.Location, new PointF(r.Right, r.Top), new PointF(r.Left, r.Bottom) }, new RectangleF(0, 0, b.Width, b.Height), GraphicsUnit.Pixel, ia);
-                }
+            else DrawImageAlpha(g, b, r, alpha);
             g.InterpolationMode = keep; g.PixelOffsetMode = pk;
+        }
+
+        static void DrawImageAlpha(Graphics g, Bitmap b, RectangleF r, float alpha)
+        {
+            using (ImageAttributes ia = new ImageAttributes())
+            {
+                ColorMatrix cm = new ColorMatrix(); cm.Matrix33 = Math.Max(0, Math.Min(1, alpha));
+                ia.SetColorMatrix(cm);
+                g.DrawImage(b, new PointF[] { r.Location, new PointF(r.Right, r.Top), new PointF(r.Left, r.Bottom) }, new RectangleF(0, 0, b.Width, b.Height), GraphicsUnit.Pixel, ia);
+            }
+        }
+
+        // Aan tijdens het groter of kleiner maken van een afbeelding: dan snel tekenen in plaats van mooi
+        public static bool QuickImages;
+
+        // Afbeeldingen die op een andere grootte staan: een kant-en-klare kopie op die grootte (de laatste paar, alleen op de tekendraad gebruikt)
+        static readonly List<KeyValuePair<string, Bitmap>> scaled = new List<KeyValuePair<string, Bitmap>>();
+        const int ScaledKeep = 3;
+        static Bitmap ScaledCopy(string id, Bitmap src, int w, int h)
+        {
+            if (w < 1 || h < 1 || (long)w * h > 16000000L) return null;   // heel groot: gewoon zoals vroeger (anders te veel geheugen)
+            string key = id + "|" + w + "x" + h;
+            for (int i = 0; i < scaled.Count; i++)
+                if (scaled[i].Key == key)
+                {
+                    KeyValuePair<string, Bitmap> hit = scaled[i];
+                    scaled.RemoveAt(i); scaled.Add(hit);   // laatst gebruikt achteraan
+                    return hit.Value;
+                }
+            Bitmap copy = null;
+            try
+            {
+                copy = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+                using (Graphics cg = Graphics.FromImage(copy))
+                {
+                    cg.CompositingMode = CompositingMode.SourceCopy;
+                    cg.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    cg.PixelOffsetMode = PixelOffsetMode.Half;
+                    using (ImageAttributes ia = new ImageAttributes())
+                    {
+                        ia.SetWrapMode(WrapMode.TileFlipXY);   // geen lichte rand langs de kanten
+                        cg.DrawImage(src, new Rectangle(0, 0, w, h), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel, ia);
+                    }
+                }
+            }
+            catch { if (copy != null) copy.Dispose(); return null; }
+            scaled.Add(new KeyValuePair<string, Bitmap>(key, copy));
+            while (scaled.Count > ScaledKeep) { scaled[0].Value.Dispose(); scaled.RemoveAt(0); }
+            return copy;
         }
 
         // 'alpha' maakt pen en markeerstift doorzichtiger (voor lijnen die vervagen), zonder de lijn te kopieren

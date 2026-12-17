@@ -1,8 +1,12 @@
-NexusPen 1.5.0 for Windows 10 and 11.
+NexusPen 1.5.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.5.0: tidier settings**
+**New in 1.5.1**
+- **Smooth images:** moving an image no longer stutters. NexusPen now makes one sharp copy at the right size and only slides that around. While you resize an image it shows a quick preview, and the moment you let go it is razor sharp again.
+- **Delete works again on a selection:** Delete (or Backspace) removes the image, line, shape or text you selected, and the arrow keys move it. This now also works with shortcuts set to Off. A missed key release while typing could make NexusPen ignore every later Delete; that can no longer happen. With your mouse over another program, Delete stays with that program.
+
+**Also in 1.5.0: tidier settings**
 - All choice rows (such as Round, Rectangle, Square) are the same width and line up on the right, in one neat column. A row only gets wider when the words do not fit.
 - Longer explanations under a setting now wrap onto two or three lines instead of being cut off.
 - Clear headings on the pages: Colours, Pen and Laser pointer on Pen and colours; Board, and Spotlight and magnifier on Board and background.

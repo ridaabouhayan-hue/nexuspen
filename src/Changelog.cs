@@ -11,6 +11,9 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.5.1", "17 December 2026",
+                I("afbeelding", "Moving an image is smooth, and resizing it no longer stutters"),
+                I("prullenbak", "Delete always removes what you selected, also with shortcuts set to Off")),
             V("1.5.0", "17 December 2026",
                 I("kleuren", "Settings are tidier: all choice rows line up in one column, and longer explanations are fully readable"),
                 I("bord", "Spotlight shape and the magnifier pointer moved to Board and background, Keep drawing after closing moved to Save"),

@@ -25,6 +25,7 @@ namespace NexusPen
             selected = s;
             dirty = true;
             if (toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect());
+            if (Cfg.ShortcutMode == 2) PokeHooks();   // sneltoetsen uit: Delete en de pijltjes toch opvangen zolang er iets geselecteerd is
         }
 
         public void Deselect()
@@ -32,10 +33,11 @@ namespace NexusPen
             quietMove = false;   // stil verplaatsen van een tekst is hiermee ook klaar
             if (selected == null) return;
             selected = null;
-            dragging = false;
+            dragging = false; resizing = false; Render.QuickImages = false;
             if (lifted) { lifted = false; Rebuild(); }
             dirty = true;
             if (toolbar != null) toolbar.HideMiniBar();
+            if (Cfg.ShortcutMode == 2) PokeHooks();
         }
 
         Rectangle SelectionScreenRect()

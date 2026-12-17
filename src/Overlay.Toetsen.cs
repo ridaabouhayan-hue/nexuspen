@@ -51,8 +51,8 @@ namespace NexusPen
                 case Keys.Delete:
                     // Delete aan het eind van de tekst (er staat niets meer achter het streepje): het hele tekstvak weg
                     // (alleen bij een nieuwe druk: wie Delete vasthoudt om letters te wissen, verliest niet ineens het hele vak)
-                    if (!ctrl && !shift && !ed.HasSelection && ed.Caret >= ed.Text.Length) { if (!deleteHeld) DeleteTypingBox(); deleteHeld = true; return true; }
-                    deleteHeld = true;
+                    if (!ctrl && !shift && !ed.HasSelection && ed.Caret >= ed.Text.Length) { if (!DeleteStillHeld) DeleteTypingBox(); HoldDelete(); return true; }
+                    HoldDelete();
                     ed.Delete(ctrl); break;
                 case Keys.Left: ed.Left(ctrl, shift); break;
                 case Keys.Right: ed.Right(ctrl, shift); break;
@@ -124,7 +124,7 @@ namespace NexusPen
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (e.KeyCode == Keys.Delete && deleteHeld && typing == null) { e.Handled = true; return; }   // herhaling van dezelfde Delete na het weghalen van een tekstvak
+            if (e.KeyCode == Keys.Delete && DeleteStillHeld && typing == null) { HoldDelete(); e.Handled = true; return; }   // herhaling van dezelfde Delete na het weghalen van een tekstvak
             if (TypingKey(e)) return;
             if (!DrawMode) return;   // de tekenlaag kreeg per ongeluk het toetsenbord (bijv. na Instellingen sluiten): toetsen zijn dan voor je eigen programma
             Action a = ShortcutAction(e, false);
@@ -242,7 +242,7 @@ namespace NexusPen
         public void ApplyKeyHook()
         {
             overlayHwnd = Handle;
-            wantKeyHook = Cfg.ShortcutMode != 2;
+            wantKeyHook = WantKeys;
             wantMouseHook = DrawMode;
             if (Program.SelfTest) return;
             try
@@ -264,9 +264,12 @@ namespace NexusPen
         }
 
         // de draad laten weten dat er iets veranderd is (tekenen aan of uit, sneltoetsen aan of uit)
+        // Sneltoetsen uit: dan kijkt NexusPen niet naar je toetsenbord, behalve als er iets geselecteerd is (voor Delete en de pijltjes)
+        bool WantKeys { get { return Cfg.ShortcutMode != 2 || selected != null; } }
+
         void PokeHooks()
         {
-            wantKeyHook = Cfg.ShortcutMode != 2;
+            wantKeyHook = WantKeys;
             wantMouseHook = DrawMode;
             KeyThreadState st = keyState;
             try { if (st != null && st.ThreadId != 0) W.PostThreadMessage(st.ThreadId, MsgHooks, IntPtr.Zero, IntPtr.Zero); } catch { }
@@ -419,7 +422,13 @@ namespace NexusPen
         // Leest alleen (vanaf de draad van de haak); het werk zelf gaat via BeginInvoke naar NexusPen
         Action GlobalShortcut(int vk, bool repeat)
         {
-            if (IsDisposed || !IsHandleCreated || Cfg.ShortcutMode == 2 || typing != null || allHidden) return null;
+            if (IsDisposed || !IsHandleCreated || typing != null || allHidden) return null;
+            if (Cfg.ShortcutMode == 2)
+            {
+                // sneltoetsen uit: alleen Delete, Backspace en de pijltjes voor wat je geselecteerd hebt
+                bool selKey = vk == 0x2E || vk == 0x08 || (vk >= 0x25 && vk <= 0x28);
+                if (!selKey || selected == null || !DrawMode) return null;
+            }
             if ((vk >= 0x10 && vk <= 0x12) || (vk >= 0xA0 && vk <= 0xA5) || vk == 0x5B || vk == 0x5C || vk == 0x1B) return null;   // Ctrl, Shift, Alt, Windows, Esc
             if (KeyDown(0x5B) || KeyDown(0x5C)) return null;   // Windows-toets erbij: altijd van Windows
             // een venster van NexusPen zelf vooraan (Instellingen, typen): dan gaat het zoals altijd

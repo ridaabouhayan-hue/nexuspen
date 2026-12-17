@@ -189,6 +189,10 @@ namespace NexusPen
         }
 
         bool deleteHeld;   // Delete wordt nog vastgehouden (de toets herhaalt zichzelf)
+        int deleteHeldAt;
+        void HoldDelete() { deleteHeld = true; deleteHeldAt = Environment.TickCount; }
+        // alleen echt vastgehouden als de herhaling nog binnenkomt (die komt elke 30 ms, na hooguit 1 s): is het loslaten gemist, dan telt een nieuwe druk gewoon
+        bool DeleteStillHeld { get { return deleteHeld && Environment.TickCount - deleteHeldAt < 1200; } }
         protected override void OnKeyUp(KeyEventArgs e)
         {
             base.OnKeyUp(e);
