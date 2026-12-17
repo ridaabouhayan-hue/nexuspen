@@ -500,6 +500,7 @@ namespace NexusPen
                 }
                 // afbeelding plakken: komt onder de inkt, is geselecteerd, en de gum laat hem staan
                 {
+                    Tool keepTool = CurrentTool; bool keepDraw = DrawMode;   // daarna alles terug zoals het was (de volgende tests rekenen erop)
                     Stroke ink = new Stroke(); ink.Tool = Tool.Pen; ink.Color = Color.Red; ink.Width = 6; ink.Pts.Add(new PointF(200, 200)); ink.Pts.Add(new PointF(260, 230));
                     strokes.Add(ink);
                     Stroke img;
@@ -514,7 +515,9 @@ namespace NexusPen
                     bool ok = under && sel && stays;
                     Console.WriteLine("Afbeelding onder de inkt " + under + ", meteen geselecteerd " + sel + ", gum laat hem staan " + stays);
                     if (!ok) { Program.SelfTestErrors++; Console.Error.WriteLine("Afbeelding plakken werkt niet goed"); }
-                    Deselect(); strokes.Remove(img); strokes.Remove(ink); SetTool(Tool.Mouse); Rebuild();
+                    Deselect(); strokes.Remove(img); strokes.Remove(ink);
+                    if (keepDraw) SetTool(keepTool); else SetTool(Tool.Mouse);
+                    Rebuild();
                 }
                 // misklik met de pen: een stip die je meteen gevolgd door de wijzer zette, gaat weg (en de geschiedenis klopt nog)
                 {
