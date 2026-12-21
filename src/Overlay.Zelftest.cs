@@ -360,20 +360,34 @@ namespace NexusPen
                                     }
                                     Rebuild(); RenderFrame();
                                     Rectangle crop = Rectangle.Inflate(tb, 40, 40);
+                                    int keepStrength = Cfg.GlassStrength; bool keepHide = Cfg.HideFromCapture;
+                                    // de balk staat in schermfoto's: het glas kijkt naar de rand eromheen (foto van het scherm)
+                                    for (int gm = 1; gm <= 3; gm++)
+                                        foreach (int st in new[] { 0, 3 })
+                                        {
+                                            Cfg.GlassMode = gm; Cfg.GlassStrength = st; ApplySettings();
+                                            for (int wi = 0; wi < 8; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+                                            using (Bitmap gb = new Bitmap(crop.Width, crop.Height))
+                                            {
+                                                using (Graphics gg = Graphics.FromImage(gb)) gg.CopyFromScreen(crop.Location, Point.Empty, crop.Size);
+                                                gb.Save(Path.Combine(shots, "26-glas-" + gm + "-sterkte" + st + ".png"), ImageFormat.Png);
+                                            }
+                                        }
+                                    // de balk buiten schermfoto's: het glas ziet echt wat erachter staat (dan kan alleen de balk zelf op de foto)
+                                    Cfg.HideFromCapture = true;
                                     for (int gm = 1; gm <= 3; gm++)
                                     {
-                                        Cfg.GlassMode = gm; ApplySettings();
+                                        Cfg.GlassMode = gm; Cfg.GlassStrength = 3; ApplySettings();
                                         for (int wi = 0; wi < 8; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
-                                        using (Bitmap gb = new Bitmap(crop.Width, crop.Height))
-                                        {
-                                            using (Graphics gg = Graphics.FromImage(gb)) gg.CopyFromScreen(crop.Location, Point.Empty, crop.Size);
-                                            gb.Save(Path.Combine(shots, "26-glas-" + gm + ".png"), ImageFormat.Png);
-                                        }
+                                        using (Bitmap gb = toolbar.RenderBitmap()) gb.Save(Path.Combine(shots, "26-glas-echt-" + gm + ".png"), ImageFormat.Png);
                                     }
+                                    Console.WriteLine("Glas: kijkt naar de rand na een eigen foto: " + Glas.UseRing);
+                                    if (Glas.UseRing) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas: de balk zag zichzelf terug terwijl hij buiten schermfoto's staat"); }
+                                    Cfg.HideFromCapture = keepHide; Cfg.GlassStrength = keepStrength;
                                     Cfg.GlassMode = 0; ApplySettings();
                                     if (settingsForm != null) settingsForm.Show();
                                     strokes.Clear(); strokes.AddRange(keepGlass); StoreActive(); Rebuild();
-                                    Console.WriteLine("Glas: drie voorbeelden gemaakt");
+                                    Console.WriteLine("Glas: voorbeelden gemaakt");
                                     // klikken laten zien: een rood kringetje op de plek van de klik
                                     {
                                         bool keepRings = Cfg.ClickRings; Cfg.ClickRings = true;
@@ -629,29 +643,6 @@ namespace NexusPen
                                     settingsForm.ClientSize = keepSize; }
                                 break;
                             }
-                            // proef: ziet een gewone schermfoto (zonder CAPTUREBLT) de balk, of alleen wat erachter staat?
-                            try
-                            {
-                                Rectangle tb0 = toolbar.Bounds;
-                                Point lp = new Point(tb0.X + 20, tb0.Y + 20);
-                                IntPtr sdc = W.GetDC(IntPtr.Zero);
-                                int plain = W.GetPixel(sdc, lp.X, lp.Y);
-                                W.ReleaseDC(IntPtr.Zero, sdc);
-                                Color[] got = new Color[2];
-                                for (int pass = 0; pass < 2; pass++)
-                                    using (Bitmap a1 = new Bitmap(4, 4))
-                                    {
-                                        using (Graphics g1 = Graphics.FromImage(a1))
-                                        {
-                                            IntPtr hd = g1.GetHdc(); IntPtr src = W.GetDC(IntPtr.Zero);
-                                            W.BitBlt(hd, 0, 0, 4, 4, src, lp.X, lp.Y, 0x00CC0020u | (pass == 1 ? 0x40000000u : 0u));
-                                            W.ReleaseDC(IntPtr.Zero, src); g1.ReleaseHdc(hd);
-                                        }
-                                        got[pass] = a1.GetPixel(1, 1);
-                                    }
-                                Console.WriteLine("Proef glas: zonder CAPTUREBLT " + got[0] + ", met CAPTUREBLT " + got[1] + ", GetPixel " + plain.ToString("X6"));
-                            }
-                            catch (Exception ex) { Console.WriteLine("Proef glas: " + ex.Message); }
                             TestSharedBoard(screen);
                             TestGlassEdges(shots);
                             // Meer: de knoppen die niet in je balk staan, met scherpe letters (foto om te bekijken)

@@ -508,6 +508,30 @@ static class Tests {
       }
     }
 
+    // Glas: het venster zelf telt niet mee; links rood en rechts blauw eromheen, dan ook in het glas links rood en rechts blauw
+    {
+      Rectangle win = new Rectangle(300, 200, 400, 50);
+      Glas.CaptureForTest = delegate(Rectangle r) {
+        Bitmap b = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppArgb);
+        for (int y = 0; y < r.Height; y++) for (int x = 0; x < r.Width; x++) {
+          Point p = new Point(r.X + x, r.Y + y);
+          b.SetPixel(x, y, win.Contains(p) ? Color.Lime : (p.X < 500 ? Color.Red : Color.Blue));   // het venster zelf: groen (mag niet te zien zijn)
+        }
+        return b;
+      };
+      try {
+        using (Bitmap f = Glas.Frosted(win, 12, 1f, null)) {
+          Color l = f.GetPixel(30, 25), m = f.GetPixel(200, 25), rr = f.GetPixel(370, 25);
+          Check(f.Width == 400 && f.Height == 50, "Glas: zo groot als het venster");
+          Check(l.R > 150 && l.B < 100 && rr.B > 150 && rr.R < 100, "Glas: links de kleur van links, rechts van rechts (" + l + " " + rr + ")");
+          Check(l.G < 60 && m.G < 60 && rr.G < 60, "Glas: het venster zelf staat er niet in");
+        }
+        using (Bitmap d = Glas.Backdrop(1, 3, win, 1f, null, true, null)) {
+          Check(d.Width == 400 && d.Height == 50, "Glas echt: zo groot als het venster");
+        }
+      } finally { Glas.CaptureForTest = null; }
+    }
+
     Console.WriteLine(fails == 0 ? "\nALLE TESTS GESLAAGD" : "\n" + fails + " TEST(S) MISLUKT");
     return fails;
   }

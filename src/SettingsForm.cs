@@ -725,25 +725,28 @@ namespace NexusPen
                 {
                     if (mode != 0)
                     {
-                        // wazig: het stukje erachter heel klein maken en weer groot tekenen
-                        RectangleF src = new RectangleF(bar.X - r.X, bar.Y - r.Y, bar.Width, bar.Height);
-                        int sw = Math.Max(2, (int)(src.Width / 7)), sh = Math.Max(2, (int)(src.Height / 7));
-                        using (Bitmap tiny = new Bitmap(sw, sh, PixelFormat.Format32bppPArgb))
+                        // zoals de echte balk: wat erachter staat wazig (bij mica: het hele plaatje heel wazig, als bureaubladachtergrond)
+                        // het voorbeeld is klein: het waas schaalt mee met een balk van ongeveer 48 punten hoog
+                        float k = bar.Height / (48 * S);
+                        int factor = Math.Max(1, (int)Math.Round(Glas.BlurFactor(mode, Cfg.GlassStrength, S) * k));
+                        using (Bitmap soft = Glas.Blur(scene, factor, Glas.ColorBoost(mode, Cfg.GlassStrength)))
                         {
-                            using (Graphics tg = Graphics.FromImage(tiny)) { tg.InterpolationMode = InterpolationMode.HighQualityBilinear; tg.DrawImage(scene, new Rectangle(0, 0, sw, sh), src, GraphicsUnit.Pixel); }
                             GraphicsState bs = g.Save();
                             g.SetClip(bp, CombineMode.Intersect);
-                            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                            g.DrawImage(tiny, RectangleF.Inflate(bar, bar.Height * 0.3f, bar.Height * 0.3f));
+                            using (ImageAttributes ia = new ImageAttributes())
+                            {
+                                ia.SetColorMatrix(Glas.Tone(mode, Cfg.GlassStrength, t.IsLight));
+                                g.DrawImage(soft, new Rectangle((int)r.X, (int)r.Y, soft.Width, soft.Height), 0, 0, soft.Width, soft.Height, GraphicsUnit.Pixel, ia);
+                            }
                             g.Restore(bs);
                         }
                     }
                     int a = mode == 0 ? 255 : BarForm.GlassAlpha(mode, Cfg.GlassStrength, t.IsLight);
                     using (SolidBrush b = new SolidBrush(Color.FromArgb(a, t.Bar))) g.FillPath(b, bp);
                     if (mode == 2)
-                        using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(bar.X, bar.Y, bar.Width, bar.Height / 2 + 1), Color.FromArgb(60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                        using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(bar.X, bar.Y, bar.Width, bar.Height / 2 + 1), Color.FromArgb(t.IsLight ? 90 : 60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
                         { GraphicsState bs = g.Save(); g.SetClip(bp, CombineMode.Intersect); g.FillRectangle(lb, bar.X, bar.Y, bar.Width, bar.Height / 2); g.Restore(bs); }
-                    Color edge = mode == 0 ? t.Border : (t.IsLight ? Color.FromArgb(60, 0, 0, 0) : Color.FromArgb(mode == 2 ? 90 : 46, 255, 255, 255));
+                    Color edge = mode == 0 ? t.Border : (t.IsLight ? Color.FromArgb(70, 0, 0, 0) : Color.FromArgb(mode == 2 ? 90 : 60, 255, 255, 255));
                     using (Pen p = new Pen(edge, 1)) g.DrawPath(p, bp);
                     // logo en een paar knoppen
                     float cell = bar.Height * 0.62f, cy = bar.Y + (bar.Height - cell) / 2, bx = bar.X + bar.Height * 0.2f;
@@ -851,7 +854,7 @@ namespace NexusPen
             RectangleF handleR = along(pos0, 12 * (bwP / bw0));
             barArea = RectangleF.Inflate(strip, vert ? 30 * S : 10 * S, vert ? 10 * S : 30 * S);
             barSlots = slots;
-            float radiusP = (c.Square || c.GlassMode != 0 ? 6 : 14) * (bwP / bw0);   // zoals de echte balk (op glas strakkere hoeken)
+            float radiusP = (c.Square ? 6 : 14) * (bwP / bw0);   // zoals de echte balk
             float iconP = (c.SizeIndex == 0 ? 18 : c.SizeIndex == 2 ? 24 : 20) * (bwP / bw0);
             bool moreShown = firstCut >= 0 || extrasCount > 0;
             // de balk zelf: achtergrond, logo, streepjes, de drie puntjes en het randje (zoals de echte)

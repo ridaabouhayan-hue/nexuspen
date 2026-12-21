@@ -97,6 +97,26 @@ namespace NexusPen
             }
         }
 
+        // Voor het glas van de werkbalk: je tekening en het bord op dit stuk scherm erover leggen (de schermfoto ziet de tekenlaag niet)
+        public void InkOver(Bitmap b, Rectangle screen)
+        {
+            try
+            {
+                if (allHidden || !Visible || frame == null || !inkShowing) return;
+                Rectangle v = vs;
+                Rectangle part = Rectangle.Intersect(screen, new Rectangle(v.X, v.Y, frame.Width, frame.Height));
+                if (part.Width <= 0 || part.Height <= 0) return;
+                lock (bufferLock)   // de opname kan tegelijk de tekenlaag lezen
+                using (Graphics g = Graphics.FromImage(b))
+                {
+                    if (frame == null) return;
+                    g.CompositingMode = CompositingMode.SourceOver;
+                    g.DrawImage(frame, new Rectangle(part.X - screen.X, part.Y - screen.Y, part.Width, part.Height), part.X - v.X, part.Y - v.Y, part.Width, part.Height, GraphicsUnit.Pixel);
+                }
+            }
+            catch (Exception ex) { Log.Error("Glas: tekening erachter", ex); }
+        }
+
         // waar er op de tekenlaag iets kan staan (tekenlaagpixels): bij opnieuw opbouwen opnieuw bepaald, daarna groeit het mee
         Rectangle inkExtent, committedExtent;
 
