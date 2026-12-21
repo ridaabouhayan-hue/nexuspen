@@ -683,46 +683,98 @@ namespace NexusPen
             return t;
         }
 
-        // ---- Werkbalk: slepen tussen je balk en de bak
+        // ---- Werkbalk: je echte balk op ware grootte (staand of liggend), en de bak met wat er niet in staat
+        bool barPreviewVertical;
         void BuildBar()
         {
             Settings c = Cfg;
             float y = Heading(contentTop, L.T("Werkbalk"), L.T("Slepen = verplaatsen. Kruisje = weghalen. Plusje = erbij."));
             List<string> layout = Toolbar.Layout(c);
-            float cell = 46 * S, sepW = 16 * S;
-            y = Section(y, L.T("Jouw balk"));
-            float bx = contentX + 12 * S, by = y + 10 * S;
-            float rowH = cell + 22 * S;
+            float cell = 46 * S;
             float maxX = contentX + contentW - 12 * S;
-            int rows = 1;
-            List<RectangleF> slots = new List<RectangleF>();
-            foreach (string k in layout)
+            float rowH = cell + 22 * S;
+            // de maten van de echte balk (op jouw scherm, met jouw grootte)
+            bool vert = c.Vertical;
+            barPreviewVertical = vert;
+            float ts = ov.Bar != null ? ov.Bar.S : S;
+            float bw0 = (c.SizeIndex == 0 ? 31 : c.SizeIndex == 2 ? 44 : 36);
+            Func<float, float[]> metrics = delegate(float sc)
             {
-                float w = k == "|" ? sepW : cell;
-                if (bx + w > maxX) { bx = contentX + 12 * S; by += rowH; rows++; }
-                slots.Add(new RectangleF(bx, by, w, cell));
-                bx += w + (k == "|" ? 6 : 20) * S;
-            }
-            barArea = new RectangleF(contentX, y, contentW, rows * rowH + 14 * S);
-            barSlots = slots;
-            // de balk is ingekort (het oranje randje): wat daarna komt staat achter de knop Meer. Laten zien waar dat is.
+                float bw = bw0 * sc, bh = vert ? bw - 6 * sc : bw;
+                float padMain = (vert ? 5 : 6) * sc, padCross = (vert ? 6 : 4) * sc;
+                float m = (vert ? 4 : 5) * sc;
+                return new float[] { bw, bh, 2 * sc, padMain, padCross, bw + 2 * (padCross - padMain), m * 2 + 1 * sc };
+            };
+            float[] mm = metrics(ts);
+            // hoe lang wordt hij? (liggend en te breed voor deze pagina: dan iets kleiner, verder precies zo)
+            Func<float[], float> lengthOf = delegate(float[] q)
+            {
+                float len = q[3] + q[5] + q[6];
+                foreach (string k in layout) len += k == "|" ? q[6] : (vert ? q[1] : q[0]) + q[2];
+                return len + q[6] + (vert ? q[1] : q[0]) + 12 * (q[0] / bw0) + q[3];
+            };
+            float L0 = lengthOf(mm);
+            if (!vert && L0 > contentW - 24 * S) { ts *= (contentW - 24 * S) / L0; mm = metrics(ts); }
+            float bwP = mm[0], bhP = mm[1], gapP = mm[2], padMainP = mm[3], padCrossP = mm[4], logoLenP = mm[5], sepLenP = mm[6];
+            float lenP = lengthOf(mm), thickP = vert ? bwP : bhP;
+            float stripW = vert ? thickP + 2 * padCrossP : lenP, stripH = vert ? lenP : thickP + 2 * padCrossP;
+            float sx0 = contentX + 8 * S, sy0 = y + 8 * S;
+            RectangleF strip = new RectangleF(sx0, sy0, stripW, stripH);
+            Func<float, float, RectangleF> along = delegate(float pos, float len)
+            {
+                return vert ? new RectangleF(sx0 + padCrossP, sy0 + pos, thickP, len) : new RectangleF(sx0 + pos, sy0 + padCrossP, len, thickP);
+            };
+            // de ingekorte plek (het oranje randje): wat daarna komt staat achter de drie puntjes
             int total = 0; foreach (string k in layout) if (k != "|") total++;
-            int limit = Cfg.ShortenAt <= 0 || Cfg.ShortenAt >= total ? total : Cfg.ShortenAt;
+            int limit = c.ShortenAt <= 0 || c.ShortenAt >= total ? total : c.ShortenAt;
+            float pos0 = padMainP;
+            RectangleF logoR = along(pos0, logoLenP); pos0 += logoLenP;
+            RectangleF firstSep = along(pos0, sepLenP); pos0 += sepLenP;
+            List<RectangleF> slots = new List<RectangleF>();
             bool[] cut = new bool[layout.Count];
             int placedK = 0, firstCut = -1;
             for (int i = 0; i < layout.Count; i++)
             {
-                if (layout[i] == "|") continue;
-                if (placedK >= limit && layout[i] != "instellingen") { cut[i] = true; if (firstCut < 0) firstCut = i; }
+                string k = layout[i];
+                if (k == "|") { slots.Add(along(pos0, sepLenP)); pos0 += sepLenP; continue; }
+                if (placedK >= limit && k != "instellingen") { cut[i] = true; if (firstCut < 0) firstCut = i; }
                 else placedK++;
+                float len = vert ? bhP : bwP;
+                slots.Add(along(pos0, len)); pos0 += len + gapP;
             }
+            RectangleF moreSep = along(pos0, sepLenP); pos0 += sepLenP;
+            RectangleF moreR = along(pos0, vert ? bhP : bwP); pos0 += (vert ? bhP : bwP) + gapP;
+            RectangleF handleR = along(pos0, 12 * (bwP / bw0));
+            barArea = RectangleF.Inflate(strip, vert ? 30 * S : 10 * S, vert ? 10 * S : 30 * S);
+            barSlots = slots;
+            float radiusP = (c.Square ? 6 : 14) * (bwP / bw0);
+            float iconP = (c.SizeIndex == 0 ? 18 : c.SizeIndex == 2 ? 24 : 20) * (bwP / bw0);
+            bool moreShown = firstCut >= 0 || layout.Count < Toolbar.Catalog.Length;
+            // de balk zelf: achtergrond, logo, streepjes, de drie puntjes en het randje (zoals de echte)
+            painters.Add(delegate(Graphics g)
+            {
+                Theme t = T;
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) using (GraphicsPath gp = Svg.RoundRect(new RectangleF(strip.X + 2 * S, strip.Y + 6 * S, strip.Width, strip.Height), radiusP)) g.FillPath(b, gp);
+                using (SolidBrush b = new SolidBrush(t.Bar)) using (GraphicsPath gp = Svg.RoundRect(strip, radiusP)) g.FillPath(b, gp);
+                using (Pen pn = new Pen(t.Border, Math.Max(1f, (t.Thick ? 2 : 1) * (bwP / bw0)))) using (GraphicsPath gp = Svg.RoundRect(strip, radiusP)) g.DrawPath(pn, gp);
+                float ls = (float)Math.Round(bwP * 26f / 38f);
+                Logo.Draw(g, new RectangleF(logoR.X + (logoR.Width - ls) / 2, logoR.Y + (logoR.Height - ls) / 2, ls, ls), t.Accent, Logo.LetterColor(t.Accent, t.OnAccent));
+                PaintBarSep(g, firstSep, vert, bwP / bw0);
+                if (moreShown) { PaintBarSep(g, moreSep, vert, bwP / bw0); Icons.Draw(g, vert ? "puntjesstaand" : "puntjes", moreR, iconP, t.Icon, t.Thick ? 2.4f : 2f); }
+                RectangleF hr = handleR;
+                using (SolidBrush b = new SolidBrush(firstCut >= 0 ? t.Accent : t.Muted))
+                {
+                    float hw = vert ? hr.Width * 0.5f : 3 * (bwP / bw0), hh = vert ? 3 * (bwP / bw0) : hr.Height * 0.5f;
+                    g.FillRectangle(b, hr.X + (hr.Width - hw) / 2, hr.Y + (hr.Height - hh) / 2, hw, hh);
+                }
+            });
             for (int i = 0; i < layout.Count; i++)
             {
                 int idx = i; string k = layout[i]; bool hidden = cut[i];
                 Item it = Add(slots[i], Toolbar.NameOf(k), null, delegate(Graphics g, Item item, bool hv)
                 {
-                    PaintKey(g, item.R, k, hv, dragActive && dragFrom == idx);
-                    if (hidden) using (SolidBrush b = new SolidBrush(Color.FromArgb(170, Card))) g.FillRectangle(b, RectangleF.Inflate(item.R, 8 * S, 2 * S));   // achter Meer: lichter
+                    PaintBarKey(g, item.R, k, hv, dragActive && dragFrom == idx, vert, iconP, bwP / bw0);
+                    if (hidden) using (SolidBrush b = new SolidBrush(Color.FromArgb(160, T.Bar))) g.FillRectangle(b, item.R);   // achter de drie puntjes: lichter
                     if (hv && !dragActive && k != "instellingen" && k != "|") PaintBadge(g, item.R, "kruis");
                 });
                 it.Key = "bar:" + idx + ":" + k;
@@ -731,19 +783,26 @@ namespace NexusPen
             {
                 // het oranje randje, op de plek waar de balk stopt
                 RectangleF fc = slots[firstCut];
-                Item edge = Add(new RectangleF(fc.X - 13 * S, fc.Y - 2 * S, 6 * S, fc.Height + 4 * S), null, null, delegate(Graphics g, Item item, bool hv)
+                RectangleF er = vert ? new RectangleF(fc.X - 2 * S, fc.Y - 3 * S, fc.Width + 4 * S, 3 * S) : new RectangleF(fc.X - 3 * S, fc.Y - 2 * S, 3 * S, fc.Height + 4 * S);
+                Item edge = Add(er, null, null, delegate(Graphics g, Item item, bool hv)
                 {
-                    using (SolidBrush b = new SolidBrush(T.Accent)) using (GraphicsPath gp = Svg.RoundRect(item.R, 3 * S)) g.FillPath(b, gp);
+                    using (SolidBrush b = new SolidBrush(T.Accent)) using (GraphicsPath gp = Svg.RoundRect(item.R, 1.5f * S)) g.FillPath(b, gp);
                 });
                 edge.Inert = true;
             }
-            y += barArea.Height + 6 * S;
+            // staand: de bak en de keuzes rechts naast de balk; liggend: eronder
+            float rx = vert ? strip.Right + 36 * S : contentX;
+            float ry = vert ? y : strip.Bottom + 22 * S;
+            float keepX = contentX, keepW = contentW;
+            contentX = rx; contentW = keepX + keepW - rx;
+            float yy = ry;
             if (firstCut >= 0)
             {
-                float bw2 = Button(contentX, y, L.T("Alles weer tonen"), "oogopen", delegate { if (ov.Bar != null) ov.Bar.ShowAllButtons(); BuildItems(); Invalidate(); }, false);
-                y += 48 * S;
+                Button(contentX, yy, L.T("Alles weer tonen"), "oogopen", delegate { if (ov.Bar != null) ov.Bar.ShowAllButtons(); BuildItems(); Invalidate(); }, false);
+                yy += 52 * S;
             }
-            y += 12 * S;
+            y = yy;
+            maxX = contentX + contentW - 12 * S;
             y = Section(y, L.T("Niet in je balk"));
             List<string> tray = new List<string>();
             foreach (string k in Toolbar.Catalog) if (!layout.Contains(k)) tray.Add(k);
@@ -767,14 +826,43 @@ namespace NexusPen
             RectangleF ba = barArea, ta = trayArea;
             painters.Insert(0, delegate(Graphics g)
             {
-                RoundFill(g, ba, T.IsLight ? ColorTranslator.FromHtml("#FAFAFA") : ColorTranslator.FromHtml("#101013"), 12);
-                RoundLine(g, ba, T.Accent, 1.5f, 12);
                 RoundFill(g, ta, T.IsLight ? ColorTranslator.FromHtml("#FAFAFA") : ColorTranslator.FromHtml("#101013"), 12);
                 using (Pen p = new Pen(T.IsLight ? ColorTranslator.FromHtml("#D4D4D8") : ColorTranslator.FromHtml("#3F3F46"), 1.5f * S) { DashPattern = new float[] { 4, 3 } })
                 using (GraphicsPath gp = Svg.RoundRect(ta, 12 * S)) g.DrawPath(p, gp);
             });
             y += trayArea.Height + 16 * S;
-            y = Segments(y + 4 * S, L.T("Stand"), null, new string[] { L.T("Liggend"), L.T("Staand") }, delegate { return c.Vertical ? 1 : 0; }, delegate(int i) { c.Vertical = i == 1; });
+            y = Segments(y + 4 * S, L.T("Stand"), null, new string[] { L.T("Liggend"), L.T("Staand") }, delegate { return c.Vertical ? 1 : 0; }, delegate(int i) { c.Vertical = i == 1; BuildItems(); Invalidate(); });
+            contentX = keepX; contentW = keepW;
+            Mark(Math.Max(y, strip.Bottom + 24 * S));   // de pagina is zo lang als de balk (staand kan hij lang zijn)
+        }
+
+        // een streepje in de balk (zoals in de echte balk)
+        void PaintBarSep(Graphics g, RectangleF r, bool vert, float k)
+        {
+            float one = Math.Max(1, k);
+            using (SolidBrush b = new SolidBrush(T.Sep))
+                if (vert) g.FillRectangle(b, r.X + r.Width / 2 - 11 * k, r.Y + r.Height / 2, 22 * k, one);
+                else g.FillRectangle(b, r.X + r.Width / 2, r.Y + r.Height / 2 - 11 * k, one, 22 * k);
+        }
+
+        // een knop zoals in de echte balk (geen vakje en geen naam: de naam zie je als je je muis erop houdt)
+        void PaintBarKey(Graphics g, RectangleF r, string k, bool hv, bool ghost, bool vert, float iconPx, float kk)
+        {
+            Theme t = T;
+            if (k == "|")
+            {
+                if (ghost) return;
+                using (SolidBrush b = new SolidBrush(hv ? t.Accent : t.Sep))
+                    if (vert) g.FillRectangle(b, r.X + r.Width / 2 - 11 * kk, r.Y + r.Height / 2 - (hv ? 1 : 0.5f) * kk, 22 * kk, Math.Max(1, (hv ? 2 : 1) * kk));
+                    else g.FillRectangle(b, r.X + r.Width / 2 - (hv ? 1 : 0.5f) * kk, r.Y + r.Height / 2 - 11 * kk, Math.Max(1, (hv ? 2 : 1) * kk), 22 * kk);
+                return;
+            }
+            RectangleF hl = RectangleF.Inflate(r, -2 * kk, -1 * kk);
+            if (ghost) { using (Pen p = new Pen(t.Accent, 1.5f * S) { DashPattern = new float[] { 3, 3 } }) using (GraphicsPath gp = Svg.RoundRect(hl, 7 * kk)) g.DrawPath(p, gp); return; }
+            if (hv) using (SolidBrush b = new SolidBrush(t.Hover)) using (GraphicsPath gp = Svg.RoundRect(hl, 7 * kk)) g.FillPath(b, gp);
+            if (k == "kleur") { float d = iconPx * 0.9f; using (SolidBrush b = new SolidBrush(ov.CurrentColor)) g.FillEllipse(b, r.X + (r.Width - d) / 2, r.Y + (r.Height - d) / 2, d, d); }
+            else if (Toolbar.IsQuickColor(k)) QuickDots(g, new PointF(r.X + r.Width / 2, r.Y + r.Height / 2), iconPx * 0.36f);
+            else Icons.Draw(g, Toolbar.IconOf(k), r, iconPx, t.Icon, t.Thick ? 2.4f : 2f);
         }
 
         // de naam onder een knop op de Werkbalk-pagina (het vlakje onder het icoontje)
@@ -783,7 +871,7 @@ namespace NexusPen
         {
             if (p.X <= 236 * S || (scroll > 1 && p.Y < 60 * S)) return null;   // zijbalk en vaste kop: daar staan geen namen
             foreach (Item it in items)
-                if (it.Key != null && (it.Key.StartsWith("bar:") || it.Key.StartsWith("tray:")) && !it.Key.EndsWith(":|"))
+                if (it.Key != null && it.Key.StartsWith("tray:") && !it.Key.EndsWith(":|"))
                     if (new RectangleF(it.R.X - 9 * S, it.R.Bottom, it.R.Width + 18 * S, 20 * S).Contains(p)) return it;   // precies waar de naam staat
             return null;
         }
@@ -852,7 +940,7 @@ namespace NexusPen
             for (int i = 0; i < barSlots.Count; i++)
             {
                 RectangleF r = barSlots[i];
-                if (p.Y < r.Bottom + 20 * S && p.Y > r.Y - 10 * S && p.X < r.X + r.Width / 2) return i;
+                if (barPreviewVertical ? p.Y < r.Y + r.Height / 2 : p.X < r.X + r.Width / 2) return i;
             }
             return barSlots.Count;
         }
@@ -1945,8 +2033,12 @@ namespace NexusPen
             int ins = InsertIndex(dragPos);
             if (ins >= 0)
             {
-                RectangleF r = ins < barSlots.Count ? barSlots[ins] : (barSlots.Count > 0 ? new RectangleF(barSlots[barSlots.Count - 1].Right + 4 * S, barSlots[barSlots.Count - 1].Y, 1, barSlots[barSlots.Count - 1].Height) : new RectangleF(barArea.X + 12 * S, barArea.Y + 10 * S, 1, 46 * S));
-                using (SolidBrush b = new SolidBrush(T.Accent)) g.FillRectangle(b, r.X - 4 * S, r.Y, 3 * S, r.Height);
+                // een oranje streepje waar de knop komt (dwars op de balk)
+                RectangleF last = barSlots.Count > 0 ? barSlots[barSlots.Count - 1] : new RectangleF(barArea.X + 30 * S, barArea.Y + 30 * S, 36 * S, 36 * S);
+                RectangleF r = ins < barSlots.Count ? barSlots[ins] : (barPreviewVertical ? new RectangleF(last.X, last.Bottom + 2 * S, last.Width, 1) : new RectangleF(last.Right + 2 * S, last.Y, 1, last.Height));
+                using (SolidBrush b = new SolidBrush(T.Accent))
+                    if (barPreviewVertical) g.FillRectangle(b, r.X - 2 * S, r.Y - 2 * S, r.Width + 4 * S, 3 * S);
+                    else g.FillRectangle(b, r.X - 2 * S, r.Y - 2 * S, 3 * S, r.Height + 4 * S);
             }
             RectangleF ghost = new RectangleF(dragPos.X - 23 * S, dragPos.Y - 23 * S, 46 * S, 46 * S);
             GraphicsState st = g.Save();
