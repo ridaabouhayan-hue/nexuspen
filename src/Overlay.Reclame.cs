@@ -626,19 +626,7 @@ namespace NexusPen
         {
             AdSlide("0-wallpaper");
             SetTool(Tool.Pen);
-            // de gewone balk, liggend en staand (staand ingekort, zoals in het filmpje)
-            AdStill("still-bar-horizontal", 0, false, "", 0, 0, 2f);
-            AdStill("still-bar-vertical", 0, true, "", 14, 0, 2f);
-            // voorbeelden: elk een eigen thema, lengte, stand en knoppen (alles echte instellingen)
-            AdStill("still-maths", 5, true, "muis|pen,markeer,vormen,tekst,gum|kleur,stempel|bord,timer|undo,wis", 0, 1, 2f);
-            AdStill("still-sales", 7, false, "muis,selecteer|pen,markeer,laser|vormen,tekst|kleur,focus,loep|undo,opnemen|opslaan,instellingen", 0, 1, 2f);
-            AdStill("still-language", 6, false, "pen,markeer|tekst,gum|kleur,stempel|bord,timer|weg", 0, 1, 2f);
-            AdStill("still-presenter", 8, false, "laser,focus,loep|undo|weg", 0, 1, 2f);
-            AdStill("still-coach", 3, true, "laser,focus,loep|kleur|undo,timer|weg", 0, 1, 2f);
-            // met glas: dat kun je alleen zien op het scherm zelf (het glas laat zien wat erachter staat)
-            AdGlassStill("still-designer", 0, 1, "pen,vormen,tekst|kleur|undo");
-            AdGlassStill("still-streamer", 2, 2, "pen,markeer,gum|kleur|undo,opnemen,foto");
-            // de timer
+            // de timer (eerst, in de huisstijl)
             try
             {
                 Cfg.TimerZoom = 1.6f;
@@ -652,6 +640,18 @@ namespace NexusPen
                 Cfg.TimerZoom = 1f;
             }
             catch (Exception ex) { Console.WriteLine("Reclame timer-beeld: " + ex.Message); }
+            // de gewone balk, liggend en staand (staand ingekort, zoals in het filmpje)
+            AdStill("still-bar-horizontal", 0, false, "", 0, 0, 2f);
+            AdStill("still-bar-vertical", 0, true, "", 14, 0, 2f);
+            // voorbeelden: elk een eigen thema, lengte, stand en knoppen (alles echte instellingen)
+            AdStill("still-maths", 5, true, "muis|pen,markeer,vormen,tekst,gum|kleur,stempel|bord,timer|undo,wis", 0, 1, 2f);
+            AdStill("still-sales", 7, false, "muis,selecteer|pen,markeer,laser|vormen,tekst|kleur,focus,loep|undo,opnemen|opslaan,instellingen", 0, 1, 2f);
+            AdStill("still-language", 6, false, "pen,markeer|tekst,gum|kleur,stempel|bord,timer|weg", 0, 1, 2f);
+            AdStill("still-presenter", 8, false, "laser,focus,loep|undo|weg", 0, 1, 2f);
+            AdStill("still-coach", 3, true, "laser,focus,loep|kleur|undo,timer|weg", 0, 1, 2f);
+            // met glas: dat kun je alleen zien op het scherm zelf (het glas laat zien wat erachter staat)
+            AdGlassStill("still-designer", 0, 1, "pen,vormen,tekst|kleur|undo");
+            AdGlassStill("still-streamer", 2, 2, "pen,markeer,gum|kleur|undo,opnemen,foto");
             Cfg.BarLayout = ""; Cfg.ThemeIndex = 0; Cfg.Vertical = false; Cfg.ShortenAt = 0; Cfg.ActiveStyle = 0; Cfg.GlassMode = 0; Cfg.BarZoom = 1f;
             ApplySettings();
         }
