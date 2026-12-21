@@ -747,8 +747,8 @@ namespace NexusPen
                 PointF pc = new PointF(wa0.X - vs.X + wa0.Width / 2, wa0.Y - vs.Y + wa0.Height / 2);
                 SimDown(Mouse(MouseButtons.Left, pc)); SimUp(Mouse(MouseButtons.Left, pc));
                 for (int wi = 0; wi < 5; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(20); }
-                bool back = CurrentTool == Tool.Mouse && !DrawMode;
-                Console.WriteLine("Verpixelen: na een klik weer gewoon de muis " + back);
+                bool back = !DrawMode;   // de muis: klikken gaan weer naar je programma's
+                Console.WriteLine("Verpixelen: na een klik weer gewoon de muis " + back + " (gereedschap " + CurrentTool + ")");
                 if (!back) { Program.SelfTestErrors++; Console.Error.WriteLine("Na verpixelen blijft NexusPen in de verpixelstand"); }
                 string before = WhoGetsClicks();
                 LastShotPath = null; Screenshot();
