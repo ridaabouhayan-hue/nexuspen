@@ -4,7 +4,8 @@ NexusPen is een lichtgewicht tekenprogramma over je scherm (vervanger van Epic P
 
 ## Altijd eerst lezen
 1. `BOUWPLAN.md`: alle afgesproken keuzes. Dit gaat voor bij twijfel.
-2. `docs/ontwerp/`: afbeeldingen van de borden uit het design canvas. In `docs/ontwerp/html/` staat de bron van elk bord, ook van de interactieve borden (6 Tekst, 7 Timer, 8 Thema's). Nieuwere borden (10 t/m 18) gaan voor op oudere.
+2. `docs/STATUS.md` en `docs/SPEC-verkoopversie.md`: wat er nu gebeurt en wat de verkoopversie moet kunnen. Werk STATUS.md bij na elke taak die je afrondt (afvinken met datum). Rida werkt ook met Claude in de chat; die werkt dezelfde bestanden bij voor de zakelijke kant (Store, KVK, juridisch, website). Lees ze dus elke keer opnieuw.
+3. `docs/ontwerp/`: afbeeldingen van de borden uit het design canvas. In `docs/ontwerp/html/` staat de bron van elk bord, ook van de interactieve borden (6 Tekst, 7 Timer, 8 Thema's). Nieuwere borden (10 t/m 18) gaan voor op oudere.
 
 ## Werkafspraken met Rida
 - Schrijf in het Nederlands. Gebruik nooit het lange gedachtestreepje, ook niet in code-commentaar, teksten of commits.

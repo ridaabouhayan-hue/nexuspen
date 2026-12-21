@@ -1,0 +1,47 @@
+# Status verkoopversie NexusPen
+
+Eén gedeelde lijst voor Rida, Claude Code (bouwen) en Claude in de chat (zakelijke kant: Store, KVK, juridisch, website).
+Werk dit bestand bij als je iets afrondt of als er iets verandert. Zet de datum erbij. Haal niets weg; vink af of zet het onder "Klaar".
+
+De spec staat in `docs/SPEC-verkoopversie.md`.
+
+## Bouwen (Claude Code)
+
+Nog niet begonnen. Wacht op "begin met bouwen" van Rida.
+
+- [ ] Code review afronden en de ernstige punten herstellen
+- [ ] Spec punt 3: gebruiksstatistieken standaard uit, echt anoniem
+- [ ] Spec punt 4: updates via de Store (GitHub-controle uit in de Store-versie)
+- [ ] Spec punt 2: akkoordscherm bij de eerste start
+- [ ] Spec punt 5: scherm Over met licenties
+- [ ] Spec punt 1: Pro-slot met proef van 14 dagen (add-on `nexuspen_pro`)
+- [ ] Spec punt 6: knop Probleem melden
+- [ ] Spec punt 7: MSIX-pakket (eerst testcertificaat, later de identiteit uit Partner Center)
+- [ ] Spec punt 8: nieuwe teksten in de 9 talen
+- [ ] Rida test het Store-pakket zelf
+
+## Zakelijk (Claude in de chat en Rida)
+
+- [x] 21-12-2026: supportadres nexuspen@nexusoflanguage.com (doorsturen naar Gmail, label 7 NexusPen)
+- [x] 21-12-2026: KVK-wijziging ingediend: softwareontwikkeling en online verkoop, SBI 58290 voorgesteld (kenmerk 85717304-20261221-O001). KVK verwerkt binnen 5 werkdagen
+- [x] 21-12-2026: verwerkersovereenkomst Lovable geregeld via Business; database in Europa (Ierland)
+- [x] 21-12-2026: Store-beelden (8), icoon en MSIX-iconen klaar in OneDrive NexusPen
+- [ ] Partner Center: Company-account Nexus of Language ingediend op 21-12-2026, in controle bij Microsoft
+- [ ] Na goedkeuring: uitgeversnaam verbeteren (typfout "Nexus of Languge"), naam NexusPen reserveren, add-on `nexuspen_pro` aanmaken (duurzaam, €24,99, introductieprijs €19,99)
+- [ ] Pakketidentiteit (Identity Name, Publisher CN) en Store ID van de add-on uit Partner Center hier invullen
+- [ ] Verzekering voor softwareontwikkeling bij Insify (concept-mail staat klaar in Gmail)
+- [ ] Btw-vraag aan Anton (concept-mail staat klaar in Gmail)
+- [ ] Pagina's nexusoflanguage.com/nexuspen, /terms en /privacy live in Lovable (moeten er zijn voor het indienen)
+- [ ] Landingspagina en design system via Stitch (prompts in OneDrive NexusPen/04 Verkoop en marketing)
+- [ ] Store-pagina invullen en NexusPen indienen
+
+## Gegevens uit Partner Center (invullen zodra bekend)
+
+- Identity Name: nog niet bekend
+- Publisher (CN): nog niet bekend
+- Publisher display name: Nexus of Language
+- Store ID add-on `nexuspen_pro`: nog niet bekend
+
+## Klaar
+
+(nog leeg)
