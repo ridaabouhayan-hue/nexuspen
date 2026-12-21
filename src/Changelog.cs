@@ -11,6 +11,8 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.15.1", "21 December 2026",
+                I("kleuren", "Glass: the right and bottom edge of the toolbar are complete again")),
             V("1.15.0", "21 December 2026",
                 I("kleuren", "Glass looks clean: no line through the shine, no haze around the logo, and the toolbar is never cut off after switching between standing and lying"),
                 I("meer", "The three dots sit above Slide away, Quit and Settings; one click uses a button, right-click shows its options"),

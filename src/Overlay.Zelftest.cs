@@ -777,7 +777,7 @@ namespace NexusPen
                     for (int wi = 0; wi < 8; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
                     W.RECT rb; int kind = GetWindowRgnBox(toolbar.Handle, out rb);
                     Size cs = toolbar.ClientSize;
-                    bool fits = kind <= 1 || (rb.Right - rb.Left >= cs.Width - 2 && rb.Bottom - rb.Top >= cs.Height - 2);
+                    bool fits = kind <= 1 || (rb.Right - rb.Left >= cs.Width && rb.Bottom - rb.Top >= cs.Height);   // precies: ook de laatste pixel (het randje)
                     Console.WriteLine("Glas na wisselen (" + (Cfg.Vertical ? "staand" : "liggend") + "): vorm " + (rb.Right - rb.Left) + "x" + (rb.Bottom - rb.Top) + ", balk " + cs.Width + "x" + cs.Height + ", past " + fits);
                     if (!fits) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas: de vorm volgt de balk niet na wisselen van stand"); }
                 }

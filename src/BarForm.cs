@@ -149,6 +149,8 @@ namespace NexusPen
             RenderNow();
         }
 
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
+
         // Het wazige vlak alleen binnen de afgeronde vorm (anders zie je vierkante hoekjes)
         static readonly Bitmap rgnScratch = new Bitmap(1, 1);
         void UpdateRegion()
@@ -158,14 +160,20 @@ namespace NexusPen
             if (sz == rgnSize && Math.Abs(Radius - rgnRadius) < 0.01f && rgnKind == ShapeKind) return;
             try
             {
-                // een halve pixel naar binnen: alleen pixels die echt binnen de vorm vallen (geen waas buiten de rand)
-                using (GraphicsPath gp = ShapeKind == 0 ? Svg.RoundRect(new RectangleF(0.25f, 0.25f, sz.Width - 0.5f, sz.Height - 0.5f), Math.Max(0, Radius - 0.25f)) : ShapePath(sz.Width, sz.Height))
-                using (Region r = new Region(gp))
-                using (Graphics g = Graphics.FromImage(rgnScratch))
+                IntPtr h;
+                if (ShapeKind == 0)
                 {
-                    IntPtr h = r.GetHrgn(g);
-                    if (W.SetWindowRgn(Handle, h, true) == 0) W.DeleteObject(h);   // gelukt: Windows is nu de eigenaar
+                    // de gewone vorm: Windows maakt de ronde rechthoek zelf, op hele pixels en precies zo groot als het venster
+                    int d = (int)Math.Round(Radius * 2);
+                    h = CreateRoundRectRgn(0, 0, sz.Width + 1, sz.Height + 1, d, d);
                 }
+                else
+                {
+                    using (GraphicsPath gp = ShapePath(sz.Width, sz.Height))
+                    using (Region r = new Region(gp))
+                    using (Graphics g = Graphics.FromImage(rgnScratch)) h = r.GetHrgn(g);
+                }
+                if (h != IntPtr.Zero && W.SetWindowRgn(Handle, h, true) == 0) W.DeleteObject(h);   // gelukt: Windows is nu de eigenaar
                 rgnSize = sz; rgnRadius = Radius; rgnKind = ShapeKind;
             }
             catch (Exception ex) { Log.Error("Glas: vorm", ex); }

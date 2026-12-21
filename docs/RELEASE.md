@@ -1,8 +1,11 @@
-NexusPen 1.15.0 for Windows 10 and 11.
+NexusPen 1.15.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.15.0**
+**New in 1.15.1**
+- **Glass:** the glass shape was one pixel too small on the right and at the bottom, so the edge was missing there. Windows now makes the rounded shape itself, exactly as big as the toolbar.
+
+**Also in 1.15.0**
 - **Fixed: part of the toolbar disappeared with a glass effect.** After switching between standing and lying, only the logo was left, and a longer toolbar lost its bottom. The glass shape now always follows the size of the toolbar.
 - **The three dots (More)** now sit in their own little group above Slide away, Quit and Settings. One click uses a button; the little plusses are gone (adding buttons to your bar is done in Settings > Toolbar). Right-click a button in More to see its options, just like in the bar.
 - **Icons in the right-click menus:** choices like Regular pen, Calligraphy pen and Chalk, Blocks and Blurred, Flat tip and Round tip, Whole line and Just a piece, or the board backgrounds now have a small icon in front. The current choice has a tick on the right.
