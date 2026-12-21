@@ -555,3 +555,4 @@ Verbergen | Hide | Masquer | Ocultar | Ocultar | Gizle | Скрыть | إخفا
 Tonen | Show | Afficher | Mostrar | Mostrar | Göster | Показать | إظهار | 显示
 Platte punt | Flat tip | Pointe plate | Punta plana | Ponta plana | Düz uç | Плоский кончик | رأس مسطح | 扁头
 Ronde punt | Round tip | Pointe ronde | Punta redonda | Ponta redonda | Yuvarlak uç | Круглый кончик | رأس دائري | 圆头
+Beelden per seconde | Frames per second | Images par seconde | Fotogramas por segundo | Imagens por segundo | Saniyedeki kare | Кадров в секунду | إطارات في الثانية | 每秒帧数

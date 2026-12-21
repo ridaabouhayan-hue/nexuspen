@@ -426,6 +426,22 @@ namespace NexusPen
                                         }
                                     }
                                     catch (Exception ex) { Log.Error("Zelftest markeerstift", ex); }
+                                    // opnemen: zo ziet het kiezen van een stuk eruit (donker eromheen, Start bovenaan)
+                                    try
+                                    {
+                                        Rectangle ps0 = Screen.PrimaryScreen.Bounds;
+                                        RecordShade sh = new RecordShade(this, 2, delegate(Rectangle r0) { }, null);
+                                        sh.Show();
+                                        sh.PresetForTest(new Rectangle(ps0.X + 200, ps0.Y + 200, 640, 360));
+                                        for (int wi = 0; wi < 6; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+                                        using (Bitmap sb = new Bitmap(ps0.Width, ps0.Height))
+                                        {
+                                            using (Graphics sg = Graphics.FromImage(sb)) W.CopyScreen(sg, ps0);
+                                            sb.Save(Path.Combine(shots, "29-opnemen-kiezen.png"), ImageFormat.Png);
+                                        }
+                                        sh.Close();
+                                    }
+                                    catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Opnemen kiezen werkt niet: " + ex.Message); }
                                     // opnemen: de opnamebalk komt nooit over de werkbalk, en een korte opname geeft een echt filmpje
                                     {
                                         Rectangle full = Screen.PrimaryScreen.Bounds;
@@ -440,7 +456,7 @@ namespace NexusPen
                                         {
                                             string vp = Path.Combine(Path.GetTempPath(), "nexuspen-zelftest.mp4");
                                             try { if (File.Exists(vp)) File.Delete(vp); } catch { }
-                                            ScreenRecorder tr = new ScreenRecorder(new Rectangle(full.X, full.Y, 641, 361), vp, 1080, -1);   // linksboven, met de werkbalk erin: zo zie je of het filmpje rechtop staat
+                                            ScreenRecorder tr = new ScreenRecorder(new Rectangle(full.X, full.Y, 641, 361), vp, 1080, -1, 60);   // linksboven, met de werkbalk erin: zo zie je of het filmpje rechtop staat
                                             bool recOk = false; long size = 0;
                                             try
                                             {
@@ -451,8 +467,8 @@ namespace NexusPen
                                             }
                                             catch (Exception ex) { Console.WriteLine("Opnemen: " + ex.Message); }
                                             Bitmap th = tr.TakeThumbnail(); if (th != null) th.Dispose();
-                                            bool good = recOk && size > 2000 && tr.FramesWritten >= 20 && tr.Width == 640 && tr.Height == 360;
-                                            Console.WriteLine("Opnemen: filmpje " + good + " (" + size + " bytes, " + tr.FramesWritten + " beelden, " + tr.FramesSkipped + " overgeslagen, " + tr.Width + "x" + tr.Height + (tr.Error != null ? ", fout: " + tr.Error : "") + ")");
+                                            bool good = recOk && size > 2000 && tr.FramesWritten >= 40 && tr.Width == 640 && tr.Height == 360;
+                                            Console.WriteLine("Opnemen: filmpje " + good + " (" + size + " bytes, " + tr.FramesWritten + " beelden, " + tr.FramesSkipped + " overgeslagen, " + tr.Width + "x" + tr.Height + ", via " + tr.Method + (tr.Error != null ? ", fout: " + tr.Error : "") + ")");
                                             if (!good) { Program.SelfTestErrors++; Console.Error.WriteLine("Opnemen werkt niet"); }
                                             try { if (File.Exists(vp)) File.Copy(vp, Path.Combine(shots, "27-opname.mp4"), true); File.Delete(vp); } catch { }
                                         }

@@ -14,6 +14,7 @@ namespace NexusPen
         RecordShade recordShade;
         RecordCountdown recordCountdown;
         RecordDone recordDone;
+        RecordFrame recordFrame;   // rode rand om wat er wordt opgenomen (komt zelf niet in beeld)
         bool recordStopping;
 
         public bool Recording { get { return recorder != null; } }
@@ -41,13 +42,9 @@ namespace NexusPen
             CloseTextInput(true);
             if (toolbar != null) toolbar.ClosePopups();
             Usage.Log("opnemen", "kiezen", area == 1 ? "venster" : area == 2 ? "stuk" : "scherm");
-            if (area == 1 || area == 2)
-            {
-                recordShade = new RecordShade(this, area == 1, delegate(Rectangle r) { recordShade = null; StartCountdown(r); }, delegate { recordShade = null; });
-                recordShade.Show();
-                return;
-            }
-            StartCountdown(Screen.FromPoint(Control.MousePosition).Bounds);
+            // altijd eerst laten zien wat er wordt opgenomen, met Start (ook bij Dit scherm)
+            recordShade = new RecordShade(this, Math.Max(0, Math.Min(2, area)), delegate(Rectangle r) { recordShade = null; StartCountdown(r); }, delegate { recordShade = null; });
+            recordShade.Show();
         }
 
         void CancelRecordSetup()
@@ -56,15 +53,26 @@ namespace NexusPen
             recordShade = null;
             if (recordCountdown != null && !recordCountdown.IsDisposed) recordCountdown.Close();
             recordCountdown = null;
+            CloseRecordFrame();
         }
+
+        void ShowRecordFrame(Rectangle r)
+        {
+            CloseRecordFrame();
+            recordFrame = new RecordFrame(r);
+            recordFrame.Show();
+        }
+
+        void CloseRecordFrame() { if (recordFrame != null && !recordFrame.IsDisposed) recordFrame.Close(); recordFrame = null; }
 
         void StartCountdown(Rectangle r)
         {
             r.Intersect(SystemInformation.VirtualScreen);
             if (r.Width < 40 || r.Height < 40) return;
             int secs = Cfg.RecordCountdown == 0 ? 0 : Cfg.RecordCountdown == 2 ? 5 : 3;
+            ShowRecordFrame(r);   // je ziet meteen wat er straks in beeld is
             if (secs == 0) { StartRecording(r); return; }
-            recordCountdown = new RecordCountdown(this, secs, delegate { recordCountdown = null; StartRecording(r); }, delegate { recordCountdown = null; });
+            recordCountdown = new RecordCountdown(this, secs, delegate { recordCountdown = null; StartRecording(r); }, delegate { recordCountdown = null; CloseRecordFrame(); });
             recordCountdown.ShowAt(new Point(r.X + r.Width / 2, r.Y + r.Height / 2));
         }
 
@@ -78,7 +86,7 @@ namespace NexusPen
             string path = Path.Combine(dir, L.T("Opname") + " " + DateTime.Now.ToString("yyyy-MM-dd HH.mm.ss") + ".mp4");
             int maxH = Cfg.RecordQuality == 0 ? 720 : Cfg.RecordQuality == 1 ? 1080 : 0;
             int mic = Cfg.RecordMic ? Mic.Find(Cfg.RecordMicName) : -1;
-            ScreenRecorder rec = new ScreenRecorder(r, path, maxH, mic);
+            ScreenRecorder rec = new ScreenRecorder(r, path, maxH, mic, Cfg.RecordFps);
             // de werkbalk en zijn venstertjes niet in het filmpje (tenzij je dat anders koos)
             BarForm.RecordingHides = !Cfg.RecordShowBar;
             ApplyCaptureAll();
@@ -87,6 +95,7 @@ namespace NexusPen
             {
                 Log.Error("Opnemen starten", ex);
                 BarForm.RecordingHides = false; ApplyCaptureAll();
+                CloseRecordFrame();
                 if (toolbar != null) toolbar.ShowToast(L.T("Opnemen lukt niet") + ": " + ex.Message, "", null, "info");
                 return;
             }
@@ -102,7 +111,7 @@ namespace NexusPen
 
         // De opnamebalk: buiten wat er wordt opgenomen als dat kan (erboven, anders eronder), anders bovenin of onderin het stuk.
         // Nooit over de werkbalk of het logo heen, en altijd helemaal op het scherm. (Hij komt zelf nooit in de opname.)
-        Point PillPlace(Rectangle r, Size s)
+        public Point PillPlace(Rectangle r, Size s)
         {
             Rectangle wa = Screen.FromRectangle(r).WorkingArea;
             int gap = 10;
@@ -149,6 +158,7 @@ namespace NexusPen
             recordStopping = true;
             recorder = null;
             if (recordPill != null) { recordPill.Close(); recordPill = null; }
+            CloseRecordFrame();
             BarForm.RecordingHides = false;
             ApplyCaptureAll();
             if (toolbar != null) toolbar.Invalidate();
@@ -216,7 +226,7 @@ namespace NexusPen
         // de opnamebalk, het aftellen en het kaartje boven de tekenlaag houden
         public void KeepRecordingOnTop()
         {
-            foreach (Form f in new Form[] { recordPill, recordCountdown, recordDone })
+            foreach (Form f in new Form[] { recordFrame, recordPill, recordCountdown, recordDone })
                 if (f != null && !f.IsDisposed && f.Visible && f.IsHandleCreated) W.KeepOnTop(f.Handle);
         }
     }

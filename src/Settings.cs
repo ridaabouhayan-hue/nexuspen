@@ -58,6 +58,7 @@ namespace NexusPen
         // opnemen
         public string RecordFolder = "";        // leeg = Video's\NexusPen
         public int RecordQuality = 1;           // 0 720p, 1 1080p, 2 ware grootte
+        public int RecordFps = 60;              // 30 of 60 beelden per seconde
         public int RecordCountdown = 1;         // 0 uit, 1 drie seconden, 2 vijf seconden
         public bool RecordMic = true;
         public string RecordMicName = "";       // leeg = de standaardmicrofoon van Windows

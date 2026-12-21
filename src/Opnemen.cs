@@ -88,76 +88,160 @@ namespace NexusPen
         }
     }
 
-    // ------------------------------------------------------------------ Een stuk of een venster kiezen
-    // Een donkere laag over alle schermen; wat je kiest is een gat waar je doorheen kijkt.
+    // ------------------------------------------------------------------ Kiezen wat je opneemt: dit scherm, een venster of een stuk
+    // Een donkere laag over alle schermen; wat je kiest is helder (maar vangt de muis nog, zo kun je overal klikken).
+    // Bovenaan, op de plek waar straks de opnamebalk komt, staan de maat, Annuleren en Start opname.
     class RecordShade : Form
     {
         readonly Overlay ov;
-        readonly bool pickWindow;
+        readonly int mode;                    // 0 dit scherm, 1 een venster, 2 een stuk
         readonly Action<Rectangle> picked;
         readonly Action cancelled;
-        Rectangle vs;          // alle schermen (schermpixels)
-        Rectangle sel;         // gekozen stuk (schermpixels), leeg = nog niets
+        Rectangle vs;                         // alle schermen (schermpixels)
+        Rectangle sel;                        // gekozen (schermpixels), leeg = nog niets
+        bool locked;                          // scherm of venster vastgezet met een klik
         Point dragFrom; bool dragging;
         int handle = -1; Rectangle handleStart;
-        RectangleF startBtn, cancelBtn;
+        Rectangle startBtn, cancelBtn, drawn;  // knoppen en wat er nu getekend staat (vensterpunten)
         float S = 1;
-        static readonly Color Hole = Color.FromArgb(255, 0, 255);
+        IntPtr memDC, hBmp, oldBmp, bits;
+        Bitmap frame;
+        static readonly Color Dim = Color.FromArgb(178, 0, 0, 0), Clear = Color.FromArgb(1, 0, 0, 0);
+        static readonly Color Orange = Color.FromArgb(255, 128, 0);
 
-        public RecordShade(Overlay o, bool window, Action<Rectangle> onPicked, Action onCancel)
+        public RecordShade(Overlay o, int mode, Action<Rectangle> onPicked, Action onCancel)
         {
-            ov = o; pickWindow = window; picked = onPicked; cancelled = onCancel;
+            ov = o; this.mode = mode; picked = onPicked; cancelled = onCancel;
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
-            DoubleBuffered = true; KeyPreview = true;
-            BackColor = Color.Black; TransparencyKey = Hole; Opacity = 0.55;
+            KeyPreview = true;
             vs = SystemInformation.VirtualScreen;
             Bounds = vs;
             S = W.UiScaleAt(Control.MousePosition);
-            Cursor = pickWindow ? Cursors.Hand : Cursors.Cross;
+            Cursor = mode == 2 ? Cursors.Cross : Cursors.Hand;
         }
 
-        protected override bool ShowWithoutActivation { get { return false; } }
+        protected override CreateParams CreateParams
+        {
+            get { CreateParams cp = base.CreateParams; cp.ExStyle |= W.WS_EX_LAYERED | W.WS_EX_TOOLWINDOW | W.WS_EX_TOPMOST; return cp; }
+        }
 
-        protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); if (pickWindow) UpdateWindowUnderMouse(); }
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            IntPtr screen = W.GetDC(IntPtr.Zero);
+            memDC = W.CreateCompatibleDC(screen);
+            W.ReleaseDC(IntPtr.Zero, screen);
+            W.BITMAPINFOHEADER bi = new W.BITMAPINFOHEADER();
+            bi.biSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(W.BITMAPINFOHEADER));
+            bi.biWidth = vs.Width; bi.biHeight = -vs.Height; bi.biPlanes = 1; bi.biBitCount = 32;
+            hBmp = W.CreateDIBSection(memDC, ref bi, 0, out bits, IntPtr.Zero, 0);
+            oldBmp = W.SelectObject(memDC, hBmp);
+            frame = new Bitmap(vs.Width, vs.Height, vs.Width * 4, System.Drawing.Imaging.PixelFormat.Format32bppPArgb, bits);
+            if (mode == 0) sel = Screen.FromPoint(Control.MousePosition).Bounds;
+            if (mode == 1) sel = WindowUnderMouse();
+            Redraw(true);
+        }
+
+        protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); }
 
         Rectangle Local(Rectangle r) { r.Offset(-vs.X, -vs.Y); return r; }
 
-        protected override void OnPaint(PaintEventArgs e)
+        bool ShowBar { get { return sel.Width > 0 && !dragging && (mode == 0 || locked || mode == 2); } }
+
+        // Tekenen: alleen het stuk dat veranderde (zo blijft slepen soepel, ook over twee grote schermen)
+        void Redraw(bool all)
         {
-            Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            if (sel.Width <= 0 || sel.Height <= 0) return;
-            Rectangle r = Local(sel);
-            using (SolidBrush b = new SolidBrush(Hole)) g.FillRectangle(b, r);   // het gat: daar is het helder
-            using (Pen p = new Pen(Color.FromArgb(255, 128, 0), 3 * S)) g.DrawRectangle(p, r.X - 1.5f * S, r.Y - 1.5f * S, r.Width + 3 * S, r.Height + 3 * S);
-            // maat, en bij een stuk: hoekjes, Start en Annuleren
-            string size = sel.Width + " × " + sel.Height;
-            using (Font f = UiFont.Make(13 * S, true))
+            if (frame == null) return;
+            Rectangle now = Decorations();
+            Rectangle dirty = all ? new Rectangle(0, 0, vs.Width, vs.Height) : Rectangle.Union(drawn, now);
+            dirty.Intersect(new Rectangle(0, 0, vs.Width, vs.Height));
+            if (dirty.Width <= 0 || dirty.Height <= 0) return;
+            using (Graphics g = Graphics.FromImage(frame))
             {
-                SizeF ts = g.MeasureString(size, f);
-                RectangleF lab = new RectangleF(r.X, r.Y - ts.Height - 14 * S, ts.Width + 16 * S, ts.Height + 8 * S);
-                if (lab.Y < 4) lab.Y = r.Y + 6 * S;
-                Pill(g, lab, Color.FromArgb(28, 28, 28)); g.DrawString(size, f, Brushes.White, lab.X + 8 * S, lab.Y + 4 * S);
+                g.SetClip(dirty);
+                g.CompositingMode = CompositingMode.SourceCopy;
+                using (SolidBrush b = new SolidBrush(Dim)) g.FillRectangle(b, dirty);
+                if (sel.Width > 0) using (SolidBrush b = new SolidBrush(Clear)) g.FillRectangle(b, Local(sel));   // helder, maar de muis telt nog
+                g.CompositingMode = CompositingMode.SourceOver;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                PaintDecorations(g);
             }
-            if (pickWindow) return;
-            foreach (RectangleF h in Handles(r)) { g.FillRectangle(Brushes.White, h); using (Pen p = new Pen(Color.FromArgb(255, 128, 0), 2 * S)) g.DrawRectangle(p, h.X, h.Y, h.Width, h.Height); }
-            if (dragging) return;
-            float bh = 40 * S, by = r.Bottom + 14 * S;
-            if (by + bh > Height - 8 * S) by = r.Bottom - bh - 14 * S;
+            drawn = now;
+            W.GdiFlush();
+            W.POINT dst = new W.POINT(vs.X, vs.Y), src = new W.POINT(0, 0);
+            W.SIZE size = new W.SIZE(vs.Width, vs.Height);
+            W.BLENDFUNCTION bf = new W.BLENDFUNCTION(); bf.SourceConstantAlpha = 255; bf.AlphaFormat = 1;
+            bool ok = !all && W.UpdateLayeredDirty(Handle, dst, size, memDC, bf, dirty);
+            if (!ok) W.UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref size, memDC, ref src, 0, ref bf, W.ULW_ALPHA);
+        }
+
+        // Waar het kader, de hoekjes en de balk komen (vensterpunten), ruim genomen
+        Rectangle Decorations()
+        {
+            if (sel.Width <= 0) return Rectangle.Empty;
+            Rectangle r = Local(sel); r.Inflate((int)(12 * S), (int)(12 * S));
+            Rectangle bar = BarRect();
+            if (!bar.IsEmpty) r = Rectangle.Union(r, Rectangle.Inflate(bar, (int)(4 * S), (int)(4 * S)));
+            return r;
+        }
+
+        Size BarSize()
+        {
             using (Font f = UiFont.Make(13 * S, true))
             {
-                string st = L.T("Start opname"), ca = L.T("Annuleren");
-                float sw = g.MeasureString(st, f).Width + 44 * S, cw = g.MeasureString(ca, f).Width + 28 * S;
-                startBtn = new RectangleF(r.Right - sw, by, sw, bh); cancelBtn = new RectangleF(startBtn.X - cw - 8 * S, by, cw, bh);
-                Pill(g, cancelBtn, Color.FromArgb(38, 38, 38));
-                g.DrawString(ca, f, Brushes.White, cancelBtn.X + 14 * S, by + (bh - f.Height) / 2);
-                Pill(g, startBtn, Color.FromArgb(255, 128, 0));
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(185, 28, 28))) g.FillEllipse(b, startBtn.X + 14 * S, by + bh / 2 - 5 * S, 10 * S, 10 * S);
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(26, 15, 0))) g.DrawString(st, f, b, startBtn.X + 30 * S, by + (bh - f.Height) / 2);
+                Size st = TextRenderer.MeasureText(L.T("Start opname"), f), ca = TextRenderer.MeasureText(L.T("Annuleren"), f), sz = TextRenderer.MeasureText(sel.Width + " × " + sel.Height, f);
+                return new Size(sz.Width + ca.Width + st.Width + (int)(100 * S), (int)(52 * S));
             }
         }
 
-        void Pill(Graphics g, RectangleF r, Color c) { using (GraphicsPath gp = Svg.RoundRect(r, 9 * S)) using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, gp); }
+        // De balk met Start: daar waar straks de opnamebalk komt (boven het stuk, nooit over de werkbalk)
+        Rectangle BarRect()
+        {
+            if (!ShowBar) return Rectangle.Empty;
+            Size s = BarSize();
+            Point p = ov.PillPlace(sel, s);
+            return Local(new Rectangle(p, s));
+        }
+
+        void PaintDecorations(Graphics g)
+        {
+            if (sel.Width <= 0) return;
+            Rectangle r = Local(sel);
+            float bw = 3 * S;
+            using (Pen p = new Pen(Orange, bw)) g.DrawRectangle(p, r.X + bw / 2, r.Y + bw / 2, r.Width - bw, r.Height - bw);
+            if (mode == 2 && !dragging)
+                foreach (RectangleF h in Handles(r))
+                {
+                    g.FillRectangle(Brushes.White, h);
+                    using (Pen p = new Pen(Orange, 2 * S)) g.DrawRectangle(p, h.X, h.Y, h.Width, h.Height);
+                }
+            Rectangle bar = BarRect();
+            startBtn = cancelBtn = Rectangle.Empty;
+            if (bar.IsEmpty) return;
+            RoundFill(g, bar, Color.FromArgb(28, 28, 28), 14 * S);
+            using (Pen p = new Pen(Color.FromArgb(48, 48, 48), 1)) using (GraphicsPath gp = Svg.RoundRect(new RectangleF(bar.X + 0.5f, bar.Y + 0.5f, bar.Width - 1, bar.Height - 1), 14 * S)) g.DrawPath(p, gp);
+            using (Font f = UiFont.Make(13 * S, true))
+            {
+                float pad = 8 * S, h = bar.Height - 2 * pad, x = bar.X + 14 * S;
+                string size = sel.Width + " × " + sel.Height;
+                Size sz = TextRenderer.MeasureText(size, f);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(212, 212, 216))) g.DrawString(size, f, b, x, bar.Y + (bar.Height - f.Height) / 2f);
+                x += sz.Width + 14 * S;
+                string ca = L.T("Annuleren"), st = L.T("Start opname");
+                Size cs = TextRenderer.MeasureText(ca, f), ss = TextRenderer.MeasureText(st, f);
+                cancelBtn = new Rectangle((int)x, (int)(bar.Y + pad), (int)(cs.Width + 22 * S), (int)h);
+                RoundFill(g, cancelBtn, Color.FromArgb(48, 48, 52), 9 * S);
+                g.DrawString(ca, f, Brushes.White, cancelBtn.X + 11 * S, cancelBtn.Y + (cancelBtn.Height - f.Height) / 2f);
+                x += cancelBtn.Width + 6 * S;
+                startBtn = new Rectangle((int)x, (int)(bar.Y + pad), (int)(ss.Width + 42 * S), (int)h);
+                RoundFill(g, startBtn, Orange, 9 * S);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(185, 28, 28))) g.FillEllipse(b, startBtn.X + 13 * S, startBtn.Y + startBtn.Height / 2f - 5 * S, 10 * S, 10 * S);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(26, 15, 0))) g.DrawString(st, f, b, startBtn.X + 29 * S, startBtn.Y + (startBtn.Height - f.Height) / 2f);
+            }
+        }
+
+        static void RoundFill(Graphics g, RectangleF r, Color c, float rad) { using (GraphicsPath gp = Svg.RoundRect(r, rad)) using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, gp); }
 
         RectangleF[] Handles(Rectangle r)
         {
@@ -172,22 +256,25 @@ namespace NexusPen
         {
             base.OnMouseDown(e);
             if (e.Button == MouseButtons.Right) { Cancel(); return; }
-            if (pickWindow) { if (sel.Width > 0) Pick(); return; }
-            if (sel.Width > 0 && !dragging)
+            if (startBtn.Contains(e.Location)) { Pick(); return; }
+            if (cancelBtn.Contains(e.Location)) { Cancel(); return; }
+            Point p = PointToScreen(e.Location);
+            if (mode == 0) { sel = Screen.FromPoint(p).Bounds; Redraw(false); return; }   // een ander scherm aanklikken
+            if (mode == 1) { Rectangle w = WindowAt(p); if (w.Width > 0) { sel = w; locked = true; Redraw(false); } return; }
+            if (sel.Width > 0)
             {
-                if (startBtn.Contains(e.Location)) { Pick(); return; }
-                if (cancelBtn.Contains(e.Location)) { Cancel(); return; }
                 RectangleF[] hs = Handles(Local(sel));
                 for (int i = 0; i < 4; i++) if (RectangleF.Inflate(hs[i], 6 * S, 6 * S).Contains(e.Location)) { handle = i; handleStart = sel; Capture = true; return; }
             }
-            dragging = true; dragFrom = PointToScreen(e.Location); sel = Rectangle.Empty; Capture = true; Invalidate();
+            dragging = true; dragFrom = p; sel = Rectangle.Empty; Capture = true; Redraw(false);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
             Point p = PointToScreen(e.Location);
-            if (pickWindow) { UpdateWindowUnderMouse(); return; }
+            if (mode == 0) { if (!sel.Contains(p)) { sel = Screen.FromPoint(p).Bounds; Redraw(false); } return; }
+            if (mode == 1) { if (!locked) { Rectangle w = WindowAt(p); if (w != sel) { sel = w; Redraw(false); } } return; }
             if (handle >= 0)
             {
                 Rectangle s = handleStart;
@@ -195,30 +282,34 @@ namespace NexusPen
                 if (handle == 0 || handle == 2) l = p.X; else r = p.X;
                 if (handle == 0 || handle == 1) t = p.Y; else b = p.Y;
                 sel = Rectangle.FromLTRB(Math.Min(l, r), Math.Min(t, b), Math.Max(l, r), Math.Max(t, b));
-                Invalidate(); return;
+                Redraw(false); return;
             }
             if (!dragging) return;
             sel = Rectangle.FromLTRB(Math.Min(dragFrom.X, p.X), Math.Min(dragFrom.Y, p.Y), Math.Max(dragFrom.X, p.X), Math.Max(dragFrom.Y, p.Y));
-            Invalidate();
+            Redraw(false);
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
             Capture = false;
-            if (handle >= 0) { handle = -1; Invalidate(); return; }
+            if (handle >= 0) { handle = -1; Redraw(false); return; }
             if (!dragging) return;
             dragging = false;
             if (sel.Width < 40 || sel.Height < 40) sel = Rectangle.Empty;   // een klikje is geen stuk
-            Invalidate();
+            Redraw(false);
         }
 
-        void UpdateWindowUnderMouse()
+        // voor de zelftest: alvast een stuk gekozen
+        public void PresetForTest(Rectangle r) { sel = r; Redraw(true); }
+
+        Rectangle WindowUnderMouse() { return WindowAt(Control.MousePosition); }
+
+        Rectangle WindowAt(Point p)
         {
-            uint me = (uint)Process.GetCurrentProcess().Id;
-            Rectangle w = W.VisibleWindowAt(Control.MousePosition, me);
+            Rectangle w = W.VisibleWindowAt(p, (uint)Process.GetCurrentProcess().Id);
             w.Intersect(vs);
-            if (w != sel) { sel = w; Invalidate(); }
+            return w;
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -229,7 +320,7 @@ namespace NexusPen
         }
 
         bool done;
-        void Pick() { if (done) return; done = true; Rectangle r = sel; Close(); picked(r); }
+        void Pick() { if (done || sel.Width <= 0) return; done = true; Rectangle r = sel; Close(); picked(r); }
         void Cancel() { if (done) return; done = true; Close(); if (cancelled != null) cancelled(); }
 
         protected override void OnDeactivate(EventArgs e)
@@ -237,6 +328,73 @@ namespace NexusPen
             base.OnDeactivate(e);
             // ergens anders heen (Alt+Tab, de Windows-toets): dan stoppen we met kiezen
             if (!done && !dragging) BeginInvoke((MethodInvoker)delegate { if (!done && !IsDisposed && Form.ActiveForm != this) Cancel(); });
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            base.OnFormClosed(e);
+            if (frame != null) { frame.Dispose(); frame = null; }
+            if (memDC != IntPtr.Zero) { W.SelectObject(memDC, oldBmp); W.DeleteObject(hBmp); W.DeleteDC(memDC); memDC = IntPtr.Zero; }
+        }
+    }
+
+    // ------------------------------------------------------------------ Het kader om wat er wordt opgenomen
+    // Zodat je ziet wat er in beeld is. Muis gaat er dwars doorheen, en het komt zelf nooit in de opname.
+    class RecordFrame : Form
+    {
+        Rectangle area;
+        public RecordFrame(Rectangle r)
+        {
+            area = r;
+            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
+            Rectangle b = Rectangle.Inflate(r, 4, 4); b.Intersect(SystemInformation.VirtualScreen);
+            Bounds = b;
+        }
+
+        protected override bool ShowWithoutActivation { get { return true; } }
+
+        protected override CreateParams CreateParams
+        {
+            get { CreateParams cp = base.CreateParams; cp.ExStyle |= W.WS_EX_LAYERED | W.WS_EX_TRANSPARENT | W.WS_EX_TOOLWINDOW | W.WS_EX_TOPMOST | W.WS_EX_NOACTIVATE; return cp; }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            W.HideFromCapture(Handle, true);
+            Paint2(Color.FromArgb(239, 68, 68));
+        }
+
+        // Een rode rand (net buiten het stuk; bij het hele scherm net erbinnen), met dikkere hoekjes
+        void Paint2(Color c)
+        {
+            int w = Width, h = Height;
+            if (w <= 0 || h <= 0) return;
+            using (Bitmap bmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppPArgb))
+            {
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Color.Transparent);
+                    using (Pen p = new Pen(Color.FromArgb(200, c), 2)) g.DrawRectangle(p, 1, 1, w - 3, h - 3);
+                    int k = Math.Min(28, Math.Min(w, h) / 4);
+                    using (Pen p = new Pen(c, 4))
+                    {
+                        g.DrawLines(p, new Point[] { new Point(2, k), new Point(2, 2), new Point(k, 2) });
+                        g.DrawLines(p, new Point[] { new Point(w - k, 2), new Point(w - 3, 2), new Point(w - 3, k) });
+                        g.DrawLines(p, new Point[] { new Point(2, h - k), new Point(2, h - 3), new Point(k, h - 3) });
+                        g.DrawLines(p, new Point[] { new Point(w - k, h - 3), new Point(w - 3, h - 3), new Point(w - 3, h - k) });
+                    }
+                }
+                IntPtr screen = W.GetDC(IntPtr.Zero), mem = W.CreateCompatibleDC(screen), hb = bmp.GetHbitmap(Color.FromArgb(0)), old = W.SelectObject(mem, hb);
+                try
+                {
+                    W.POINT dst = new W.POINT(Left, Top), src = new W.POINT(0, 0);
+                    W.SIZE size = new W.SIZE(w, h);
+                    W.BLENDFUNCTION bf = new W.BLENDFUNCTION(); bf.SourceConstantAlpha = 255; bf.AlphaFormat = 1;
+                    W.UpdateLayeredWindow(Handle, screen, ref dst, ref size, mem, ref src, 0, ref bf, W.ULW_ALPHA);
+                }
+                finally { W.SelectObject(mem, old); W.DeleteObject(hb); W.DeleteDC(mem); W.ReleaseDC(IntPtr.Zero, screen); }
+            }
         }
     }
 

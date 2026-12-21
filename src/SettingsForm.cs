@@ -1446,6 +1446,7 @@ namespace NexusPen
             Mark(y + 40 * S);
             y += 48 * S;
             y = Segments(y, L.T("Kwaliteit"), null, new string[] { "720p", "1080p", L.T("Ware grootte") }, delegate { return c.RecordQuality; }, delegate(int i) { c.RecordQuality = i; });
+            y = Segments(y, L.T("Beelden per seconde"), null, new string[] { "30", "60" }, delegate { return c.RecordFps >= 60 ? 1 : 0; }, delegate(int i) { c.RecordFps = i == 1 ? 60 : 30; });
             y = Segments(y, L.T("Aftellen"), null, new string[] { L.T("Uit"), "3 s", "5 s" }, delegate { return c.RecordCountdown; }, delegate(int i) { c.RecordCountdown = i; });
             y = Section(y, L.T("Geluid"));
             y = Toggle(y, L.T("Microfoon"), string.IsNullOrEmpty(c.RecordMicName) ? L.T("Standaard van Windows") : c.RecordMicName, delegate { return c.RecordMic; }, delegate(bool v) { c.RecordMic = v; });

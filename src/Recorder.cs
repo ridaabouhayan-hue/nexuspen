@@ -17,7 +17,7 @@ namespace NexusPen
         public readonly Rectangle Region;     // wat er wordt opgenomen (schermpixels)
         public readonly string FilePath;
         public readonly int Width, Height;    // de maat van het filmpje (even getallen)
-        public const int Fps = 30;
+        public readonly int Fps;
         readonly int micDevice;                // -1: geen microfoon, anders het nummer (0x...FFFF = standaard van Windows)
 
         IMFSinkWriter writer;
@@ -35,8 +35,11 @@ namespace NexusPen
         readonly object thumbLock = new object();
         public int FramesWritten, FramesSkipped;
 
-        public ScreenRecorder(Rectangle region, string path, int maxHeight, int micDevice)
+        public ScreenRecorder(Rectangle region, string path, int maxHeight, int micDevice) : this(region, path, maxHeight, micDevice, 30) { }
+
+        public ScreenRecorder(Rectangle region, string path, int maxHeight, int micDevice, int fps)
         {
+            Fps = fps >= 60 ? 60 : 30;
             Region = region;
             FilePath = path;
             this.micDevice = micDevice;
@@ -212,51 +215,94 @@ namespace NexusPen
             lock (thumbLock) { Bitmap t = thumb; thumb = null; return t; }
         }
 
-        // ---- beeld: elke 1/30 seconde het stuk scherm kopieren, de muis erop tekenen en aan Windows geven
+        // ---- beeld: op een vaste maat (30 of 60 keer per seconde) het stuk scherm pakken, de muis erop tekenen en aan Windows geven.
+        // Het beeld komt het liefst rechtstreeks van de videokaart (snel, de muis knippert niet); lukt dat niet, dan met GDI.
+        public string Method = "";   // hoe het scherm werd opgenomen (voor het logboek en de zelftest)
+
         void VideoLoop()
         {
             IntPtr screen = IntPtr.Zero, mem = IntPtr.Zero, dib = IntPtr.Zero, old = IntPtr.Zero, bits;
+            IntPtr srcMem = IntPtr.Zero, srcDib = IntPtr.Zero, srcOld = IntPtr.Zero, srcBits = IntPtr.Zero;
+            DesktopDup dd = null;
             try
             {
                 screen = W.GetDC(IntPtr.Zero);
                 mem = W.CreateCompatibleDC(screen);
-                W.BITMAPINFOHEADER bi = new W.BITMAPINFOHEADER();
-                bi.biSize = (uint)Marshal.SizeOf(typeof(W.BITMAPINFOHEADER));
-                bi.biWidth = Width; bi.biHeight = -Height; bi.biPlanes = 1; bi.biBitCount = 32;
-                dib = W.CreateDIBSection(mem, ref bi, 0, out bits, IntPtr.Zero, 0);
+                dib = MakeDib(mem, Width, Height, out bits);
                 old = W.SelectObject(mem, dib);
                 bool scale = Width != Region.Width || Height != Region.Height;
-                if (scale) { W.SetStretchBltMode(mem, 4); W.SetBrushOrgEx(mem, 0, 0, IntPtr.Zero); }   // HALFTONE: netjes kleiner, geen kartels
+                if (scale)
+                {
+                    // eerst op ware grootte, dan netjes kleiner (HALFTONE: geen kartels)
+                    srcMem = W.CreateCompatibleDC(screen);
+                    srcDib = MakeDib(srcMem, Region.Width, Region.Height, out srcBits);
+                    srcOld = W.SelectObject(srcMem, srcDib);
+                    W.SetStretchBltMode(mem, 4); W.SetBrushOrgEx(mem, 0, 0, IntPtr.Zero);
+                }
+                try { dd = DesktopDup.Create(Region); } catch (Exception ex) { Log.Error("Opnemen: videokaart", ex); dd = null; }
+                if (dd != null) dd.Grab(250);   // het eerste beeld geeft de videokaart altijd meteen
+                Method = dd != null ? "videokaart" : "gdi";
+                Log.Info("Opnemen: " + Region.Width + "x" + Region.Height + " naar " + Width + "x" + Height + ", " + Fps + " per seconde, via " + Method);
                 int bytes = Width * Height * 4, stride = Width * 4;
-                long frameTicks = 10000000L / Fps, next = 0, last = -1;
+                long frameTicks = 10000000L / Fps, next = 0;
                 int n = 0;
                 while (running)
                 {
-                    if (paused) { Thread.Sleep(20); next = Now; continue; }
+                    if (paused) { Thread.Sleep(15); next = Now; continue; }
                     long now = Now;
-                    if (now < next) { Thread.Sleep((int)Math.Max(1, Math.Min(15, (next - now) / 10000))); continue; }
-                    // achter geraakt (een trage computer): beelden overslaan in plaats van alles later te laten lopen
-                    if (now - next > frameTicks * 3) { FramesSkipped++; next = now; }
+                    if (now < next)
+                    {
+                        int waitMs = (int)Math.Max(1, Math.Min(20, (next - now) / 10000));
+                        // wachten op een nieuw beeld van de videokaart (dat is meteen ook het wachten tot de volgende beurt)
+                        if (dd != null) { if (!dd.Grab(waitMs)) { Log.Info("Opnemen: videokaart lukt niet meer, verder met GDI"); dd.Dispose(); dd = null; Method = "gdi"; } }
+                        else Thread.Sleep(waitMs);
+                        continue;
+                    }
+                    // achter geraakt (een trage computer): beurten overslaan in plaats van alles later te laten lopen
+                    if (now - next > frameTicks * 3) { long behind = (now - next) / frameTicks; FramesSkipped += (int)behind; next += behind * frameTicks; }
+                    long slot = next;
                     next += frameTicks;
-                    // het scherm, met je tekening erbij (CAPTUREBLT: ook doorzichtige vensters zoals de tekenlaag)
-                    if (scale) W.StretchBlt(mem, 0, 0, Width, Height, screen, Region.X, Region.Y, Region.Width, Region.Height, 0x00CC0020u | 0x40000000u);
-                    else W.BitBlt(mem, 0, 0, Width, Height, screen, Region.X, Region.Y, 0x00CC0020u | 0x40000000u);
+                    IntPtr target = scale ? srcBits : bits;
+                    int targetStride = (scale ? Region.Width : Width) * 4;
+                    bool got = false;
+                    if (dd != null)
+                    {
+                        if (!dd.Grab(0)) { dd.Dispose(); dd = null; Method = "gdi"; }
+                        else got = dd.CopyTo(target, targetStride);
+                    }
+                    if (!got)
+                    {
+                        // de oude manier: het scherm kopieren (CAPTUREBLT: ook doorzichtige vensters zoals de tekenlaag)
+                        if (scale) W.BitBlt(srcMem, 0, 0, Region.Width, Region.Height, screen, Region.X, Region.Y, 0x00CC0020u | 0x40000000u);
+                        else W.BitBlt(mem, 0, 0, Width, Height, screen, Region.X, Region.Y, 0x00CC0020u | 0x40000000u);
+                    }
+                    if (scale) W.StretchBlt(mem, 0, 0, Width, Height, srcMem, 0, 0, Region.Width, Region.Height, 0x00CC0020u);
                     DrawCursor(mem, scale);
                     W.GdiFlush();
-                    long t = now <= last ? last + 1 : now;
-                    last = t;
-                    WriteVideo(bits, bytes, stride, t, frameTicks);
+                    WriteVideo(bits, bytes, stride, slot, frameTicks);   // vaste tijden: speelt gelijkmatig af
                     if (++n % 15 == 1) KeepThumb(mem);
                 }
             }
             catch (Exception ex) { Error = ex.Message; Log.Error("Opnemen: beeld", ex); running = false; }
             finally
             {
+                if (dd != null) dd.Dispose();
+                if (srcOld != IntPtr.Zero) W.SelectObject(srcMem, srcOld);
+                if (srcDib != IntPtr.Zero) W.DeleteObject(srcDib);
+                if (srcMem != IntPtr.Zero) W.DeleteDC(srcMem);
                 if (old != IntPtr.Zero) W.SelectObject(mem, old);
                 if (dib != IntPtr.Zero) W.DeleteObject(dib);
                 if (mem != IntPtr.Zero) W.DeleteDC(mem);
                 if (screen != IntPtr.Zero) W.ReleaseDC(IntPtr.Zero, screen);
             }
+        }
+
+        static IntPtr MakeDib(IntPtr dc, int w, int h, out IntPtr bits)
+        {
+            W.BITMAPINFOHEADER bi = new W.BITMAPINFOHEADER();
+            bi.biSize = (uint)Marshal.SizeOf(typeof(W.BITMAPINFOHEADER));
+            bi.biWidth = w; bi.biHeight = -h; bi.biPlanes = 1; bi.biBitCount = 32;
+            return W.CreateDIBSection(dc, ref bi, 0, out bits, IntPtr.Zero, 0);
         }
 
         void WriteVideo(IntPtr bits, int bytes, int stride, long time, long duration)

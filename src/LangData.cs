@@ -331,6 +331,7 @@ namespace NexusPen
             new string[] { "Terug naar Video's\\NexusPen", "Back to Videos\\NexusPen", "Revenir à Vidéos\\NexusPen", "Volver a Vídeos\\NexusPen", "Voltar para Vídeos\\NexusPen", "Videolar\\NexusPen klasörüne geri dön", "Вернуть Видео\\NexusPen", "العودة إلى مقاطع الفيديو\\NexusPen", "恢复为 视频\\NexusPen" },
             new string[] { "Kwaliteit", "Quality", "Qualité", "Calidad", "Qualidade", "Kalite", "Качество", "الجودة", "画质" },
             new string[] { "Ware grootte", "Actual size", "Taille réelle", "Tamaño real", "Tamanho real", "Gerçek boyut", "Исходный размер", "الحجم الحقيقي", "原始大小" },
+            new string[] { "Beelden per seconde", "Frames per second", "Images par seconde", "Fotogramas por segundo", "Imagens por segundo", "Saniyedeki kare", "Кадров в секунду", "إطارات في الثانية", "每秒帧数" },
             new string[] { "Aftellen", "Countdown", "Compte à rebours", "Cuenta atrás", "Contagem decrescente", "Geri sayım", "Обратный отсчёт", "العد التنازلي", "倒计时" },
             new string[] { "Geluid", "Sound", "Son", "Sonido", "Som", "Ses", "Звук", "الصوت", "声音" },
             new string[] { "Andere microfoon", "Other microphone", "Autre micro", "Otro micrófono", "Outro microfone", "Başka mikrofon", "Другой микрофон", "ميكروفون آخر", "其他麦克风" },
