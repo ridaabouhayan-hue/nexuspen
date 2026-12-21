@@ -191,6 +191,17 @@ namespace NexusPen
         [DllImport("user32.dll")] public static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
 
         // Venster wel of niet zichtbaar in schermdelen (Zoom, Teams). Werkt vanaf Windows 10 versie 2004.
+        // Alleen buiten opnames laten (nooit zwart maken): kan vanaf Windows 10 versie 2004. false = kan niet.
+        public static bool ExcludeFromCapture(IntPtr hwnd, bool on)
+        {
+            try
+            {
+                if (on && Environment.OSVersion.Version.Build < 19041) return false;
+                return SetWindowDisplayAffinity(hwnd, on ? 0x11u : 0u);
+            }
+            catch { return false; }
+        }
+
         public static void HideFromCapture(IntPtr hwnd, bool hide)
         {
             try

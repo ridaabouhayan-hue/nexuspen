@@ -259,12 +259,6 @@ namespace NexusPen
                         if (WindowOffset.X != int.MinValue) winOff = WindowOffset;   // het venster kan tijdens het aftellen verschoven zijn
                         else if (!wf.IsEmpty) winOff = new Point(Region.X - wf.X, Region.Y - wf.Y);
                         if (!wf.IsEmpty) lock (thumbLock) current = new Rectangle(wf.X + winOff.X, wf.Y + winOff.Y, Region.Width, Region.Height);
-                        if (InkSource != null)
-                        {
-                            inkMem = W.CreateCompatibleDC(screen);
-                            inkDib = MakeDib(inkMem, Region.Width, Region.Height, out inkBits);
-                            inkOld = W.SelectObject(inkMem, inkDib);
-                        }
                         wc.Grab(250);
                     }
                     else Log.Info("Opnemen: alleen het venster lukt niet op deze computer, dan het stuk scherm");
@@ -275,6 +269,13 @@ namespace NexusPen
                     if (dd != null) dd.Grab(250);   // het eerste beeld geeft de videokaart altijd meteen
                 }
                 Method = wc != null ? "venster" : dd != null ? "videokaart" : "gdi";
+                // je tekening legt NexusPen zelf over elk beeld (60 keer per seconde); Windows geeft hem anders maar af en toe door
+                if (InkSource != null)
+                {
+                    inkMem = W.CreateCompatibleDC(screen);
+                    inkDib = MakeDib(inkMem, Region.Width, Region.Height, out inkBits);
+                    inkOld = W.SelectObject(inkMem, inkDib);
+                }
                 Log.Info("Opnemen: " + Region.Width + "x" + Region.Height + " naar " + Width + "x" + Height + ", " + Fps + " per seconde, via " + Method);
                 int bytes = Width * Height * 4, stride = Width * 4;
                 long frameTicks = 10000000L / Fps;
@@ -308,18 +309,6 @@ namespace NexusPen
                         if (!wf.IsEmpty && wf.X > -30000) { Rectangle cur = new Rectangle(wf.X + winOff.X, wf.Y + winOff.Y, Region.Width, Region.Height); lock (thumbLock) current = cur; }
                         if (!wc.CopyTo(target, targetStride, Region.Width, Region.Height, winOff))
                             for (int y = 0; y < Region.Height; y++) W.ZeroMemory(new IntPtr(target.ToInt64() + (long)y * targetStride), new UIntPtr((uint)(Region.Width * 4)));
-                        // je tekening erover (alleen als de tekenlaag te zien is)
-                        if (inkBits != IntPtr.Zero && InkSource != null)
-                        {
-                            bool ink = false;
-                            try { ink = InkSource(CurrentRect, inkBits, Region.Width * 4); } catch (Exception ex) { Log.Error("Opnemen: tekening erover", ex); }
-                            if (ink)
-                            {
-                                W.GdiFlush();
-                                W.BLENDFUNCTION bf = new W.BLENDFUNCTION(); bf.BlendOp = 0; bf.SourceConstantAlpha = 255; bf.AlphaFormat = 1;
-                                W.AlphaBlend(scale ? srcMem : mem, 0, 0, Region.Width, Region.Height, inkMem, 0, 0, Region.Width, Region.Height, bf);
-                            }
-                        }
                         ScreenUpdates = wc.Updates;
                         got = true;   // nooit terug naar het hele stuk scherm: dan kwam er toch weer van alles mee
                     }
@@ -335,6 +324,18 @@ namespace NexusPen
                         else W.BitBlt(mem, 0, 0, Width, Height, screen, Region.X, Region.Y, 0x00CC0020u | 0x40000000u);
                     }
                     if (dd != null) ScreenUpdates = dd.Updates;
+                    // je tekening erover (alleen als er iets op de tekenlaag staat)
+                    if (inkBits != IntPtr.Zero && InkSource != null)
+                    {
+                        bool ink = false;
+                        try { ink = InkSource(CurrentRect, inkBits, Region.Width * 4); } catch (Exception ex) { Log.Error("Opnemen: tekening erover", ex); }
+                        if (ink)
+                        {
+                            W.GdiFlush();
+                            W.BLENDFUNCTION bf = new W.BLENDFUNCTION(); bf.BlendOp = 0; bf.SourceConstantAlpha = 255; bf.AlphaFormat = 1;
+                            W.AlphaBlend(scale ? srcMem : mem, 0, 0, Region.Width, Region.Height, inkMem, 0, 0, Region.Width, Region.Height, bf);
+                        }
+                    }
                     if (scale) W.StretchBlt(mem, 0, 0, Width, Height, srcMem, 0, 0, Region.Width, Region.Height, 0x00CC0020u);
                     DrawCursor(mem, scale);
                     W.GdiFlush();

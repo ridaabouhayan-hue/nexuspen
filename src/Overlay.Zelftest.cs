@@ -561,6 +561,10 @@ namespace NexusPen
                                                 measureFlush = true; string flushed = MeasureDrawing("zonder opname, met DwmFlush"); measureFlush = false;
                                                 Console.WriteLine("Meting: " + flushed);
                                                 Console.WriteLine("Buffers na meten: " + (committed != null ? "in orde" : "KWIJT") + ", dicht " + IsDisposed + ", zichtbaar " + Visible);
+                                                // zoals echt: de tekening legt NexusPen zelf over elk beeld
+                                                bool excl = W.ExcludeFromCapture(Handle, true);
+                                                if (excl) { inkHwnd = Handle; tr.InkSource = CopyInk; }
+                                                Console.WriteLine("Opnemen: tekening zelf in het filmpje " + excl);
                                                 tr.Start();
                                                 for (int wi = 0; wi < 6; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
                                                 Console.WriteLine("Buffers na start opname: " + (committed != null ? "in orde" : "KWIJT") + ", dicht " + IsDisposed + ", zichtbaar " + Visible);
@@ -570,6 +574,7 @@ namespace NexusPen
                                                 Console.WriteLine("Meting: " + calm);
                                                 Console.WriteLine("Meting: " + busy + ", scherm veranderde " + (int)Math.Round((tr.ScreenUpdates - u0) / Math.Max(0.1, secs)) + " keer per seconde");
                                                 recOk = tr.Stop();
+                                                W.ExcludeFromCapture(Handle, false);
                                                 size = File.Exists(vp) ? new FileInfo(vp).Length : 0;
                                             }
                                             catch (Exception ex) { Console.WriteLine("Opnemen: " + ex + " (dicht " + IsDisposed + ", zichtbaar " + Visible + ")"); }

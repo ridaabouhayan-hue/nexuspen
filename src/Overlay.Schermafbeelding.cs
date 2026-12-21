@@ -78,7 +78,7 @@ namespace NexusPen
                     {
                         // met de tekenlaag en het bord erbij; lukt dat niet, dan de gewone manier van .NET
                         bool copied = false;
-                        try { copied = W.CopyScreen(g, r); } catch (Exception ex) { Log.Error("Schermafbeelding met BitBlt", ex); }
+                        WithInkCapturable(delegate { try { copied = W.CopyScreen(g, r); } catch (Exception ex) { Log.Error("Schermafbeelding met BitBlt", ex); } });
                         if (!copied) { Log.Info("Schermafbeelding: BitBlt lukte niet, de gewone manier"); g.CopyFromScreen(r.X, r.Y, 0, 0, r.Size, CopyPixelOperation.SourceCopy); }
                     }
                     if (Program.SelfTest) Console.WriteLine("Schermafbeelding: scherm gekopieerd " + r.Size);

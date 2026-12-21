@@ -61,6 +61,23 @@ namespace NexusPen
 
         // Kiezen wat er wordt opgenomen: dit scherm meteen, een venster of een stuk eerst aanwijzen
         Point recordWindowOffset;
+        bool inkExcluded;   // de tekenlaag staat tijdens de opname buiten de opname van Windows (we leggen hem er zelf in)
+
+        // na de opname: de tekenlaag weer gewoon zichtbaar voor schermdelen en opnames
+        void RestoreInkCapture()
+        {
+            if (!inkExcluded) return;
+            inkExcluded = false;
+            if (IsHandleCreated) W.ExcludeFromCapture(Handle, false);
+        }
+
+        // voor een schermafbeelding tijdens het opnemen: de tekenlaag even weer meenemen
+        public void WithInkCapturable(Action a)
+        {
+            if (!inkExcluded || !IsHandleCreated) { a(); return; }
+            W.ExcludeFromCapture(Handle, false);
+            try { a(); } finally { if (inkExcluded) W.ExcludeFromCapture(Handle, true); }
+        }
 
         public void BeginRecording(int area)
         {
@@ -121,6 +138,14 @@ namespace NexusPen
             int maxH = Cfg.RecordQuality == 0 ? 720 : Cfg.RecordQuality == 1 ? 1080 : 0;
             int mic = Cfg.RecordMic ? Mic.Find(Cfg.RecordMicName) : -1;
             ScreenRecorder rec = new ScreenRecorder(r, path, maxH, mic, Cfg.RecordFps);
+            if (window == IntPtr.Zero && W.ExcludeFromCapture(Handle, true))
+            {
+                // Dit scherm of een stuk: Windows geeft de tekenlaag maar af en toe door aan de opname (schokkerig).
+                // Daarom laat de opname de tekenlaag weg en legt NexusPen je tekening zelf over elk beeld.
+                inkExcluded = true;
+                inkHwnd = Handle;
+                rec.InkSource = CopyInk;
+            }
             if (window != IntPtr.Zero)
             {
                 // Een venster: alleen dat venster in het filmpje, met je tekening erover (die geeft de tekenlaag zelf)
@@ -136,6 +161,7 @@ namespace NexusPen
             catch (Exception ex)
             {
                 Log.Error("Opnemen starten", ex);
+                RestoreInkCapture();
                 BarForm.RecordingHides = false; ApplyCaptureAll();
                 CloseRecordFrame();
                 if (toolbar != null) toolbar.ShowToast(L.T("Opnemen lukt niet") + ": " + ex.Message, "", null, "info");
@@ -204,6 +230,7 @@ namespace NexusPen
             recorder = null;
             if (recordPill != null) { recordPill.Close(); recordPill = null; }
             CloseRecordFrame();
+            RestoreInkCapture();
             BarForm.RecordingHides = false;
             ApplyCaptureAll();
             if (toolbar != null) toolbar.Invalidate();
@@ -296,6 +323,7 @@ namespace NexusPen
             ScreenRecorder rec = recorder;
             if (rec == null) return;
             recorder = null;
+            RestoreInkCapture();
             BarForm.RecordingHides = false;
             try { rec.Stop(); } catch (Exception ex) { Log.Error("Opnemen afronden bij sluiten", ex); }
         }
