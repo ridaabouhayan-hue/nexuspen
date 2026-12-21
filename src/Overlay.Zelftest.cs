@@ -608,6 +608,7 @@ namespace NexusPen
                                     settingsForm.ShowPage("Knoppen"); settingsForm.ScrollToEnd(); settingsForm.Refresh(); snap(settingsForm, "11-knoppen-gescrold"); }
                                 break;
                             }
+                            TestClicksAfterShot();
                             t.Stop(); Close(); break;
                     }
                 }
@@ -728,6 +729,44 @@ namespace NexusPen
         {
             try { DwmTiming t = new DwmTiming(); t.cbSize = Marshal.SizeOf(typeof(DwmTiming)); return DwmGetCompositionTimingInfo(IntPtr.Zero, ref t) == 0 ? (long)t.cFrame : -1; }
             catch { return -1; }
+        }
+
+        // Na een schermafbeelding in de gewone muisstand moet je overal op je scherm kunnen klikken.
+        // We kijken op een rij plekken welk venster de klik zou krijgen: nooit een venster van NexusPen (behalve de werkbalk zelf).
+        void TestClicksAfterShot()
+        {
+            try
+            {
+                if (settingsForm != null && settingsForm.Visible) settingsForm.Hide();
+                if (BoardMode != Board.None) SetBoard(Board.None, false);
+                SetTool(Tool.Mouse);
+                for (int wi = 0; wi < 10; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                string before = WhoGetsClicks();
+                LastShotPath = null; Screenshot();
+                for (int wi = 0; wi < 60; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                string after = WhoGetsClicks();
+                Console.WriteLine("Klikken voor de schermafbeelding: " + (before.Length == 0 ? "overal vrij" : before));
+                Console.WriteLine("Klikken na de schermafbeelding: " + (after.Length == 0 ? "overal vrij" : after) + ", bewaard " + (LastShotPath != null));
+                if (after.Length > 0) { Program.SelfTestErrors++; Console.Error.WriteLine("Na een schermafbeelding houdt NexusPen klikken tegen"); }
+            }
+            catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Klikken na schermafbeelding: " + ex); }
+        }
+
+        string WhoGetsClicks()
+        {
+            StringBuilder sb = new StringBuilder();
+            Rectangle ps = Screen.PrimaryScreen.WorkingArea;
+            for (int gy = 1; gy <= 3; gy++)
+                for (int gx = 1; gx <= 3; gx++)
+                {
+                    W.POINT p; p.X = ps.X + ps.Width * gx / 4; p.Y = ps.Y + ps.Height * gy / 4;
+                    if (toolbar != null && toolbar.Visible && toolbar.Bounds.Contains(p.X, p.Y)) continue;
+                    IntPtr h = W.GetAncestor(W.WindowFromPoint(p), 2);
+                    if (h == IntPtr.Zero || !IsOurs(h)) continue;
+                    Control c = Control.FromHandle(h);
+                    sb.Append("(" + p.X + "," + p.Y + ") " + (c != null ? c.GetType().Name : "?") + " stijl " + W.GetWindowLong(h, -20).ToString("X") + "; ");
+                }
+            return sb.ToString();
         }
 
         // Een lijn tekenen zoals met de muis (60 bewegingen per seconde) en meten hoe snel elk beeldje op het scherm staat
