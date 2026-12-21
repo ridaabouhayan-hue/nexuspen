@@ -596,6 +596,13 @@ namespace NexusPen
                                 settingsForm.ShowPage(pagesToShow[pageStep]);
                                 settingsForm.Refresh();
                                 snap(settingsForm, "10-instellingen-" + (pageStep + 1).ToString("00") + "-" + pagesToShow[pageStep]);
+                                if (pagesToShow[pageStep] == "Werkbalk")
+                                {
+                                    // ook staand: dan staat de balk links, op ware grootte
+                                    bool keepV = Cfg.Vertical; Cfg.Vertical = !keepV; settingsForm.ShowPage("Werkbalk"); settingsForm.Refresh();
+                                    snap(settingsForm, "10-instellingen-" + (pageStep + 1).ToString("00") + "-Werkbalk-" + (Cfg.Vertical ? "staand" : "liggend"));
+                                    Cfg.Vertical = keepV; settingsForm.ShowPage("Werkbalk"); settingsForm.Refresh();
+                                }
                                 pageStep++;
                                 if (pageStep == pagesToShow.Length) { L.Set("en"); settingsForm.ShowPage("Algemeen"); settingsForm.Refresh(); snap(settingsForm, "11-english"); snap(toolbar, "12-werkbalk-english");
                                     // Chinees en Arabisch: komen de letters goed op het scherm?
