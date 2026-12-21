@@ -535,6 +535,7 @@ namespace NexusPen
                                     catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Opnemen kiezen werkt niet: " + ex.Message); }
                                     // opnemen: de opnamebalk komt nooit over de werkbalk, en een korte opname geeft een echt filmpje
                                     {
+                                        Console.WriteLine("Buffers voor de opname: " + (committed != null && frame != null ? "in orde" : "KWIJT"));
                                         Rectangle full = Screen.PrimaryScreen.Bounds;
                                         Size ps = new Size(320, 46);
                                         Point pp = PillPlace(full, ps);
@@ -563,7 +564,7 @@ namespace NexusPen
                                                 recOk = tr.Stop();
                                                 size = File.Exists(vp) ? new FileInfo(vp).Length : 0;
                                             }
-                                            catch (Exception ex) { Console.WriteLine("Opnemen: " + ex.Message); }
+                                            catch (Exception ex) { Console.WriteLine("Opnemen: " + ex); }
                                             Bitmap th = tr.TakeThumbnail(); if (th != null) th.Dispose();
                                             bool good = recOk && size > 2000 && tr.FramesWritten >= 40 && tr.Width == 640 && tr.Height == 360;
                                             Console.WriteLine("Opnemen: filmpje " + good + " (" + size + " bytes, " + tr.FramesWritten + " beelden, " + tr.FramesSkipped + " overgeslagen, " + tr.Width + "x" + tr.Height + ", via " + tr.Method + (tr.Error != null ? ", fout: " + tr.Error : "") + ")");
@@ -573,7 +574,7 @@ namespace NexusPen
                                         if (ScreenRecorder.Available) TestWindowRecording(shots);
                                     }
                                 }
-                                catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas werkt niet: " + ex.Message); }
+                                catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas werkt niet: " + ex); }
                             }
                             break;
                         default:
@@ -693,7 +694,7 @@ namespace NexusPen
                 if (!ok || !only || green == 0 || blue == 0) { Program.SelfTestErrors++; Console.Error.WriteLine("Venster opnemen werkt niet goed"); }
                 try { if (File.Exists(vp)) File.Copy(vp, Path.Combine(shots, "27-venster.mp4"), true); File.Delete(vp); } catch { }
             }
-            catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Venster opnemen: " + ex.Message); }
+            catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Venster opnemen: " + ex); }
             finally
             {
                 if (cover != null) cover.Close();
