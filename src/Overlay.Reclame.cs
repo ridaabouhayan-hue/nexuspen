@@ -643,6 +643,7 @@ namespace NexusPen
             // de gewone balk, liggend en staand (staand ingekort, zoals in het filmpje)
             AdStill("still-bar-horizontal", 0, false, "", 0, 0, 2f);
             AdStill("still-bar-vertical", 0, true, "", 14, 0, 2f);
+            AdStill("still-bar-horizontal-short", 0, false, "", 14, 0, 2f);
             // voorbeelden: elk een eigen thema, lengte, stand en knoppen (alles echte instellingen)
             AdStill("still-maths", 5, true, "muis|pen,markeer,vormen,tekst,gum|kleur,stempel|bord,timer|undo,wis", 0, 1, 2f);
             AdStill("still-sales", 7, false, "muis,selecteer|pen,markeer,laser|vormen,tekst|kleur,focus,loep|undo,opnemen|opslaan,instellingen", 0, 1, 2f);
