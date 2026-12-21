@@ -1,8 +1,13 @@
-NexusPen 1.15.1 for Windows 10 and 11.
+NexusPen 1.15.2 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.15.1**
+**New in 1.15.2**
+- **Pixelate has its own pointer:** a crosshair to start exactly where you want, with a small tile of blocks next to it, so you see straight away what the tool does.
+- **Smooth magnifier:** the magnifier now follows every mouse movement straight away, and the glass and what it shows move together. Moving slowly over words no longer stutters.
+- **Settings in a small window:** the list of pages on the left now scrolls (with the mouse wheel) when the window is too low for it, and it stays neatly under the header. The window can no longer be made so small that pages break, and buttons that no longer fit next to each other move to a new line, and the font samples on the Text page always fit their cards. The self-test now photographs every Settings page at the smallest size.
+
+**Also in 1.15.1**
 - **Glass:** the glass shape was one pixel too small on the right and at the bottom, so the edge was missing there. Windows now makes the rounded shape itself, exactly as big as the toolbar.
 
 **Also in 1.15.0**

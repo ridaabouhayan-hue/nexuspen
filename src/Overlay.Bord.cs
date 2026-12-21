@@ -285,6 +285,12 @@ namespace NexusPen
                         break;
                     }
                     case Tool.Text: c = Cursors.IBeam; break;   // de gewone tekstcursor van Windows
+                    case Tool.Pixel:
+                    {
+                        float sc = ScreenScale;
+                        c = ToolCursor.For("pixel|" + sc, delegate { return ToolCursor.Pixelate(sc); });   // kruisje met een blokjes-tegeltje
+                        break;
+                    }
                     case Tool.Stamp:
                     {
                         string kind = Render.StampKinds[Cfg.StampKind];

@@ -129,6 +129,38 @@ namespace NexusPen
             return b;
         }
 
+        // Verpixelen: een kruisje om precies te beginnen, met rechtsonder een klein blokjes-tegeltje (dat is wat er gebeurt)
+        public static Bitmap Pixelate(float scale)
+        {
+            float k = Math.Max(1f, scale);
+            int size = (int)Math.Ceiling(40 * k); if (size % 2 == 0) size++;
+            Bitmap b = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(b))
+            {
+                g.SmoothingMode = SmoothingMode.None;
+                int arm = (int)Math.Round(9 * k), gap = (int)Math.Round(2 * k), cx = size / 2, cy = size / 2;
+                // kruisje: donker met een witte rand, zo zie je het overal
+                using (SolidBrush white = new SolidBrush(Color.FromArgb(235, 255, 255, 255)))
+                using (SolidBrush dark = new SolidBrush(Color.FromArgb(235, 24, 24, 27)))
+                {
+                    int t = Math.Max(1, (int)Math.Round(k));
+                    g.FillRectangle(white, cx - arm - 1, cy - t, arm - gap + 2, t * 2 + 1); g.FillRectangle(white, cx + gap - 1, cy - t, arm - gap + 2, t * 2 + 1);
+                    g.FillRectangle(white, cx - t, cy - arm - 1, t * 2 + 1, arm - gap + 2); g.FillRectangle(white, cx - t, cy + gap - 1, t * 2 + 1, arm - gap + 2);
+                    g.FillRectangle(dark, cx - arm, cy - t / 2, arm - gap, t); g.FillRectangle(dark, cx + gap, cy - t / 2, arm - gap, t);
+                    g.FillRectangle(dark, cx - t / 2, cy - arm, t, arm - gap); g.FillRectangle(dark, cx - t / 2, cy + gap, t, arm - gap);
+                }
+                // het tegeltje: 3 x 3 blokjes in grijstinten, met een witte rand
+                int cell = Math.Max(3, (int)Math.Round(4 * k)), tile = cell * 3;
+                int tx = cx + (int)Math.Round(5 * k), ty = cy + (int)Math.Round(5 * k);
+                using (SolidBrush edge = new SolidBrush(Color.FromArgb(240, 255, 255, 255))) g.FillRectangle(edge, tx - 1, ty - 1, tile + 2, tile + 2);
+                int[] shades = { 70, 140, 100, 160, 90, 130, 110, 60, 150 };
+                for (int i = 0; i < 9; i++)
+                    using (SolidBrush s = new SolidBrush(Color.FromArgb(255, shades[i], shades[i], shades[i] + 8)))
+                        g.FillRectangle(s, tx + (i % 3) * cell, ty + (i / 3) * cell, cell, cell);
+            }
+            return b;
+        }
+
         public static Bitmap Circle(float diameter, Color fill)
         {
             float d = Math.Max(7, Math.Min(MaxCircle, diameter));

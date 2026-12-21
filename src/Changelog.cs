@@ -11,6 +11,10 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.15.2", "21 December 2026",
+                I("instellingen", "Settings: the page list on the left scrolls in a small window, and every page fits at the smallest size"),
+                I("pixel", "Pixelate has its own pointer: a crosshair with a small block tile, so you see what it will do"),
+                I("zoom", "The magnifier follows your mouse smoothly, also when you move slowly over words")),
             V("1.15.1", "21 December 2026",
                 I("kleuren", "Glass: the right and bottom edge of the toolbar are complete again")),
             V("1.15.0", "21 December 2026",
