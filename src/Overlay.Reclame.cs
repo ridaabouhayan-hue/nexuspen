@@ -259,7 +259,7 @@ namespace NexusPen
         {
             if (pts.Count < 2) return;
             double[] len = new double[pts.Count];
-            for (int i = 1; i < pts.Count; i++) len[i] = len[i - 1] + Dist(pts[i - 1], pts[i]);
+            for (int i = 1; i < pts.Count; i++) len[i] = len[i - 1] + AdDist(pts[i - 1], pts[i]);
             double total = Math.Max(1, len[pts.Count - 1]);
             AdGlide(pts[0], 250);
             SimDown(Mouse(MouseButtons.Left, pts[0]));
@@ -283,7 +283,7 @@ namespace NexusPen
             SimUp(Mouse(MouseButtons.Left, pts[pts.Count - 1]));
             AdWait(60);
         }
-        static double Dist(PointF a, PointF b) { double dx = a.X - b.X, dy = a.Y - b.Y; return Math.Sqrt(dx * dx + dy * dy); }
+        static double AdDist(PointF a, PointF b) { double dx = a.X - b.X, dy = a.Y - b.Y; return Math.Sqrt(dx * dx + dy * dy); }
 
         // vormen zoals een hand ze tekent (in dia-punten)
         List<PointF> AdEllipse(float cx, float cy, float rx, float ry)
