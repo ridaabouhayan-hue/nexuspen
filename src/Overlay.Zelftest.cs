@@ -629,6 +629,23 @@ namespace NexusPen
                                     settingsForm.ClientSize = keepSize; }
                                 break;
                             }
+                            // proef: ziet een gewone schermfoto (zonder CAPTUREBLT) de balk, of alleen wat erachter staat?
+                            try
+                            {
+                                Rectangle tb0 = toolbar.Bounds;
+                                Point lp = new Point(tb0.X + 20, tb0.Y + 20);
+                                IntPtr sdc = W.GetDC(IntPtr.Zero);
+                                int plain = W.GetPixel(sdc, lp.X, lp.Y);
+                                W.ReleaseDC(IntPtr.Zero, sdc);
+                                using (Bitmap a1 = new Bitmap(4, 4))
+                                using (Bitmap a2 = new Bitmap(4, 4))
+                                {
+                                    using (Graphics g1 = Graphics.FromImage(a1)) g1.CopyFromScreen(lp, Point.Empty, new Size(4, 4), CopyPixelOperation.SourceCopy);
+                                    using (Graphics g2 = Graphics.FromImage(a2)) g2.CopyFromScreen(lp, Point.Empty, new Size(4, 4), CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt);
+                                    Console.WriteLine("Proef glas: zonder CAPTUREBLT " + a1.GetPixel(1, 1) + ", met CAPTUREBLT " + a2.GetPixel(1, 1) + ", GetPixel " + plain.ToString("X6"));
+                                }
+                            }
+                            catch (Exception ex) { Console.WriteLine("Proef glas: " + ex.Message); }
                             TestSharedBoard(screen);
                             TestGlassEdges(shots);
                             // Meer: de knoppen die niet in je balk staan, met scherpe letters (foto om te bekijken)
