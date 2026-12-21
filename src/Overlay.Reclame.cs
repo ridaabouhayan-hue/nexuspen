@@ -98,7 +98,7 @@ namespace NexusPen
             Cfg.LaserSeconds = 1.2f; Cfg.LoupeZoom = 2.5f; Cfg.TextSize = 40;
             Cfg.RecordShowBar = true;   // werkbalk in het filmpje (zoals de keuze in het opnamevenster)
             Cfg.OutlineColor = 2;       // rand om tekst: automatisch
-            AdClip("00-bars", "0-wallpaper", AdBars);
+            AdClip("00-bars", "0-wallpaper", AdBarsPrep, AdBars);
             AdClip("12-themes", "0-wallpaper", AdThemesPrep, AdThemes);
             AdClip("11-record", "1-chart", AdRecord);
             AdClip("01-pen", "1-chart", AdPen);
@@ -537,12 +537,20 @@ namespace NexusPen
             AdWait(250);
         }
 
+        void AdBarsPrep()
+        {
+            // Groot en helemaal lang past staand niet op 1080 pixels hoog: dan ingekort (de rest zit achter de drie puntjes)
+            if (toolbar != null && adBarHome == Point.Empty) adBarHome = toolbar.ButtonCenterForTest("logo");
+            Cfg.ShortenAt = 16; ApplySettings(); AdWait(300);
+        }
+
         void AdBars()
         {
             Rectangle sb = Screen.PrimaryScreen.Bounds;
             if (toolbar != null) adBarHome = toolbar.ButtonCenterForTest("logo");
             AdWait(700);
             AdDragLogo(new Point(sb.X + 14, sb.Y + sb.Height / 2 - 120), 900);   // links: staand
+            Console.WriteLine("Reclame: links staand " + Cfg.Vertical + ", balk " + (toolbar != null ? toolbar.Bounds.ToString() : ""));
             AdWait(1000);
             if (adBarHome != Point.Empty) AdDragLogo(adBarHome, 900);             // terug bovenaan: liggend
             AdWait(700);
