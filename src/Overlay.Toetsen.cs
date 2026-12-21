@@ -259,7 +259,7 @@ namespace NexusPen
         {
             overlayHwnd = Handle;
             wantKeyHook = WantKeys;
-            wantMouseHook = DrawMode;
+            wantMouseHook = DrawMode || Cfg.ClickRings;
             if (Program.SelfTest) return;
             try
             {
@@ -286,7 +286,7 @@ namespace NexusPen
         void PokeHooks()
         {
             wantKeyHook = WantKeys;
-            wantMouseHook = DrawMode;
+            wantMouseHook = DrawMode || Cfg.ClickRings;
             KeyThreadState st = keyState;
             try { if (st != null && st.ThreadId != 0) W.PostThreadMessage(st.ThreadId, MsgHooks, IntPtr.Zero, IntPtr.Zero); } catch { }
         }
@@ -418,6 +418,17 @@ namespace NexusPen
         {
             try
             {
+                // klikken laten zien: een kringetje waar je klikt (links rood, rechts blauw), overal op je scherm. De klik zelf gaat gewoon door.
+                if (nCode >= 0 && Cfg.ClickRings && !Program.UiStuck)
+                {
+                    int cm = wParam.ToInt32();
+                    if (cm == 0x0201 || cm == 0x0204)
+                    {
+                        int cx = Marshal.ReadInt32(lParam), cy = Marshal.ReadInt32(lParam, 4);
+                        bool right = cm == 0x0204;
+                        BeginInvoke((MethodInvoker)delegate { if (!IsDisposed) AddClickRing(cx, cy, right); });
+                    }
+                }
                 if (nCode >= 0 && wParam.ToInt32() == 0x020A && DrawMode && !allHidden && overlayHwnd != IntPtr.Zero && !Program.UiStuck)
                 {
                     int x = Marshal.ReadInt32(lParam), y = Marshal.ReadInt32(lParam, 4);

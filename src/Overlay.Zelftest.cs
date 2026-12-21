@@ -370,6 +370,22 @@ namespace NexusPen
                                     if (settingsForm != null) settingsForm.Show();
                                     strokes.Clear(); strokes.AddRange(keepGlass); StoreActive(); Rebuild();
                                     Console.WriteLine("Glas: drie voorbeelden gemaakt");
+                                    // klikken laten zien: een rood kringetje op de plek van de klik
+                                    {
+                                        bool keepRings = Cfg.ClickRings; Cfg.ClickRings = true;
+                                        Rectangle ps = Screen.PrimaryScreen.Bounds;
+                                        int kx = ps.X + ps.Width / 2, ky = ps.Y + ps.Height / 2 + 120;
+                                        AddClickRing(kx, ky, false); RenderFrame();
+                                        bool red = false; int px = kx - vs.X, py = ky - vs.Y;
+                                        for (int ddx = -40; ddx <= 40 && !red; ddx += 2)
+                                        {
+                                            Color pc = frame.GetPixel(Math.Max(0, Math.Min(frame.Width - 1, px + ddx)), py);
+                                            if (pc.A > 100 && pc.R > 150 && pc.G < 120 && pc.B < 120) red = true;
+                                        }
+                                        Console.WriteLine("Klikken laten zien: rode kring " + red);
+                                        if (!red) { Program.SelfTestErrors++; Console.Error.WriteLine("Klikken laten zien werkt niet"); }
+                                        clickRings.Clear(); Cfg.ClickRings = keepRings; RenderFrame();
+                                    }
                                 }
                                 catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas werkt niet: " + ex.Message); }
                             }

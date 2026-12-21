@@ -11,6 +11,8 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.7.1", "21 December 2026",
+                I("muis", "Show clicks: a red ring wherever you click (blue for the right button). Right-click the Mouse button to switch it on")),
             V("1.7.0", "21 December 2026",
                 I("kleuren", "New in Settings > Appearance: choose an effect for the toolbar and small bars: solid, frosted glass, clear glass or mica"),
                 I("oog", "Toolbar and logo can fade away while you explain, and come back as soon as your mouse is near")),

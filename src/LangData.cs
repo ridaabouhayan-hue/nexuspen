@@ -514,6 +514,7 @@ namespace NexusPen
             new string[] { "{0} keer zo groot", "{0} times bigger", "{0} fois plus grand", "{0} veces más grande", "{0} vezes maior", "{0} kat büyük", "Увеличение {0}x", "أكبر {0} مرات", "放大 {0} 倍" },
             new string[] { "Tekenen in het vergrootglas", "Draw in the magnifier", "Dessiner dans la loupe", "Dibujar en la lupa", "Desenhar na lupa", "Büyüteçte çiz", "Рисовать в лупе", "الرسم داخل المكبّر", "在放大镜中绘图" },
             new string[] { "Muisaanwijzer tonen", "Show mouse pointer", "Afficher le pointeur", "Mostrar el puntero", "Mostrar o ponteiro", "Fare işaretçisini göster", "Показывать указатель", "إظهار مؤشر الفأرة", "显示鼠标指针" },
+            new string[] { "Klikken laten zien (rode kring)", "Show clicks (red ring)", "Afficher les clics (cercle rouge)", "Mostrar clics (círculo rojo)", "Mostrar cliques (círculo vermelho)", "Tıklamaları göster (kırmızı halka)", "Показывать щелчки (красный круг)", "إظهار النقرات (دائرة حمراء)", "显示点击（红圈）" },
             new string[] { "Peninstellingen openen...", "Open pen settings...", "Ouvrir les réglages du stylo...", "Abrir ajustes del bolígrafo...", "Abrir configurações da caneta...", "Kalem ayarlarını aç...", "Открыть настройки пера...", "فتح إعدادات القلم...", "打开笔设置..." },
             new string[] { "1 seconde", "1 second", "1 seconde", "1 segundo", "1 segundo", "1 saniye", "1 секунда", "ثانية واحدة", "1 秒" },
             new string[] { "{0} seconden", "{0} seconds", "{0} secondes", "{0} segundos", "{0} segundos", "{0} saniye", "{0} сек.", "{0} ثوانٍ", "{0} 秒" },

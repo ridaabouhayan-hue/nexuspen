@@ -1,8 +1,12 @@
-NexusPen 1.7.0 for Windows 10 and 11.
+NexusPen 1.7.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.7.0: glass and fading**
+**New in 1.7.1**
+- **Show clicks:** right-click the Mouse button in the toolbar and tick "Show clicks (red ring)". From then on every click shows a small ring that grows and fades: red for the left button, blue for the right button. It works everywhere on your screen, also in other programs, so students in Zoom or Teams (and recordings) can see exactly where you click. The click itself goes through as usual.
+- The descriptions of the effects in Settings > Appearance are shorter, so they fit.
+
+**Also in 1.7.0: glass and fading**
 - **Choose an effect** in Settings > Appearance, with a small preview of each on a desktop:
   - **Solid:** as before, always easy to read.
   - **Frosted glass:** what lies behind the toolbar shows through softly blurred.

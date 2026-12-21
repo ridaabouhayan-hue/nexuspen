@@ -327,6 +327,7 @@ namespace NexusPen
             }
             if (wheelScaling && (DateTime.Now - wheelScaleAt).TotalMilliseconds > 350) EndWheelScaling(true);
             if (groupWheeling && (DateTime.Now - gWheelAt).TotalMilliseconds > 350) EndGroupLift();
+            if (clickRings.Count > 0) { clickRings.RemoveAll(delegate(ClickRing cr) { return Perf.Now - cr.At > ClickRingMs; }); dirty = true; }
             if (dirty) RenderFrame();
 
             // Esc werkt altijd, ook als de tekenlaag niet het actieve venster is
@@ -377,7 +378,7 @@ namespace NexusPen
 
             // Rustig aan als er niets gebeurt: minder vaak wakker worden spaart de batterij
             // (niet met een open venstertje van de balk: dan moet een korte klik ergens anders gezien worden)
-            bool idle = !DrawMode && lasers.Count == 0 && fading.Count == 0 && !dirty && !needSave && !(toolbar != null && (toolbar.AnyPopupOpen || toolbar.Sizing));
+            bool idle = !DrawMode && clickRings.Count == 0 && lasers.Count == 0 && fading.Count == 0 && !dirty && !needSave && !(toolbar != null && (toolbar.AnyPopupOpen || toolbar.Sizing));
             int want = idle ? 100 : 15;
             if (timer.Interval != want) timer.Interval = want;
         }
@@ -659,6 +660,7 @@ namespace NexusPen
                 if (lifted && groupSprite != null) { RectangleF sr = Tf(gSpriteRect); sr.Inflate(2, 2); transient = U(transient, Clip(sr)); }
             }
             if (banding) transient = U(transient, Clip(RectangleF.Inflate(BandRect(), 4, 4)));
+            foreach (ClickRing cr in clickRings) transient = U(transient, Clip(new RectangleF(cr.P.X - 44, cr.P.Y - 44, 88, 88)));
             bool focus = FocusOn;
             if (focus) transient = U(transient, Clip(FocusRect()));
             if (typing != null) transient = U(transient, TypingArea(typing));
@@ -731,6 +733,7 @@ namespace NexusPen
                     }
                     else if (group != null) DrawSelection(g);
                     if (banding) DrawBand(g);
+                    DrawClickRings(g);
                     if (typing != null) DrawTyping(g);
                     if (focus) DrawFocus(g, area);
                 }
@@ -752,6 +755,37 @@ namespace NexusPen
             Perf.Frame.Add(t1 - t0);
             if (inputAt >= 0) { Perf.Ink.Add(t1 - inputAt); inputAt = -1; }
             lastRenderAt = t1;
+        }
+
+        // ---- klikken laten zien: een kringetje dat even groter wordt en vervaagt (links rood, rechts blauw)
+        class ClickRing { public PointF P; public double At; public bool Right; }
+        readonly List<ClickRing> clickRings = new List<ClickRing>();
+        const double ClickRingMs = 550;
+
+        void AddClickRing(int screenX, int screenY, bool right)
+        {
+            if (committed == null || allHidden) return;
+            ClickRing cr = new ClickRing(); cr.P = new PointF(screenX - vs.X, screenY - vs.Y); cr.At = Perf.Now; cr.Right = right;
+            clickRings.Add(cr);
+            if (clickRings.Count > 12) clickRings.RemoveAt(0);
+            RenderSoon();
+        }
+
+        void DrawClickRings(Graphics g)
+        {
+            double now = Perf.Now;
+            foreach (ClickRing cr in clickRings)
+            {
+                float t = (float)Math.Min(1, (now - cr.At) / ClickRingMs);
+                if (t >= 1) continue;
+                float ease = 1 - (1 - t) * (1 - t);   // snel groot, rustig uit
+                float r = 10 + 26 * ease;
+                Color c = cr.Right ? Color.FromArgb(59, 130, 246) : Color.FromArgb(239, 68, 68);
+                int a = (int)(235 * (1 - t));
+                if (t < 0.35f) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(110 * (1 - t / 0.35f)), c))) g.FillEllipse(b, cr.P.X - 9, cr.P.Y - 9, 18, 18);
+                using (Pen p = new Pen(Color.FromArgb(a / 2, 0, 0, 0), 5.5f - 2 * t)) g.DrawEllipse(p, cr.P.X - r, cr.P.Y - r, r * 2, r * 2);
+                using (Pen p = new Pen(Color.FromArgb(a, c), 3.5f - 1.5f * t)) g.DrawEllipse(p, cr.P.X - r, cr.P.Y - r, r * 2, r * 2);
+            }
         }
 
         void DrawSelection(Graphics g)

@@ -869,6 +869,16 @@ namespace NexusPen
                 m.AddCheck(L.T("Muisaanwijzer tonen"), ov.Cfg.LoupeCursor, delegate { ov.Cfg.LoupeCursor = !ov.Cfg.LoupeCursor; ov.Cfg.Save(); ov.ApplySettings(); });
                 m.AddSeparator();
             }
+            if (it.Key == "muis")
+            {
+                // klikken laten zien: handig bij uitleg en opnames (ook voor wie meekijkt via Zoom of Teams)
+                m.AddCheck(L.T("Klikken laten zien (rode kring)"), ov.Cfg.ClickRings, delegate
+                {
+                    ov.Cfg.ClickRings = !ov.Cfg.ClickRings; ov.Cfg.Save(); ov.ApplyKeyHook();
+                    Usage.Log("instelling", "klikken laten zien", ov.Cfg.ClickRings ? "aan" : "uit");
+                });
+                m.AddSeparator();
+            }
             if (it.Key == "focus")
             {
                 m.AddCheck(L.T("Rond"), ov.Cfg.FocusShape == 0, delegate { ov.SetFocusShape(0); });

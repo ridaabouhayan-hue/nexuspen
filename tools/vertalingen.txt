@@ -515,3 +515,4 @@ Effen, altijd goed leesbaar | Plain, always easy to read | Uni, toujours bien li
 Wazig glas, rustig | Blurred glass, calm | Verre flou, calme | Vidrio difuminado, tranquilo | Vidro desfocado, calmo | Bulanık cam, sakin | Размытое стекло, спокойно | زجاج ضبابي، هادئ | 模糊玻璃，沉稳
 Doorzichtig, met glans | See-through, with a sheen | Transparent, avec un reflet | Transparente, con brillo | Transparente, com brilho | Saydam, parlak | Прозрачный, с блеском | شفاف مع لمعة | 透明，带光泽
 Zachte tint, Windows 11 | Soft tint, Windows 11 | Teinte douce, Windows 11 | Tono suave, Windows 11 | Tom suave, Windows 11 | Yumuşak ton, Windows 11 | Мягкий оттенок, Windows 11 | لون خفيف، Windows 11 | 柔和色调，Windows 11
+Klikken laten zien (rode kring) | Show clicks (red ring) | Afficher les clics (cercle rouge) | Mostrar clics (círculo rojo) | Mostrar cliques (círculo vermelho) | Tıklamaları göster (kırmızı halka) | Показывать щелчки (красный круг) | إظهار النقرات (دائرة حمراء) | 显示点击（红圈）

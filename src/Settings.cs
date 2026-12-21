@@ -52,6 +52,7 @@ namespace NexusPen
         public int ActiveStyle = 0;             // gekozen knop: 0 rustig (ingedrukt), 1 in de accentkleur
         public int GlassMode = 0;               // effect van de balk: 0 dicht, 1 mat glas, 2 helder glas, 3 mica
         public bool FadeBar;                    // werkbalk en logo vervagen als je muis weggaat
+        public bool ClickRings;                 // bij elke klik een kringetje (rechtermuisknop op de knop Muis)
         public bool ImageButtonAdded;           // eenmalig: de knop Afbeelding in je balk (vanaf 1.4.0)
         public bool ChalkChecked;               // eenmalige controle bij het bijwerken naar 1.2.6
         // tekst
