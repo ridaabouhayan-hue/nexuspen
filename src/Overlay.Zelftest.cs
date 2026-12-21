@@ -563,7 +563,7 @@ namespace NexusPen
                                                 Console.WriteLine("Buffers na meten: " + (committed != null ? "in orde" : "KWIJT") + ", dicht " + IsDisposed + ", zichtbaar " + Visible);
                                                 // zoals echt: de tekening legt NexusPen zelf over elk beeld
                                                 bool excl = W.ExcludeFromCapture(Handle, true);
-                                                if (excl) { inkHwnd = Handle; tr.InkSource = CopyInk; }
+                                                if (excl) { inkHwnd = Handle; tr.InkSource = CopyInk; tr.InkExcluded = true; }
                                                 Console.WriteLine("Opnemen: tekening zelf in het filmpje " + excl);
                                                 tr.Start();
                                                 for (int wi = 0; wi < 6; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
@@ -572,7 +572,7 @@ namespace NexusPen
                                                 string busy = MeasureDrawing("tijdens opname");
                                                 double secs = (Perf.Now - t0r) / 1000.0;
                                                 Console.WriteLine("Meting: " + calm);
-                                                Console.WriteLine("Meting: " + busy + ", scherm veranderde " + (int)Math.Round((tr.ScreenUpdates - u0) / Math.Max(0.1, secs)) + " keer per seconde");
+                                                Console.WriteLine("Meting: " + busy + ", scherm veranderde " + (int)Math.Round((tr.ScreenUpdates - u0) / Math.Max(0.1, secs)) + " keer per seconde, tekening over " + tr.InkFrames + " beelden gelegd");
                                                 recOk = tr.Stop();
                                                 size = File.Exists(vp) ? new FileInfo(vp).Length : 0;
                                             }
@@ -608,6 +608,7 @@ namespace NexusPen
                                     settingsForm.ShowPage("Knoppen"); settingsForm.ScrollToEnd(); settingsForm.Refresh(); snap(settingsForm, "11-knoppen-gescrold"); }
                                 break;
                             }
+                            TestSharedBoard(screen);
                             TestClicksAfterShot();
                             t.Stop(); Close(); break;
                     }
@@ -729,6 +730,55 @@ namespace NexusPen
         {
             try { DwmTiming t = new DwmTiming(); t.cbSize = Marshal.SizeOf(typeof(DwmTiming)); return DwmGetCompositionTimingInfo(IntPtr.Zero, ref t) == 0 ? (long)t.cFrame : -1; }
             catch { return -1; }
+        }
+
+        // Bord en scherm een tekening: "2 + 2" op je bureaublad komt op het bord, en wat je op het bord schrijft blijft staan als het bord dicht gaat
+        void TestSharedBoard(Action<string> screen)
+        {
+            bool keepShared = Cfg.BoardShared;
+            List<Stroke> keepScreen = screenStrokes; List<List<Stroke>> keepPages = new List<List<Stroke>>(pages); int keepIndex = pageIndex;
+            try
+            {
+                if (settingsForm != null && settingsForm.Visible) settingsForm.Hide();
+                if (BoardMode != Board.None) SetBoard(Board.None, false);
+                SetBoardShared(true);
+                Stroke a = new Stroke(); a.Tool = Tool.Text; a.Text = "2 + 2"; a.FontSize = 40; a.Color = Color.Red; a.Pts.Add(new PointF(300, 300));
+                Checkpoint(); strokes.Add(a); StoreActive();
+                SetBoard(Board.White, false);
+                bool onBoard = strokes.Contains(a);
+                Stroke b = new Stroke(); b.Tool = Tool.Pen; b.Color = Color.Blue; b.Width = 4; b.Pts.Add(new PointF(300, 380)); b.Pts.Add(new PointF(420, 380));
+                Checkpoint(); strokes.Add(b); StoreActive();
+                SetBoard(Board.None, false);
+                bool stays = strokes.Contains(a) && strokes.Contains(b);
+                // een nieuwe bordpagina: het scherm laat dan die pagina zien; terug naar pagina 1 en alles staat er weer
+                SetBoard(Board.White, false); NewPage();
+                bool fresh = strokes.Count == 0;
+                Stroke c = new Stroke(); c.Tool = Tool.Pen; c.Color = Color.Green; c.Width = 4; c.Pts.Add(new PointF(300, 450)); c.Pts.Add(new PointF(420, 450));
+                Checkpoint(); strokes.Add(c); StoreActive();
+                SetBoard(Board.None, false);
+                bool page2 = strokes.Contains(c) && !strokes.Contains(a);
+                SetBoard(Board.White, false); PrevPage(); SetBoard(Board.None, false);
+                bool page1 = strokes.Contains(a) && strokes.Contains(b) && !strokes.Contains(c);
+                int count = StrokeCountAll();
+                screen("30-bord-en-scherm-een-tekening");
+                // uitzetten: scherm en bord weer elk hun eigen tekening (het scherm houdt een kopie)
+                SetBoardShared(false);
+                SetBoard(Board.White, false);
+                Stroke d = new Stroke(); d.Tool = Tool.Pen; d.Color = Color.Black; d.Width = 4; d.Pts.Add(new PointF(300, 520)); d.Pts.Add(new PointF(420, 520));
+                Checkpoint(); strokes.Add(d); StoreActive();
+                SetBoard(Board.None, false);
+                bool apart = !strokes.Contains(d) && strokes.Count == 2;
+                Console.WriteLine("Bord en scherm een tekening: op het bord " + onBoard + ", blijft staan " + stays + ", nieuwe pagina leeg " + fresh + ", scherm toont pagina 2 " + page2 + ", terug op pagina 1 " + page1 + ", geteld " + count + " (3), uit: weer apart " + apart);
+                if (!(onBoard && stays && fresh && page2 && page1 && count == 3 && apart)) { Program.SelfTestErrors++; Console.Error.WriteLine("Bord en scherm een tekening werkt niet goed"); }
+            }
+            catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Bord en scherm een tekening: " + ex); }
+            finally
+            {
+                if (BoardMode != Board.None) SetBoard(Board.None, false);
+                Cfg.BoardShared = keepShared;
+                screenStrokes = keepScreen; pages = keepPages; pageIndex = keepIndex; strokes = screenStrokes; undo.Clear(); redo.Clear(); pageHist.Clear();
+                Rebuild(); RenderFrame();
+            }
         }
 
         // Na een schermafbeelding in de gewone muisstand moet je overal op je scherm kunnen klikken.

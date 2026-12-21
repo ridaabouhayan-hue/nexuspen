@@ -17,7 +17,7 @@ namespace NexusPen
         public readonly Rectangle Region;     // wat er wordt opgenomen (schermpixels)
         public IntPtr Window;                  // Een venster: alleen dit venster opnemen (Windows Graphics Capture)
         public Point WindowOffset = new Point(int.MinValue, 0);   // waar het stuk binnen het venster begint (bij het kiezen bepaald)
-        public volatile Func<Rectangle, IntPtr, int, bool> InkSource;
+        public volatile Func<Rectangle, IntPtr, int, Rectangle> InkSource;
         public volatile bool InkExcluded;      // de tekenlaag staat buiten de opname van Windows (dan leggen wij hem erover)
         public volatile bool InkPaused;        // even niet (een schermafbeelding tijdens het opnemen)   // je tekening op een stuk scherm (van de tekenlaag), voor over het venster
         Rectangle current;                     // waar het opgenomen stuk nu op het scherm staat (een venster kan verschuiven)
@@ -81,7 +81,7 @@ namespace NexusPen
         public void Start()
         {
             running = true;
-            videoThread = new Thread(VideoMain); videoThread.IsBackground = true; videoThread.Name = "NexusPen opname beeld"; videoThread.Priority = ThreadPriority.AboveNormal;
+            videoThread = new Thread(VideoMain); videoThread.IsBackground = true; videoThread.Name = "NexusPen opname beeld"; videoThread.Priority = ThreadPriority.BelowNormal;   // je pen gaat voor: tekenen moet altijd soepel blijven
             videoThread.SetApartmentState(ApartmentState.MTA);
             videoThread.Start();
             if (!ready.WaitOne(10000)) { running = false; throw new InvalidOperationException("Opnemen start niet (te traag)"); }
@@ -224,7 +224,8 @@ namespace NexusPen
 
         // ---- beeld: op een vaste maat (30 of 60 keer per seconde) het stuk scherm pakken, de muis erop tekenen en aan Windows geven.
         // Het beeld komt het liefst rechtstreeks van de videokaart (snel, de muis knippert niet); lukt dat niet, dan met GDI.
-        public int ScreenUpdates;    // hoe vaak het scherm echt veranderde tijdens de opname (videokaart)
+        public int ScreenUpdates;
+        public int InkFrames;                  // hoeveel beelden met je tekening erover (om te meten)    // hoe vaak het scherm echt veranderde tijdens de opname (videokaart)
         public string Method = "";   // hoe het scherm werd opgenomen (voor het logboek en de zelftest)
 
         void VideoLoop()
@@ -327,16 +328,17 @@ namespace NexusPen
                     }
                     if (dd != null) ScreenUpdates = dd.Updates;
                     // je tekening erover (alleen als er iets op de tekenlaag staat)
-                    Func<Rectangle, IntPtr, int, bool> src = InkSource;   // kan tijdens het stoppen weg gaan
+                    Func<Rectangle, IntPtr, int, Rectangle> src = InkSource;   // kan tijdens het stoppen weg gaan
                     if (inkBits != IntPtr.Zero && src != null && !InkPaused && (wc != null || InkExcluded))
                     {
-                        bool ink = false;
+                        Rectangle ink = Rectangle.Empty;   // alleen het stuk waar iets getekend staat
                         try { ink = src(CurrentRect, inkBits, Region.Width * 4); } catch (Exception ex) { Log.Error("Opnemen: tekening erover", ex); }
-                        if (ink)
+                        if (ink.Width > 0 && ink.Height > 0)
                         {
                             W.GdiFlush();
                             W.BLENDFUNCTION bf = new W.BLENDFUNCTION(); bf.BlendOp = 0; bf.SourceConstantAlpha = 255; bf.AlphaFormat = 1;
-                            W.AlphaBlend(scale ? srcMem : mem, 0, 0, Region.Width, Region.Height, inkMem, 0, 0, Region.Width, Region.Height, bf);
+                            W.AlphaBlend(scale ? srcMem : mem, ink.X, ink.Y, ink.Width, ink.Height, inkMem, ink.X, ink.Y, ink.Width, ink.Height, bf);
+                            InkFrames++;
                         }
                     }
                     if (scale) W.StretchBlt(mem, 0, 0, Width, Height, srcMem, 0, 0, Region.Width, Region.Height, 0x00CC0020u);

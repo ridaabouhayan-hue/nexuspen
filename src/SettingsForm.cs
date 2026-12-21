@@ -1191,7 +1191,9 @@ namespace NexusPen
                 y = Toggle(y, L.T("Alleen op ander scherm"), L.T("Bord en tekenen alleen op het andere scherm (de beamer); op jouw scherm werk je gewoon verder"),
                     delegate { return ov.OneScreenOn; }, delegate(bool v) { if (v != ov.OneScreenOn) ov.ToggleOneScreen(); });
             y = Segments(y, L.T("De bordknop opent"), null, new string[] { L.T("Zoals de vorige keer"), L.T("Whiteboard"), L.T("Krijtbord"), L.T("Zwart bord") }, delegate { return c.BoardOpenAs; }, delegate(int i) { c.BoardOpenAs = i; });
-            y = Segments(y, L.T("Wat er op het bord staat als je het sluit"), L.T("Sluiten: op de bordknop klikken, of Esc"), new string[] { L.T("Bewaren"), L.T("Wissen") }, delegate { return c.BoardClearOnClose ? 1 : 0; }, delegate(int i) { c.BoardClearOnClose = i == 1; });
+            y = Toggle(y, L.T("Je tekening blijft staan als het bord aan of uit gaat"), null, delegate { return c.BoardShared; }, delegate(bool v) { ov.SetBoardShared(v); BuildItems(); Invalidate(); });
+            if (!c.BoardShared)
+                y = Segments(y, L.T("Wat er op het bord staat als je het sluit"), L.T("Sluiten: op de bordknop klikken, of Esc"), new string[] { L.T("Bewaren"), L.T("Wissen") }, delegate { return c.BoardClearOnClose ? 1 : 0; }, delegate(int i) { c.BoardClearOnClose = i == 1; });
             y = Section(y, L.T("Spotlicht en vergrootglas"));
             y = Segments(y, L.T("Vorm van het spotlicht"), null, new string[] { L.T("Rond"), L.T("Rechthoek"), L.T("Vierkant") }, delegate { return c.FocusShape; }, delegate(int i) { c.FocusShape = i; });
             y = Toggle(y, L.T("Muisaanwijzer bij het vergrootglas"), L.T("Uit: alleen het glas laat zien waar je bent"), delegate { return c.LoupeCursor; }, delegate(bool v) { c.LoupeCursor = v; });

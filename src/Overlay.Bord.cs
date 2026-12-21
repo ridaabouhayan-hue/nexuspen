@@ -30,7 +30,7 @@ namespace NexusPen
             Deselect();
             bool wasScreen = BoardMode == Board.None;
             // scherm en elke bordpagina hebben hun eigen Ongedaan maken en Opnieuw: bij wisselen bewaren en terugzetten
-            bool switching = wasScreen != (b == Board.None);
+            bool switching = wasScreen != (b == Board.None) && !BoardShared;   // een tekening: Ongedaan maken loopt gewoon door
             if (switching) SaveHist();
             BoardMode = b;
             if (switching) LoadHist();
@@ -77,7 +77,7 @@ namespace NexusPen
         public void CloseBoard()
         {
             if (BoardMode == Board.None) return;
-            bool clear = Cfg.BoardClearOnClose && HasBoardDrawing();
+            bool clear = !BoardShared && Cfg.BoardClearOnClose && HasBoardDrawing();   // een tekening: die blijft juist staan
             if (clear)
             {
                 // eerst bewaren als "vorige", zodat Vorige tekening terugzetten (Instellingen > Opslaan) het bord terugbrengt
@@ -114,6 +114,7 @@ namespace NexusPen
                 pages.RemoveAt(pageIndex);
                 pageIndex = Math.Max(0, Math.Min(pages.Count - 1, pageIndex));
                 strokes = pages[pageIndex];
+                if (BoardShared) screenStrokes = strokes;
                 LoadHist();
             }
             MarkChanged(); Rebuild(); RefreshUi();
@@ -145,6 +146,7 @@ namespace NexusPen
             SaveHist();
             pageIndex = Math.Max(0, Math.Min(pages.Count - 1, i));
             strokes = pages[pageIndex];
+            if (BoardShared) screenStrokes = strokes;   // het scherm laat straks deze pagina zien
             LoadHist();   // elke pagina zijn eigen Ongedaan maken en Opnieuw
             Deselect();
             MarkChanged();

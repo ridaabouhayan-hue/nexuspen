@@ -67,37 +67,38 @@ namespace NexusPen
             }
         }
 
-        // Voor de opname van een venster: je tekening op dit stuk scherm (zoals hij nu op het scherm staat), in 'dst'
-        // (van boven naar onder, 4 bytes per pixel, al vermenigvuldigd met de doorzichtigheid). false = er staat niets.
+        // Voor de opname: je tekening op dit stuk scherm (zoals hij nu op het scherm staat), in 'dst' (van boven naar onder,
+        // 4 bytes per pixel, al vermenigvuldigd met de doorzichtigheid). Alleen het deel waar iets getekend staat wordt
+        // gekopieerd: dat stuk komt terug (binnen 'screen', 0,0 = linksboven). Leeg = er staat niets.
         // Wordt aangeroepen vanaf de draad van de opname.
-        public bool CopyInk(Rectangle screen, IntPtr dst, int dstStride)
+        public Rectangle CopyInk(Rectangle screen, IntPtr dst, int dstStride)
         {
             lock (bufferLock)
             {
-                if (!inkShowing || bits == IntPtr.Zero || bufW <= 0 || inkHwnd == IntPtr.Zero || !W.IsWindowVisible(inkHwnd)) return false;
+                if (!inkShowing || bits == IntPtr.Zero || bufW <= 0 || inkHwnd == IntPtr.Zero || !W.IsWindowVisible(inkHwnd)) return Rectangle.Empty;
                 Rectangle v = vs;
-                int ox = screen.X - v.X, oy = screen.Y - v.Y, w = screen.Width, h = screen.Height;
-                for (int y = 0; y < h; y++)
-                {
-                    IntPtr row = new IntPtr(dst.ToInt64() + (long)y * dstStride);
-                    int sy = oy + y;
-                    int x0 = Math.Max(0, -ox), x1 = Math.Min(w, bufW - ox);
-                    if (sy < 0 || sy >= bufH || x1 <= x0) { W.ZeroMemory(row, new UIntPtr((uint)(w * 4))); continue; }
-                    if (x0 > 0) W.ZeroMemory(row, new UIntPtr((uint)(x0 * 4)));
-                    W.CopyMemory(new IntPtr(row.ToInt64() + x0 * 4), new IntPtr(bits.ToInt64() + ((long)sy * bufW + ox + x0) * 4), new UIntPtr((uint)((x1 - x0) * 4)));
-                    if (x1 < w) W.ZeroMemory(new IntPtr(row.ToInt64() + x1 * 4), new UIntPtr((uint)((w - x1) * 4)));
-                }
+                // waar staat iets? (in schermpixels, binnen het opgenomen stuk en binnen de tekenlaag)
+                Rectangle ext = inkExtent; ext.Offset(v.X, v.Y);
+                ext.Intersect(screen);
+                ext.Intersect(new Rectangle(v.X, v.Y, bufW, bufH));
+                if (ext.Width <= 0 || ext.Height <= 0) return Rectangle.Empty;
+                int rx = ext.X - screen.X, ry = ext.Y - screen.Y;
+                for (int y = 0; y < ext.Height; y++)
+                    W.CopyMemory(new IntPtr(dst.ToInt64() + (long)(ry + y) * dstStride + rx * 4), new IntPtr(bits.ToInt64() + ((long)(ext.Y - v.Y + y) * bufW + ext.X - v.X) * 4), new UIntPtr((uint)(ext.Width * 4)));
                 // de timer en vergrootglazen liggen op je scherm boven je tekening: in het filmpje ook
                 foreach (Rectangle c0 in inkCovers)
                 {
-                    Rectangle c = Rectangle.Intersect(c0, screen);
+                    Rectangle c = Rectangle.Intersect(c0, ext);
                     if (c.Width <= 0 || c.Height <= 0) continue;
                     for (int y = c.Top; y < c.Bottom; y++)
                         W.ZeroMemory(new IntPtr(dst.ToInt64() + (long)(y - screen.Y) * dstStride + (c.X - screen.X) * 4), new UIntPtr((uint)(c.Width * 4)));
                 }
-                return true;
+                return new Rectangle(rx, ry, ext.Width, ext.Height);
             }
         }
+
+        // waar er op de tekenlaag iets kan staan (tekenlaagpixels): bij opnieuw opbouwen opnieuw bepaald, daarna groeit het mee
+        Rectangle inkExtent;
 
         bool displayChangePending;
 

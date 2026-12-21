@@ -23,6 +23,11 @@ namespace NexusPen
 
         public void Rebuild()
         {
+            // waar staat er iets? (de opname kopieert alleen dat stuk)
+            Rectangle ext = Rectangle.Empty;
+            if ((DrawMode && BoardMode != Board.None) || FocusOn) ext = new Rectangle(0, 0, committed.Width, committed.Height);
+            else if (ShowStrokesNow) foreach (Stroke s0 in strokes) ext = U(ext, StrokeBounds(s0));
+            inkExtent = ext;
             using (Graphics g = Graphics.FromImage(committed))
             {
                 g.CompositingMode = CompositingMode.SourceCopy;
@@ -392,8 +397,69 @@ namespace NexusPen
         // De lijst die je ziet terugzetten op zijn plek (scherm of bordpagina)
         void StoreActive()
         {
-            if (BoardMode == Board.None) screenStrokes = strokes;
-            else if (pageIndex >= 0 && pageIndex < pages.Count) pages[pageIndex] = strokes;
+            bool page = pageIndex >= 0 && pageIndex < pages.Count;
+            if (BoardMode == Board.None) { screenStrokes = strokes; if (BoardShared && page) pages[pageIndex] = strokes; }
+            else if (page) { pages[pageIndex] = strokes; if (BoardShared) screenStrokes = strokes; }
+        }
+
+        // ---- bord en scherm een tekening (Instellingen > Tekenen > Bord): je scherm is de bordpagina waar je op staat.
+        // Het bord is dan alleen een achtergrond: wat je schrijft blijft staan als het bord aan of uit gaat.
+        bool BoardShared { get { return Cfg.BoardShared; } }
+
+        // Scherm en bordpagina aan elkaar koppelen (bij het starten, of als je het aanzet). Staat er op allebei iets
+        // anders, dan wordt je schermtekening een eigen bordpagina vooraan: er gaat nooit iets verloren.
+        void LinkBoard()
+        {
+            if (!BoardShared) return;
+            if (pages.Count == 0) pages.Add(new List<Stroke>());
+            pageIndex = Math.Max(0, Math.Min(pages.Count - 1, pageIndex));
+            // staat je schermtekening al als een bordpagina (je stond daar bij het afsluiten)? Dan die pagina
+            if (screenStrokes.Count > 0)
+                for (int i = 0; i < pages.Count; i++)
+                    if (ReferenceEquals(pages[i], screenStrokes) || SameDrawing(pages[i], screenStrokes)) { pageIndex = i; pages[i] = screenStrokes; break; }
+            List<Stroke> pg = pages[pageIndex];
+            if (!ReferenceEquals(pg, screenStrokes))
+            {
+                if (screenStrokes.Count == 0) screenStrokes = pg;
+                else if (pg.Count == 0 || SameDrawing(pg, screenStrokes)) pages[pageIndex] = screenStrokes;
+                else { pages.Insert(pageIndex, screenStrokes); ShiftHist(pageIndex, 1); }
+            }
+            strokes = BoardMode == Board.None ? screenStrokes : pages[pageIndex];
+        }
+
+        // Los koppelen (je zet het uit): het scherm houdt een eigen kopie, het bord houdt zijn pagina's
+        void UnlinkBoard()
+        {
+            List<Stroke> copy = new List<Stroke>();
+            foreach (Stroke s in screenStrokes) copy.Add(s.Clone());
+            bool onScreen = BoardMode == Board.None;
+            screenStrokes = copy;
+            if (onScreen) { strokes = screenStrokes; undo.Clear(); redo.Clear(); }
+            screenUndo.Clear(); screenRedo.Clear();
+        }
+
+        public void SetBoardShared(bool on)
+        {
+            if (on == Cfg.BoardShared) return;
+            CloseTextInput(true); Deselect();
+            StoreActive();
+            Cfg.BoardShared = on;
+            if (on) LinkBoard(); else UnlinkBoard();
+            MarkChanged(); Rebuild(); RefreshUi();
+            Usage.Log("instelling", "bord en scherm een tekening", on ? "aan" : "uit");
+        }
+
+        // Dezelfde tekening (na opnieuw starten staan scherm en bordpagina als twee gelijke lijsten in de bestanden)
+        static bool SameDrawing(List<Stroke> a, List<Stroke> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                Stroke x = a[i], y = b[i];
+                if (x.Tool != y.Tool || x.Pts.Count != y.Pts.Count || x.Color.ToArgb() != y.Color.ToArgb() || x.Text != y.Text) return false;
+                if (x.Pts.Count > 0 && (Math.Abs(x.Pts[0].X - y.Pts[0].X) > 0.01f || Math.Abs(x.Pts[0].Y - y.Pts[0].Y) > 0.01f)) return false;
+            }
+            return true;
         }
 
         DateTime autoSavedAt = DateTime.MinValue;
@@ -477,6 +543,7 @@ namespace NexusPen
                 }
                 if (pages.Count == 0) pages.Add(new List<Stroke>());
                 strokes = screenStrokes;
+                LinkBoard();
                 File.WriteAllText(StrokeStore.LockPath, DateTime.Now.ToString("o"));
                 // oude afbeeldingen die nergens meer in staan opruimen (op de achtergrond: het opstarten wacht er niet op)
                 System.Threading.ThreadPool.QueueUserWorkItem(delegate
@@ -527,6 +594,7 @@ namespace NexusPen
                 if (pageIndex >= pages.Count) pageIndex = 0;
             }
             strokes = BoardMode == Board.None ? screenStrokes : pages[pageIndex];
+            LinkBoard();
             previousRestored = true;
             StrokesVisible = true;
             MarkChanged();
@@ -754,6 +822,7 @@ namespace NexusPen
                 if (!ok) { useIndirect = false; Log.Info("Gedeeltelijk verversen werkt niet op deze pc (code " + Marshal.GetLastWin32Error() + "), voortaan volledig verversen"); }
             }
             if (!ok) W.UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref size, memDC, ref src, 0, ref bf, W.ULW_ALPHA);
+            inkExtent = U(inkExtent, area);
             inkShowing = (DrawMode && BoardMode != Board.None) || (ShowStrokesNow && strokes.Count > 0) || current != null || lasers.Count > 0 || fading.Count > 0 || clickRings.Count > 0 || focus || typing != null || selected != null || group != null || banding;
             double t1 = Perf.Now;
             Perf.Frame.Add(t1 - t0);

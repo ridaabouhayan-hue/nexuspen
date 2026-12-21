@@ -339,7 +339,7 @@ namespace NexusPen
         {
             StoreActive();
             int n = screenStrokes.Count;
-            foreach (List<Stroke> pg in pages) n += pg.Count;
+            foreach (List<Stroke> pg in pages) if (!ReferenceEquals(pg, screenStrokes)) n += pg.Count;   // gedeeld: niet dubbel tellen
             return n;
         }
 
