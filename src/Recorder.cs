@@ -274,7 +274,8 @@ namespace NexusPen
                 Method = wc != null ? "venster" : dd != null ? "videokaart" : "gdi";
                 Log.Info("Opnemen: " + Region.Width + "x" + Region.Height + " naar " + Width + "x" + Height + ", " + Fps + " per seconde, via " + Method);
                 int bytes = Width * Height * 4, stride = Width * 4;
-                long frameTicks = 10000000L / Fps, next = 0;
+                long frameTicks = 10000000L / Fps;
+                long next = Now / frameTicks * frameTicks;   // het klaarzetten kan even duren (een venster): niet als overgeslagen beelden tellen
                 int n = 0;
                 while (running)
                 {

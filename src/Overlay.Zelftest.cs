@@ -558,6 +558,8 @@ namespace NexusPen
                                             {
                                                 // eerst zonder opname tekenen (om te vergelijken), dan hetzelfde tijdens de opname
                                                 string calm = MeasureDrawing("zonder opname");
+                                                measureFlush = true; string flushed = MeasureDrawing("zonder opname, met DwmFlush"); measureFlush = false;
+                                                Console.WriteLine("Meting: " + flushed);
                                                 Console.WriteLine("Buffers na meten: " + (committed != null ? "in orde" : "KWIJT") + ", dicht " + IsDisposed + ", zichtbaar " + Visible);
                                                 tr.Start();
                                                 for (int wi = 0; wi < 6; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
@@ -696,7 +698,7 @@ namespace NexusPen
                             }
                     }
                 }
-                bool only = rec.Method != "venster" || red == 0;
+                bool only = rec.Method != "venster" || red < 30;   // een paar rode puntjes: het icoontje linksboven
                 Console.WriteLine("Venster opnemen: via " + rec.Method + ", gelukt " + ok + ", rood (mag niet) " + red + ", groen (tekening) " + green + ", blauw (venster) " + blue + ", " + rec.FramesWritten + " beelden, scherm veranderde " + rec.ScreenUpdates + " keer");
                 if (!ok || !only || green == 0 || blue == 0) { Program.SelfTestErrors++; Console.Error.WriteLine("Venster opnemen werkt niet goed"); }
                 try { if (File.Exists(vp)) File.Copy(vp, Path.Combine(shots, "27-venster.mp4"), true); File.Delete(vp); } catch { }
@@ -714,6 +716,8 @@ namespace NexusPen
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
         struct DwmTiming { public int cbSize; public uint rateRefreshNum, rateRefreshDen; public ulong qpcRefreshPeriod; public uint rateComposeNum, rateComposeDen; public ulong qpcVBlank, cRefresh; public uint cDXRefresh; public ulong qpcCompose, cFrame; public uint cDXPresent; public ulong cRefreshFrame, cFrameSubmitted; public uint cDXPresentSubmitted; public ulong cFrameConfirmed; public uint cDXPresentConfirmed; public ulong cRefreshConfirmed; public uint cDXRefreshConfirmed; public ulong cFramesLate; public uint cFramesOutstanding; public ulong cFrameDisplayed, qpcFrameDisplayed, cRefreshFrameDisplayed, cFrameComplete, qpcFrameComplete, cFramePending, qpcFramePending, cFramesDisplayed, cFramesComplete, cFramesPending, cFramesAvailable, cFramesDropped, cFramesMissed, cRefreshNextDisplayed, cRefreshNextPresented, cRefreshesDisplayed, cRefreshesPresented, cRefreshStarted, cPixelsReceived, cPixelsDrawn, cBuffersEmpty; }
         [DllImport("dwmapi.dll")] static extern int DwmGetCompositionTimingInfo(IntPtr hwnd, ref DwmTiming info);
+        bool measureFlush;
+        [DllImport("dwmapi.dll")] static extern int DwmFlush();
         // hoeveel beelden Windows (DWM) tot nu toe heeft opgebouwd; -1 = weet ik niet
         static long DwmFrames()
         {
@@ -746,6 +750,7 @@ namespace NexusPen
                 last = now;
                 PointF p = new PointF(a.X + i * 4, a.Y + (float)Math.Sin(i / 9.0) * 60);
                 SimMove(Mouse(MouseButtons.Left, p));
+                if (measureFlush) DwmFlush();
                 Application.DoEvents();
                 if (dup != null) dup.Grab(0);
             }
