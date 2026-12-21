@@ -1,0 +1,223 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace NexusPen
+{
+    // Deel van de tekenlaag (Overlay): opnemen. Kiezen wat (dit scherm, een venster of een stuk), aftellen, opnemen, bewaren.
+    partial class Overlay
+    {
+        ScreenRecorder recorder;
+        RecordPill recordPill;
+        RecordShade recordShade;
+        RecordCountdown recordCountdown;
+        RecordDone recordDone;
+        bool recordStopping;
+
+        public bool Recording { get { return recorder != null; } }
+
+        public static string RecordDirDefault { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "NexusPen"); } }
+        public string RecordDir { get { return string.IsNullOrEmpty(Cfg.RecordFolder) ? RecordDirDefault : Cfg.RecordFolder; } }
+
+        // De knop en de sneltoets: starten (met het venstertje) of stoppen
+        public void ToggleRecording()
+        {
+            if (recorder != null) { StopRecording(true); return; }
+            if (recordShade != null || recordCountdown != null) { CancelRecordSetup(); return; }
+            BeginRecording(Cfg.RecordArea);
+        }
+
+        // Kiezen wat er wordt opgenomen: dit scherm meteen, een venster of een stuk eerst aanwijzen
+        public void BeginRecording(int area)
+        {
+            if (recorder != null || recordStopping) return;
+            if (!ScreenRecorder.Available)
+            {
+                if (toolbar != null) toolbar.ShowToast(L.T("Opnemen lukt niet op deze computer: het mediapakket van Windows ontbreekt."), "", null, "info");
+                return;
+            }
+            CloseTextInput(true);
+            if (toolbar != null) toolbar.ClosePopups();
+            Usage.Log("opnemen", "kiezen", area == 1 ? "venster" : area == 2 ? "stuk" : "scherm");
+            if (area == 1 || area == 2)
+            {
+                recordShade = new RecordShade(this, area == 1, delegate(Rectangle r) { recordShade = null; StartCountdown(r); }, delegate { recordShade = null; });
+                recordShade.Show();
+                return;
+            }
+            StartCountdown(Screen.FromPoint(Control.MousePosition).Bounds);
+        }
+
+        void CancelRecordSetup()
+        {
+            if (recordShade != null && !recordShade.IsDisposed) recordShade.Close();
+            recordShade = null;
+            if (recordCountdown != null && !recordCountdown.IsDisposed) recordCountdown.Close();
+            recordCountdown = null;
+        }
+
+        void StartCountdown(Rectangle r)
+        {
+            r.Intersect(SystemInformation.VirtualScreen);
+            if (r.Width < 40 || r.Height < 40) return;
+            int secs = Cfg.RecordCountdown == 0 ? 0 : Cfg.RecordCountdown == 2 ? 5 : 3;
+            if (secs == 0) { StartRecording(r); return; }
+            recordCountdown = new RecordCountdown(this, secs, delegate { recordCountdown = null; StartRecording(r); }, delegate { recordCountdown = null; });
+            recordCountdown.ShowAt(new Point(r.X + r.Width / 2, r.Y + r.Height / 2));
+        }
+
+        void StartRecording(Rectangle r)
+        {
+            if (recorder != null) return;
+            // de map: de gekozen map, en lukt die niet, dan Video's\NexusPen
+            string dir = RecordDir;
+            try { Directory.CreateDirectory(dir); }
+            catch (Exception ex) { Log.Error("Opnamemap", ex); dir = RecordDirDefault; try { Directory.CreateDirectory(dir); } catch { } }
+            string path = Path.Combine(dir, L.T("Opname") + " " + DateTime.Now.ToString("yyyy-MM-dd HH.mm.ss") + ".mp4");
+            int maxH = Cfg.RecordQuality == 0 ? 720 : Cfg.RecordQuality == 1 ? 1080 : 0;
+            int mic = Cfg.RecordMic ? Mic.Find(Cfg.RecordMicName) : -1;
+            ScreenRecorder rec = new ScreenRecorder(r, path, maxH, mic);
+            // de werkbalk en zijn venstertjes niet in het filmpje (tenzij je dat anders koos)
+            BarForm.RecordingHides = !Cfg.RecordShowBar;
+            ApplyCaptureAll();
+            try { rec.Start(); }
+            catch (Exception ex)
+            {
+                Log.Error("Opnemen starten", ex);
+                BarForm.RecordingHides = false; ApplyCaptureAll();
+                if (toolbar != null) toolbar.ShowToast(L.T("Opnemen lukt niet") + ": " + ex.Message, "", null, "info");
+                return;
+            }
+            recorder = rec;
+            recordPill = new RecordPill(this, rec);
+            recordPill.S = W.UiScaleAt(new Point(r.X + r.Width / 2, r.Y));
+            recordPill.Rebuild();
+            recordPill.Location = PillPlace(r, recordPill.Size);
+            recordPill.Show();
+            if (toolbar != null) toolbar.Invalidate();
+            Usage.Log("opnemen", "start", rec.Width + "x" + rec.Height + (mic >= 0 ? " met microfoon" : ""));
+        }
+
+        // De opnamebalk: buiten wat er wordt opgenomen als dat kan (erboven, anders eronder), anders bovenin of onderin het stuk.
+        // Nooit over de werkbalk of het logo heen, en altijd helemaal op het scherm. (Hij komt zelf nooit in de opname.)
+        Point PillPlace(Rectangle r, Size s)
+        {
+            Rectangle wa = Screen.FromRectangle(r).WorkingArea;
+            int gap = 10;
+            Rectangle bar = Rectangle.Empty;
+            if (toolbar != null && toolbar.Visible) bar = toolbar.Bounds;
+            int cx = r.X + (r.Width - s.Width) / 2;
+            Point[] tries =
+            {
+                new Point(cx, r.Top - s.Height - gap),         // boven het stuk
+                new Point(cx, r.Bottom + gap),                 // onder het stuk
+                new Point(cx, r.Bottom - s.Height - gap * 3),  // onderin het stuk (hele scherm: boven de taakbalk)
+                new Point(cx, r.Top + gap * 3),                // bovenin het stuk
+                new Point(r.Right - s.Width - gap * 3, r.Bottom - s.Height - gap * 3),
+                new Point(r.X + gap * 3, r.Bottom - s.Height - gap * 3),
+            };
+            foreach (Point p in tries)
+            {
+                Rectangle pr = new Rectangle(p, s);
+                if (!wa.Contains(pr)) continue;
+                if (!bar.IsEmpty && pr.IntersectsWith(Rectangle.Inflate(bar, gap, gap))) continue;
+                return p;
+            }
+            return new Point(Math.Max(wa.Left, Math.Min(wa.Right - s.Width, cx)), wa.Bottom - s.Height - gap);
+        }
+
+        public void PauseRecording()
+        {
+            if (recorder == null) return;
+            recorder.SetPaused(!recorder.Paused);
+            if (recordPill != null) recordPill.Invalidate();
+        }
+
+        // Elke kwartseconde vanuit de opnamebalk: is er iets misgegaan (bijv. een vol station)? Dan netjes stoppen en bewaren wat er is.
+        public void CheckRecording()
+        {
+            if (recorder != null && recorder.Error != null && !recordStopping) StopRecording(true);
+        }
+
+        // Stoppen: bewaren (save) of weggooien. Het afronden gebeurt naast NexusPen, dan blijft alles soepel.
+        public void StopRecording(bool save)
+        {
+            ScreenRecorder rec = recorder;
+            if (rec == null || recordStopping) return;
+            recordStopping = true;
+            recorder = null;
+            if (recordPill != null) { recordPill.Close(); recordPill = null; }
+            BarForm.RecordingHides = false;
+            ApplyCaptureAll();
+            if (toolbar != null) toolbar.Invalidate();
+            TimeSpan len = rec.Elapsed;
+            Rectangle where = rec.Region;
+            Thread t = new Thread(delegate()
+            {
+                bool ok = false;
+                try { if (save) ok = rec.Stop(); else rec.Discard(); }
+                catch (Exception ex) { Log.Error("Opnemen stoppen", ex); }
+                Bitmap thumb = rec.TakeThumbnail();
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        recordStopping = false;
+                        if (!save) { if (thumb != null) thumb.Dispose(); Usage.Log("opnemen", "weggegooid", ""); return; }
+                        if (ok && File.Exists(rec.FilePath))
+                        {
+                            if (recordDone == null || recordDone.IsDisposed) recordDone = new RecordDone(this);
+                            recordDone.ShowFor(rec.FilePath, thumb, len, where);
+                            Usage.Log("opnemen", "bewaard", ((int)len.TotalSeconds) + " s, " + rec.FramesWritten + " beelden, " + rec.FramesSkipped + " overgeslagen");
+                        }
+                        else
+                        {
+                            if (thumb != null) thumb.Dispose();
+                            if (toolbar != null) toolbar.ShowToast(L.T("De opname is mislukt") + (rec.Error != null ? ": " + rec.Error : "."), "", null, "info");
+                        }
+                    });
+                }
+                catch (Exception) { recordStopping = false; }   // NexusPen is al dicht
+            });
+            t.IsBackground = false;   // het filmpje altijd afmaken, ook als NexusPen intussen sluit
+            t.Name = "NexusPen opname afronden";
+            t.Start();
+        }
+
+        // NexusPen sluit tijdens een opname: eerst het filmpje afmaken (anders is het bestand kapot)
+        void FinishRecordingNow()
+        {
+            CancelRecordSetup();
+            ScreenRecorder rec = recorder;
+            if (rec == null) return;
+            recorder = null;
+            BarForm.RecordingHides = false;
+            try { rec.Stop(); } catch (Exception ex) { Log.Error("Opnemen afronden bij sluiten", ex); }
+        }
+
+        // Schermen veranderd (beamer los, andere resolutie): wat er is opgenomen bewaren
+        void RecordingScreensChanged()
+        {
+            if (recorder != null)
+            {
+                StopRecording(true);
+                if (toolbar != null) toolbar.ShowToast(L.T("De schermen veranderden: de opname is gestopt en bewaard."), "", null, "info");
+            }
+            CancelRecordSetup();
+        }
+
+        void ApplyCaptureAll()
+        {
+            if (toolbar != null) toolbar.ApplyCaptureToAll();
+        }
+
+        // de opnamebalk, het aftellen en het kaartje boven de tekenlaag houden
+        public void KeepRecordingOnTop()
+        {
+            foreach (Form f in new Form[] { recordPill, recordCountdown, recordDone })
+                if (f != null && !f.IsDisposed && f.Visible && f.IsHandleCreated) W.KeepOnTop(f.Handle);
+        }
+    }
+}

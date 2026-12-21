@@ -58,6 +58,7 @@ namespace NexusPen
         void OnDisplayChanged(object sender, EventArgs e)
         {
             Program.Busy(20);   // schermen wisselen kan even duren: de waakhond geeft extra tijd
+            if (Recording || recordShade != null || recordCountdown != null) RecordingScreensChanged();   // het stuk klopt niet meer: bewaren wat er is
             if (!IsHandleCreated || displayChangePending) return;
             displayChangePending = true;
             BeginInvoke((MethodInvoker)delegate

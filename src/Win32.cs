@@ -98,6 +98,29 @@ namespace NexusPen
         }
         [DllImport("gdi32.dll")] public static extern bool StretchBlt(IntPtr hdcDest, int x, int y, int w, int h, IntPtr hdcSrc, int sx, int sy, int sw, int sh, uint rop);
         [DllImport("gdi32.dll")] public static extern int SetStretchBltMode(IntPtr hdc, int mode);
+        [DllImport("gdi32.dll")] public static extern bool SetBrushOrgEx(IntPtr hdc, int x, int y, IntPtr old);
+
+        // ---- de muis in een opname
+        [StructLayout(LayoutKind.Sequential)] public struct CURSORINFO { public int cbSize, flags; public IntPtr hCursor; public POINT ptScreenPos; }
+        [StructLayout(LayoutKind.Sequential)] public struct ICONINFO { public bool fIcon; public int xHotspot, yHotspot; public IntPtr hbmMask, hbmColor; }
+        [DllImport("user32.dll")] public static extern bool GetCursorInfo(ref CURSORINFO ci);
+        [DllImport("user32.dll")] public static extern bool GetIconInfo(IntPtr icon, out ICONINFO info);
+        [DllImport("user32.dll")] public static extern bool DrawIconEx(IntPtr hdc, int x, int y, IntPtr icon, int w, int h, int step, IntPtr brush, int flags);
+
+        // ---- microfoon (waveIn)
+        [StructLayout(LayoutKind.Sequential)] public struct WAVEFORMATEX { public short wFormatTag, nChannels; public int nSamplesPerSec, nAvgBytesPerSec; public short nBlockAlign, wBitsPerSample, cbSize; }
+        [StructLayout(LayoutKind.Sequential)] public struct WAVEHDR { public IntPtr lpData; public int dwBufferLength, dwBytesRecorded; public IntPtr dwUser; public int dwFlags, dwLoops; public IntPtr lpNext, reserved; }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct WAVEINCAPS { public short wMid, wPid; public int vDriverVersion; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szPname; public int dwFormats; public short wChannels, wReserved1; }
+        [DllImport("winmm.dll")] public static extern int waveInGetNumDevs();
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode, EntryPoint = "waveInGetDevCapsW")] public static extern int waveInGetDevCaps(IntPtr id, out WAVEINCAPS caps, int size);
+        [DllImport("winmm.dll")] public static extern int waveInOpen(out IntPtr handle, IntPtr id, ref WAVEFORMATEX format, IntPtr callback, IntPtr instance, int flags);
+        [DllImport("winmm.dll")] public static extern int waveInPrepareHeader(IntPtr h, IntPtr hdr, int size);
+        [DllImport("winmm.dll")] public static extern int waveInUnprepareHeader(IntPtr h, IntPtr hdr, int size);
+        [DllImport("winmm.dll")] public static extern int waveInAddBuffer(IntPtr h, IntPtr hdr, int size);
+        [DllImport("winmm.dll")] public static extern int waveInStart(IntPtr h);
+        [DllImport("winmm.dll")] public static extern int waveInStop(IntPtr h);
+        [DllImport("winmm.dll")] public static extern int waveInReset(IntPtr h);
+        [DllImport("winmm.dll")] public static extern int waveInClose(IntPtr h);
         [DllImport("msimg32.dll")] public static extern bool AlphaBlend(IntPtr hdcDest, int x, int y, int w, int h, IntPtr hdcSrc, int sx, int sy, int sw, int sh, BLENDFUNCTION bf);
         [DllImport("gdi32.dll")] public static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
         [DllImport("gdi32.dll")] public static extern int SelectClipRgn(IntPtr hdc, IntPtr hrgn);
@@ -177,6 +200,30 @@ namespace NexusPen
 
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
+        // ---- opnemen: welk venster ligt onder de muis (zonder NexusPen zelf)
+        public delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
+        [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+        [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT r, int size);
+        [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmGetWindowAttributeInt(IntPtr hwnd, int attr, out int v, int size);
+        public static Rectangle VisibleWindowAt(Point p, uint skipPid)
+        {
+            Rectangle found = Rectangle.Empty;
+            EnumWindows(delegate(IntPtr h, IntPtr l)
+            {
+                if (!IsWindowVisible(h) || IsIconic(h)) return true;
+                uint pid; GetWindowThreadProcessId(h, out pid);
+                if (pid == skipPid) return true;
+                int cloaked; if (DwmGetWindowAttributeInt(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;   // verborgen (andere bureaubladen, apps op de achtergrond)
+                if ((GetWindowLong(h, -20) & 0x80) != 0) return true;   // WS_EX_TOOLWINDOW: geen echt venster
+                RECT r;
+                if (DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0 && !GetWindowRect(h, out r)) return true;   // 9: de zichtbare rand, zonder schaduw
+                Rectangle rr = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+                if (rr.Width < 40 || rr.Height < 40 || !rr.Contains(p)) return true;
+                found = rr; return false;
+            }, IntPtr.Zero);
+            return found;
+        }
         delegate bool MonitorEnumProc(IntPtr hMon, IntPtr hdc, ref RECT r, IntPtr data);
         [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc cb, IntPtr data);
 

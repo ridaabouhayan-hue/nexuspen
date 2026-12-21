@@ -15,11 +15,11 @@ namespace NexusPen
         // vervagen als je muis weggaat (Uiterlijk), maar niet met een open venstertje of tijdens groter maken
         protected override bool CanFade { get { return true; } }
         protected override bool StayAwake { get { return AnyPopupOpen || sizing; } }
-        public const string DefaultLayout = "muis,selecteer|pen,markeer,laser|vormen,tekst,gum|kleur,stempel,focus,loep|undo,bord,timer,foto,afbeelding|opslaan,wis,instellingen,afsluiten,weg";
+        public const string DefaultLayout = "muis,selecteer|pen,markeer,laser|vormen,tekst,gum|kleur,stempel,focus,loep|undo,bord,timer,foto,opnemen,afbeelding|opslaan,wis,instellingen,afsluiten,weg";
 
         // alle knoppen die in de balk kunnen; de losse vormen, Krijt en Opnieuw staan standaard in de bak
         public static readonly string[] Catalog = { "muis", "selecteer", "pen", "krijt", "kalligrafie", "markeer", "laser", "vormen", "lijn", "pijl", "rechthoek", "cirkel",
-            "tekst", "gum", "kleur", "stempel", "focus", "loep", "timer", "undo", "redo", "wis", "bord", "foto", "afbeelding", "opslaan", "instellingen", "afsluiten", "weg" };
+            "tekst", "gum", "kleur", "stempel", "focus", "loep", "timer", "undo", "redo", "wis", "bord", "foto", "opnemen", "afbeelding", "opslaan", "instellingen", "afsluiten", "weg" };
 
         public static string NameOf(string key)
         {
@@ -50,6 +50,7 @@ namespace NexusPen
                 case "bord": return L.T("Bord");
                 case "foto": return L.T("Schermafbeelding");
                 case "afbeelding": return L.T("Afbeelding");
+                case "opnemen": return L.T("Opnemen");
                 case "opslaan": return L.T("Opslaan");
                 case "instellingen": return L.T("Instellingen");
                 case "afsluiten": return L.T("NexusPen afsluiten");
@@ -101,6 +102,7 @@ namespace NexusPen
 
         ColorPopup colorPopup;
         EraserPopup eraserPopup;
+        RecordPopup recordPopup;
         ShapePopup shapePopup;
         StampPopup stampPopup;
         BoardPopup boardPopup;
@@ -158,6 +160,22 @@ namespace NexusPen
                     {
                         int fi = keys.IndexOf("foto"); if (fi < 0) fi = keys.IndexOf("timer"); if (fi < 0) fi = keys.IndexOf("bord");
                         keys.Insert(fi >= 0 ? fi + 1 : keys.Count, "afbeelding");
+                        ov.Cfg.BarLayout = LayoutString(keys);
+                    }
+                }
+                ov.Cfg.Save();
+            }
+            // vanaf 1.9.0: de knop Opnemen een keer in een eigen balk zetten (naast de schermafbeelding)
+            if (!ov.Cfg.RecordButtonAdded)
+            {
+                ov.Cfg.RecordButtonAdded = true;
+                if (!string.IsNullOrEmpty(ov.Cfg.BarLayout))
+                {
+                    List<string> keys = Layout(ov.Cfg);
+                    if (!keys.Contains("opnemen"))
+                    {
+                        int fi = keys.IndexOf("foto"); if (fi < 0) fi = keys.IndexOf("afbeelding"); if (fi < 0) fi = keys.IndexOf("timer");
+                        keys.Insert(fi >= 0 ? fi + 1 : keys.Count, "opnemen");
                         ov.Cfg.BarLayout = LayoutString(keys);
                     }
                 }
@@ -223,7 +241,7 @@ namespace NexusPen
             EnsureOnScreen();
             FitBarToScreen();
             ApplyCaptureSetting();
-            foreach (BarForm f in new BarForm[] { lipje, tile, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, overflowPopup })
+            foreach (BarForm f in new BarForm[] { lipje, tile, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
                 if (f != null && !f.IsDisposed) { f.ApplyCaptureSetting(); f.S = S; }
             if (lipje != null && lipje.Visible) lipje.Restyle();
             if (tile != null && tile.Visible) tile.RebuildKeepCenter();   // andere grootte of thema: het logo blijft op zijn plek
@@ -236,9 +254,18 @@ namespace NexusPen
                 if (f != null && f.Visible) f.Invalidate();
         }
 
+        // verbergen bij schermdelen of opnemen: opnieuw toepassen op de balk en al zijn venstertjes
+        public void ApplyCaptureToAll()
+        {
+            ApplyCaptureSetting();
+            foreach (BarForm f in new BarForm[] { lipje, tile, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
+                if (f != null && !f.IsDisposed) f.ApplyCaptureSetting();
+        }
+
         public void KeepAllOnTop()
         {
-            foreach (Form f in new Form[] { this, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, overflowPopup, miniBar, lipje, tile, toast })
+            ov.KeepRecordingOnTop();
+            foreach (Form f in new Form[] { this, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup, miniBar, lipje, tile, toast })
                 if (f != null && f.Visible && f.IsHandleCreated) W.KeepOnTop(f.Handle);
         }
 
@@ -404,6 +431,24 @@ namespace NexusPen
                     it = Button(r, "afbeelding", L.T("Afbeelding toevoegen (of plak er een met Ctrl+V)"),
                         delegate { Use(key); ClosePopups(); o.BeginInvoke((MethodInvoker)delegate { o.ChooseImage(); }); }, null, null);
                     break;
+                case "opnemen":
+                    // opnemen: een venstertje met de keuzes; tijdens het opnemen is dit de rode stopknop
+                    it = Button(r, "opnemen", L.T("Opnemen") + "  (" + o.Cfg.HotkeyRecord + ")",
+                        delegate { Use(key); if (o.Recording) { ClosePopups(); o.StopRecording(true); } else TogglePopup(ref recordPopup, key); }, null, null);
+                    it.Paint = delegate(Graphics g, Item item, bool hv)
+                    {
+                        RectangleF hl = Highlight(item.R);
+                        if (o.Recording)
+                        {
+                            using (GraphicsPath gp = Svg.RoundRect(hl, 7 * S)) using (SolidBrush b = new SolidBrush(Color.FromArgb(hv ? 220 : 239, hv ? 38 : 68, hv ? 38 : 68))) g.FillPath(b, gp);
+                            float d = IconSize * 0.46f;
+                            using (GraphicsPath sq = Svg.RoundRect(new RectangleF(item.R.X + (item.R.Width - d) / 2, item.R.Y + (item.R.Height - d) / 2, d, d), 2 * S)) g.FillPath(Brushes.White, sq);
+                            return;
+                        }
+                        if (hv || IsOpen(recordPopup)) using (GraphicsPath gp = Svg.RoundRect(hl, 7 * S)) using (SolidBrush b = new SolidBrush(T.Hover)) g.FillPath(b, gp);
+                        Icons.Draw(g, "opnemen", item.R, IconSize, T.Icon, StrokeW);
+                    };
+                    break;
                 case "foto":
                     it = Button(r, "foto", Shortcuts.Tip(L.T("Schermafbeelding, naar Afbeeldingen\\NexusPen en het klembord"), "foto"),
                         delegate { Use(key); ClosePopups(); o.Screenshot(); }, null, null);
@@ -541,7 +586,7 @@ namespace NexusPen
                 if (Math.Abs(S - want) > want * 0.004f) { S = want; Point k = Location; Rebuild(); Location = k; }
             }
             else FitBarToScreen();
-            foreach (BarForm f in new BarForm[] { lipje, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, overflowPopup })
+            foreach (BarForm f in new BarForm[] { lipje, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
                 if (f != null && !f.IsDisposed) f.S = S;
             if (tile != null && tile.Visible) tile.FitScreen();   // ingeklapt: het logo in de juiste maat voor dit scherm, en in beeld
             if (lipje != null && lipje.Visible) lipje.Restyle();
@@ -1259,7 +1304,7 @@ namespace NexusPen
 
         public void SnapPopupsForTest(Action<Control, string> snap, string name)
         {
-            foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, overflowPopup })
+            foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
                 if (IsOpen(f)) snap(f, name);
         }
 
@@ -1268,7 +1313,7 @@ namespace NexusPen
         {
             get
             {
-                foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, overflowPopup })
+                foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
                     if (IsOpen(f)) return true;
                 return false;
             }
@@ -1281,7 +1326,7 @@ namespace NexusPen
         {
             StopHoverOpen();
             bool any = false;
-            foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, overflowPopup })
+            foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
                 if (IsOpen(f)) { f.Hide(); any = true; }
             if (any) Invalidate();   // bij slepen van de balk niet elke beweging opnieuw tekenen
         }

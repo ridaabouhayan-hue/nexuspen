@@ -54,6 +54,16 @@ namespace NexusPen
         public bool FadeBar;                    // werkbalk en logo vervagen als je muis weggaat
         public bool ClickRings;                 // bij elke klik een kringetje (rechtermuisknop op de knop Muis)
         public int EraserMode = 0;              // gum: 0 hele lijn, 1 alleen wat de gum raakt
+        // opnemen
+        public string RecordFolder = "";        // leeg = Video's\NexusPen
+        public int RecordQuality = 1;           // 0 720p, 1 1080p, 2 ware grootte
+        public int RecordCountdown = 1;         // 0 uit, 1 drie seconden, 2 vijf seconden
+        public bool RecordMic = true;
+        public string RecordMicName = "";       // leeg = de standaardmicrofoon van Windows
+        public bool RecordShowBar;              // werkbalk zichtbaar in de opname
+        public int RecordArea = 0;              // 0 dit scherm, 1 een venster, 2 een stuk
+        public bool RecordButtonAdded;          // eenmalig: de knop Opnemen in je balk (vanaf 1.9.0)
+        public string HotkeyRecord = "Ctrl+Shift+U";
         public bool ImageButtonAdded;           // eenmalig: de knop Afbeelding in je balk (vanaf 1.4.0)
         public bool ChalkChecked;               // eenmalige controle bij het bijwerken naar 1.2.6
         // tekst

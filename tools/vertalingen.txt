@@ -520,3 +520,36 @@ Hele lijn | Whole line | Ligne entière | Línea entera | Linha inteira | Tüm �
 Hele lijn: alles wat de gum raakt gaat in een keer weg | Whole line: everything the eraser touches is removed at once | Ligne entière : tout ce que la gomme touche disparaît d'un coup | Línea entera: todo lo que toca la goma se borra de una vez | Linha inteira: tudo o que a borracha toca desaparece de uma vez | Tüm çizgi: silginin dokunduğu her şey bir kerede silinir | Всю линию: всё, чего касается ластик, исчезает сразу | الخط كله: كل ما تلمسه الممحاة يُحذف دفعة واحدة | 整条线：橡皮擦碰到的内容一次全部删除
 Stukje | Just a piece | Un morceau | Un trozo | Um pedaço | Bir parça | Кусочек | جزء فقط | 局部
 Stukje: alleen wat de gum raakt gaat weg, de rest blijft staan | Just a piece: only what the eraser touches is removed, the rest stays | Un morceau : seul ce que la gomme touche disparaît, le reste reste | Un trozo: solo se borra lo que toca la goma, el resto se queda | Um pedaço: só desaparece o que a borracha toca, o resto fica | Bir parça: yalnızca silginin dokunduğu yer silinir, gerisi kalır | Кусочек: исчезает только то, чего касается ластик, остальное остаётся | جزء فقط: يُحذف ما تلمسه الممحاة فقط ويبقى الباقي | 局部：只擦掉橡皮擦碰到的部分，其余保留
+Opnemen | Record | Enregistrer | Grabar | Gravar | Kaydet | Запись | تسجيل | 录制
+Dit scherm | This screen | Cet écran | Esta pantalla | Este ecrã | Bu ekran | Этот экран | هذه الشاشة | 此屏幕
+Een venster | A window | Une fenêtre | Una ventana | Uma janela | Bir pencere | Окно | نافذة | 一个窗口
+Een stuk | A part | Une zone | Una zona | Uma área | Bir bölüm | Область | جزء | 一个区域
+Microfoon aan of uit. Rechtermuisknop: welke microfoon | Microphone on or off. Right-click: which microphone | Micro activé ou non. Clic droit : quel micro | Micrófono sí o no. Clic derecho: qué micrófono | Microfone ligado ou desligado. Botão direito: qual microfone | Mikrofon açık veya kapalı. Sağ tık: hangi mikrofon | Микрофон вкл. или выкл. Правый щелчок: какой микрофон | الميكروفون تشغيل أو إيقاف. زر الفأرة الأيمن: أي ميكروفون | 麦克风开或关。右键：选择麦克风
+Microfoon | Microphone | Micro | Micrófono | Microfone | Mikrofon | Микрофон | الميكروفون | 麦克风
+Klikken | Clicks | Clics | Clics | Cliques | Tıklamalar | Щелчки | النقرات | 点击
+Start opname | Start recording | Démarrer | Empezar a grabar | Começar a gravar | Kaydı başlat | Начать запись | ابدأ التسجيل | 开始录制
+Instellingen voor opnemen | Recording settings | Réglages d'enregistrement | Ajustes de grabación | Definições de gravação | Kayıt ayarları | Настройки записи | إعدادات التسجيل | 录制设置
+Annuleren | Cancel | Annuler | Cancelar | Cancelar | İptal | Отмена | إلغاء | 取消
+Pauze | Pause | Pause | Pausa | Pausa | Duraklat | Пауза | إيقاف مؤقت | 暂停
+Stop | Stop | Arrêter | Detener | Parar | Durdur | Стоп | إيقاف | 停止
+Stoppen en bewaren | Stop and save | Arrêter et enregistrer | Detener y guardar | Parar e guardar | Durdur ve kaydet | Остановить и сохранить | إيقاف وحفظ | 停止并保存
+Weggooien | Discard | Jeter | Descartar | Descartar | At | Удалить | تجاهل | 丢弃
+Afspelen | Play | Lire | Reproducir | Reproduzir | Oynat | Воспроизвести | تشغيل | 播放
+Opname opgeslagen | Recording saved | Enregistrement sauvegardé | Grabación guardada | Gravação guardada | Kayıt kaydedildi | Запись сохранена | تم حفظ التسجيل | 录制已保存
+Toon in map | Show in folder | Afficher dans le dossier | Mostrar en la carpeta | Mostrar na pasta | Klasörde göster | Показать в папке | إظهار في المجلد | 在文件夹中显示
+Opnemen lukt niet op deze computer: het mediapakket van Windows ontbreekt. | Recording does not work on this computer: the Windows media pack is missing. | L'enregistrement ne fonctionne pas ici : le pack multimédia de Windows manque. | No se puede grabar en este equipo: falta el paquete multimedia de Windows. | Não é possível gravar neste computador: falta o pacote multimédia do Windows. | Bu bilgisayarda kayıt yapılamıyor: Windows medya paketi eksik. | Запись на этом компьютере невозможна: нет пакета мультимедиа Windows. | لا يمكن التسجيل على هذا الحاسوب: حزمة وسائط Windows مفقودة. | 此电脑无法录制：缺少 Windows 媒体功能包。
+Opname | Recording | Enregistrement | Grabación | Gravação | Kayıt | Запись | تسجيل | 录制
+Opnemen lukt niet | Recording failed to start | L'enregistrement ne démarre pas | No se pudo empezar a grabar | Não foi possível começar a gravar | Kayıt başlatılamadı | Не удалось начать запись | تعذّر بدء التسجيل | 无法开始录制
+De opname is mislukt | The recording failed | L'enregistrement a échoué | La grabación ha fallado | A gravação falhou | Kayıt başarısız oldu | Запись не удалась | فشل التسجيل | 录制失败
+De schermen veranderden: de opname is gestopt en bewaard. | The screens changed: the recording was stopped and saved. | Les écrans ont changé : l'enregistrement a été arrêté et sauvegardé. | Las pantallas cambiaron: la grabación se detuvo y se guardó. | Os ecrãs mudaram: a gravação foi parada e guardada. | Ekranlar değişti: kayıt durduruldu ve kaydedildi. | Экраны изменились: запись остановлена и сохранена. | تغيّرت الشاشات: تم إيقاف التسجيل وحفظه. | 屏幕已变化：录制已停止并保存。
+Opname starten of stoppen | Start or stop recording | Démarrer ou arrêter l'enregistrement | Empezar o detener la grabación | Começar ou parar a gravação | Kaydı başlat veya durdur | Начать или остановить запись | بدء التسجيل أو إيقافه | 开始或停止录制
+Terug naar Video's\\NexusPen | Back to Videos\\NexusPen | Revenir à Vidéos\\NexusPen | Volver a Vídeos\\NexusPen | Voltar para Vídeos\\NexusPen | Videolar\\NexusPen klasörüne geri dön | Вернуть Видео\\NexusPen | العودة إلى مقاطع الفيديو\\NexusPen | 恢复为 视频\\NexusPen
+Kwaliteit | Quality | Qualité | Calidad | Qualidade | Kalite | Качество | الجودة | 画质
+Ware grootte | Actual size | Taille réelle | Tamaño real | Tamanho real | Gerçek boyut | Исходный размер | الحجم الحقيقي | 原始大小
+Aftellen | Countdown | Compte à rebours | Cuenta atrás | Contagem decrescente | Geri sayım | Обратный отсчёт | العد التنازلي | 倒计时
+Geluid | Sound | Son | Sonido | Som | Ses | Звук | الصوت | 声音
+Andere microfoon | Other microphone | Autre micro | Otro micrófono | Outro microfone | Başka mikrofon | Другой микрофон | ميكروفون آخر | 其他麦克风
+In beeld | On screen | À l'écran | En pantalla | No ecrã | Ekranda | В кадре | على الشاشة | 画面中
+Werkbalk in de opname | Toolbar in the recording | Barre d'outils dans l'enregistrement | Barra en la grabación | Barra na gravação | Kayıtta araç çubuğu | Панель в записи | الشريط في التسجيل | 录制中的工具栏
+Verbergen | Hide | Masquer | Ocultar | Ocultar | Gizle | Скрыть | إخفاء | 隐藏
+Tonen | Show | Afficher | Mostrar | Mostrar | Göster | Показать | إظهار | 显示

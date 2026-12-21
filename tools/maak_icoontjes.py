@@ -16,7 +16,8 @@ MAP = {
  "meer": "chevrons-right", "rand": "type-outline", "groter": "maximize-2", "aftekenen": "log-out", "vergrootglas": "search",
  "afsluiten": "power", "verplaats": "move", "krijt": "pencil-line", "kalligrafie": "pen-tool", "afbeelding": "image-plus", "zoom": "zoom-in",
  "puntjes": "ellipsis", "puntjesstaand": "ellipsis-vertical", "zandloper": "hourglass", "timer": "timer",
- "download": "download", "pauze": "pause", "afspelen": "play", "terugzetten": "rotate-ccw", "vastzetten": "pin", "losmaken": "pin-off",
+ "opnemen": "video", "venster": "app-window", "stuk": "square-dashed", "microfoon": "mic", "microfoonuit": "mic-off",
+ "klik": "mouse-pointer-click", "stop": "square", "mapopen": "folder-open", "download": "download", "pauze": "pause", "afspelen": "play", "terugzetten": "rotate-ccw", "vastzetten": "pin", "losmaken": "pin-off",
 }
 def elements(name):
     p = os.path.join(D, name + ".svg")

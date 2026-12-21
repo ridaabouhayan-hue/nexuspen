@@ -14,9 +14,9 @@ namespace NexusPen
     // ------------------------------------------------------------------ Instellingen (eigen tekenwerk, volgt het thema, alle teksten vertaald)
     class SettingsForm : Form
     {
-        public static readonly string[] PageIds = { "Algemeen", "Taal", "Uiterlijk", "Werkbalk", "Pen", "Tekst", "Stempels", "Bord", "Timer", "Sneltoetsen", "Opslaan", "Schermdelen", "Gebruik", "Knoppen", "Bijwerken", "Hulp" };
-        static readonly string[] PageNames = { "Algemeen", "Taal", "Uiterlijk", "Werkbalk", "Pen en kleuren", "Tekst", "Stempels", "Bord en achtergrond", "Timer", "Sneltoetsen", "Opslaan", "Schermdelen", "Gebruik", "Wat doet elke knop", "Bijwerken", "Hulp en foutlog" }; // vertaal
-        static readonly string[] PageIcons = { "huis", "taal", "kleuren", "rechthoek", "pen", "tekst", "stempel", "bord", "timer", "toetsen", "opslaan", "schermdelen", "grafiek", "muis", "download", "info" };
+        public static readonly string[] PageIds = { "Algemeen", "Taal", "Uiterlijk", "Werkbalk", "Pen", "Tekst", "Stempels", "Bord", "Timer", "Sneltoetsen", "Opslaan", "Opnemen", "Schermdelen", "Gebruik", "Knoppen", "Bijwerken", "Hulp" };
+        static readonly string[] PageNames = { "Algemeen", "Taal", "Uiterlijk", "Werkbalk", "Pen en kleuren", "Tekst", "Stempels", "Bord en achtergrond", "Timer", "Sneltoetsen", "Opslaan", "Opnemen", "Schermdelen", "Gebruik", "Wat doet elke knop", "Bijwerken", "Hulp en foutlog" }; // vertaal
+        static readonly string[] PageIcons = { "huis", "taal", "kleuren", "rechthoek", "pen", "tekst", "stempel", "bord", "timer", "toetsen", "opslaan", "opnemen", "schermdelen", "grafiek", "muis", "download", "info" };
         // na deze pagina's een dun streepje in de zijbalk: basis, tekenen, bewaren en delen, hulp
         static readonly string[] GroupEnds = { "Werkbalk", "Timer", "Schermdelen" };
         public static readonly string[] FontChoices = { "Segoe UI", "Andika", "Atkinson Hyperlegible", "Lexend", "Nunito", "Patrick Hand", "Arial", "Calibri", "Verdana" };
@@ -445,6 +445,7 @@ namespace NexusPen
                 case "Timer": BuildTimer(); break;
                 case "Sneltoetsen": BuildKeys(); break;
                 case "Opslaan": BuildSave(); break;
+                case "Opnemen": BuildRecord(); break;
                 case "Schermdelen": BuildShare(); break;
                 case "Gebruik": BuildUsage(); break;
                 case "Knoppen": BuildButtons(); break;
@@ -1168,6 +1169,8 @@ namespace NexusPen
             float cw = (contentW - 14 * S) / 2, rh = 38 * S;
             KeyRow(contentX, y, cw, "global:draw", "pen", L.T("Tekenen aan of uit"), delegate { return c.HotkeyDraw; });
             KeyRow(contentX + cw + 14 * S, y, cw, "global:hide", "oog", L.T("Alles in- of uitklappen"), delegate { return c.HotkeyHide; });
+            y += rh + 4 * S;
+            KeyRow(contentX, y, cw, "global:record", "opnemen", L.T("Opname starten of stoppen"), delegate { return c.HotkeyRecord; });
             y += rh;
             y = Section(y, L.T("Tijdens het tekenen"));
             int n = Shortcuts.All.Length, half = (n + 1) / 2;
@@ -1182,7 +1185,7 @@ namespace NexusPen
             foreach (Action a in laterItems) a();
             laterItems.Clear();
             y += half * (rh + 4 * S) + 8 * S;
-            Button(contentX, y, L.T("Standaard terugzetten"), "undo", delegate { c.ShortcutOverrides = ""; c.HotkeyDraw = "Ctrl+Shift+D"; c.HotkeyHide = "Ctrl+Shift+H"; ov.RegisterGlobalHotkeys(); Changed(); BuildItems(); }, false);
+            Button(contentX, y, L.T("Standaard terugzetten"), "undo", delegate { c.ShortcutOverrides = ""; c.HotkeyDraw = "Ctrl+Shift+D"; c.HotkeyHide = "Ctrl+Shift+H"; c.HotkeyRecord = "Ctrl+Shift+U"; ov.RegisterGlobalHotkeys(); Changed(); BuildItems(); }, false);
         }
 
         List<Action> laterItems = new List<Action>();
@@ -1290,10 +1293,11 @@ namespace NexusPen
                 if (combo.Length == 0) { Notice(L.T("Deze sneltoets kan niet leeg zijn.")); return; }
                 string clash = Shortcuts.ConflictGlobal(combo);
                 if (clash != null) { Notice(clash); return; }
-                string oldDraw = Cfg.HotkeyDraw, oldHide = Cfg.HotkeyHide;
-                if (recording == "global:draw") Cfg.HotkeyDraw = combo; else Cfg.HotkeyHide = combo;
+                string oldDraw = Cfg.HotkeyDraw, oldHide = Cfg.HotkeyHide, oldRec = Cfg.HotkeyRecord;
+                if ((recording != "global:draw" && combo == Cfg.HotkeyDraw) || (recording != "global:hide" && combo == Cfg.HotkeyHide) || (recording != "global:record" && combo == Cfg.HotkeyRecord)) { Notice(L.F("{0} is al in gebruik door een ander programma.", combo)); return; }
+                if (recording == "global:draw") Cfg.HotkeyDraw = combo; else if (recording == "global:record") Cfg.HotkeyRecord = combo; else Cfg.HotkeyHide = combo;
                 string err = ov.RegisterGlobalHotkeys();
-                if (err != null) { Cfg.HotkeyDraw = oldDraw; Cfg.HotkeyHide = oldHide; ov.RegisterGlobalHotkeys(); Notice(err); }
+                if (err != null) { Cfg.HotkeyDraw = oldDraw; Cfg.HotkeyHide = oldHide; Cfg.HotkeyRecord = oldRec; ov.RegisterGlobalHotkeys(); Notice(err); }
                 else Notice(L.T("Opgeslagen."));
             }
             else
@@ -1415,6 +1419,71 @@ namespace NexusPen
         }
 
         public static string Explorer { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"); } }
+
+        // ---- Opnemen: waar het filmpje heen gaat, hoe scherp, aftellen, geluid en wat er in beeld komt
+        void BuildRecord()
+        {
+            Settings c = Cfg;
+            float y = Heading(contentTop, L.T("Opnemen"), null);
+            y = Section(y, L.T("Bewaren"));
+            string dir = ov.RecordDir;
+            Add(new RectangleF(contentX, y, contentW - 96 * S, 40 * S), L.T("Map openen"), delegate { try { Directory.CreateDirectory(ov.RecordDir); } catch { } OpenFolder(ov.RecordDir); }, delegate(Graphics g, Item it, bool h)
+            {
+                RoundFill(g, it.R, h ? Raised : Card, 9);
+                Icons.Draw(g, "map", new RectangleF(it.R.X + 8 * S, it.R.Y, 24 * S, it.R.Height), 16 * S, T.Icon, 2f);
+                Txt(g, dir, new RectangleF(it.R.X + 38 * S, it.R.Y, it.R.Width - 46 * S, it.R.Height), T.Text, 12, false, StringAlignment.Near, false);
+            });
+            Add(new RectangleF(contentX + contentW - 88 * S, y, 40 * S, 40 * S), L.T("Andere map kiezen"), delegate { ChooseRecordFolder(); }, delegate(Graphics g, Item it, bool h)
+            {
+                RoundFill(g, it.R, h ? Raised : Field, 9);
+                Icons.Draw(g, "pen", it.R, 16 * S, T.Icon, 2f);
+            });
+            Add(new RectangleF(contentX + contentW - 42 * S, y, 40 * S, 40 * S), L.T("Terug naar Video's\\NexusPen"), delegate { c.RecordFolder = ""; Changed(); BuildItems(); Invalidate(); }, delegate(Graphics g, Item it, bool h)
+            {
+                RoundFill(g, it.R, h ? Raised : Field, 9);
+                Icons.Draw(g, "terugzetten", it.R, 16 * S, string.IsNullOrEmpty(c.RecordFolder) ? T.Muted : T.Icon, 2f);
+            });
+            Mark(y + 40 * S);
+            y += 48 * S;
+            y = Segments(y, L.T("Kwaliteit"), null, new string[] { "720p", "1080p", L.T("Ware grootte") }, delegate { return c.RecordQuality; }, delegate(int i) { c.RecordQuality = i; });
+            y = Segments(y, L.T("Aftellen"), null, new string[] { L.T("Uit"), "3 s", "5 s" }, delegate { return c.RecordCountdown; }, delegate(int i) { c.RecordCountdown = i; });
+            y = Section(y, L.T("Geluid"));
+            y = Toggle(y, L.T("Microfoon"), string.IsNullOrEmpty(c.RecordMicName) ? L.T("Standaard van Windows") : c.RecordMicName, delegate { return c.RecordMic; }, delegate(bool v) { c.RecordMic = v; });
+            {
+                // welke microfoon: een knop met de keuzes
+                float bx = contentX;
+                Button(bx, y + 4 * S, L.T("Andere microfoon"), "microfoon", delegate
+                {
+                    ContextMenuStrip menu = new ContextMenuStrip();
+                    ToolStripMenuItem def = new ToolStripMenuItem(L.T("Standaard van Windows")); def.Checked = string.IsNullOrEmpty(c.RecordMicName);
+                    def.Click += delegate { c.RecordMicName = ""; c.RecordMic = true; Changed(); BuildItems(); Invalidate(); };
+                    menu.Items.Add(def);
+                    foreach (string n0 in Mic.Names())
+                    {
+                        string n = n0;
+                        ToolStripMenuItem mi = new ToolStripMenuItem(n); mi.Checked = c.RecordMicName == n;
+                        mi.Click += delegate { c.RecordMicName = n; c.RecordMic = true; Changed(); BuildItems(); Invalidate(); };
+                        menu.Items.Add(mi);
+                    }
+                    menu.Show(Control.MousePosition);
+                }, false);
+                Mark(y + 44 * S);
+                y += 52 * S;
+            }
+            y = Section(y, L.T("In beeld"));
+            y = Segments(y, L.T("Werkbalk in de opname"), null, new string[] { L.T("Verbergen"), L.T("Tonen") }, delegate { return c.RecordShowBar ? 1 : 0; }, delegate(int i) { c.RecordShowBar = i == 1; });
+            y = Toggle(y, L.T("Klikken laten zien (rode kring)"), null, delegate { return c.ClickRings; }, delegate(bool v) { c.ClickRings = v; ov.ApplyKeyHook(); });
+        }
+
+        void ChooseRecordFolder()
+        {
+            using (FolderBrowserDialog d = new FolderBrowserDialog())
+            {
+                d.SelectedPath = ov.RecordDir;
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                Cfg.RecordFolder = d.SelectedPath; Changed(); BuildItems(); Invalidate();
+            }
+        }
 
         void BuildShare()
         {

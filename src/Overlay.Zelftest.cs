@@ -403,6 +403,37 @@ namespace NexusPen
                                         strokes.Clear(); strokes.AddRange(keepE); StoreActive(); Rebuild();
                                         Cfg.EraserMode = keepMode;
                                     }
+                                    // opnemen: de opnamebalk komt nooit over de werkbalk, en een korte opname geeft een echt filmpje
+                                    {
+                                        Rectangle full = Screen.PrimaryScreen.Bounds;
+                                        Size ps = new Size(320, 46);
+                                        Point pp = PillPlace(full, ps);
+                                        Rectangle pr = new Rectangle(pp, ps);
+                                        bool free = !pr.IntersectsWith(toolbar.Bounds) && Screen.PrimaryScreen.WorkingArea.Contains(pr);
+                                        Console.WriteLine("Opnamebalk bij het hele scherm: niet over de werkbalk " + free + " (" + pr + ", balk " + toolbar.Bounds + ")");
+                                        if (!free) { Program.SelfTestErrors++; Console.Error.WriteLine("Opnamebalk komt over de werkbalk"); }
+                                        if (!ScreenRecorder.Available) Console.WriteLine("Opnemen: Windows Media Foundation is er niet op deze computer, overgeslagen");
+                                        else
+                                        {
+                                            string vp = Path.Combine(Path.GetTempPath(), "nexuspen-zelftest.mp4");
+                                            try { if (File.Exists(vp)) File.Delete(vp); } catch { }
+                                            ScreenRecorder tr = new ScreenRecorder(new Rectangle(full.X + 100, full.Y + 100, 641, 361), vp, 1080, -1);
+                                            bool recOk = false; long size = 0;
+                                            try
+                                            {
+                                                tr.Start();
+                                                for (int wi = 0; wi < 30; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+                                                recOk = tr.Stop();
+                                                size = File.Exists(vp) ? new FileInfo(vp).Length : 0;
+                                            }
+                                            catch (Exception ex) { Console.WriteLine("Opnemen: " + ex.Message); }
+                                            Bitmap th = tr.TakeThumbnail(); if (th != null) th.Dispose();
+                                            bool good = recOk && size > 2000 && tr.FramesWritten >= 20 && tr.Width == 640 && tr.Height == 360;
+                                            Console.WriteLine("Opnemen: filmpje " + good + " (" + size + " bytes, " + tr.FramesWritten + " beelden, " + tr.FramesSkipped + " overgeslagen, " + tr.Width + "x" + tr.Height + (tr.Error != null ? ", fout: " + tr.Error : "") + ")");
+                                            if (!good) { Program.SelfTestErrors++; Console.Error.WriteLine("Opnemen werkt niet"); }
+                                            try { File.Delete(vp); } catch { }
+                                        }
+                                    }
                                 }
                                 catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas werkt niet: " + ex.Message); }
                             }
@@ -755,7 +786,8 @@ namespace NexusPen
             Program.Quitting = true;   // de waakhond laat ons rustig afsluiten (bewaren kan op een schoolnetwerk even duren)
             try { CloseAllLoupes(); if (lesTimer != null && !lesTimer.IsDisposed) lesTimer.Dispose(); } catch { }
             try { CloseTextInput(true); } catch (Exception ex) { Log.Error("Tekst afmaken bij afsluiten", ex); }   // getypte tekst niet kwijtraken
-            for (int i = 1; i <= 2; i++) W.UnregisterHotKey(Handle, i);
+            try { FinishRecordingNow(); } catch (Exception ex) { Log.Error("Opname afmaken bij afsluiten", ex); }   // een lopende opname netjes afmaken
+            for (int i = 1; i <= 3; i++) W.UnregisterHotKey(Handle, i);
             RemoveKeyHook();
             SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
             timer.Stop();
@@ -805,6 +837,7 @@ namespace NexusPen
                 {
                     case 1: ToggleDraw(); break;
                     case 2: ToggleAllHidden(); break;
+                    case 3: ToggleRecording(); break;
                 }
                 return;
             }

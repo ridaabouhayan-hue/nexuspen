@@ -73,7 +73,7 @@ namespace NexusPen
         {
             base.OnHandleCreated(e);
             W.SetProp(Handle, "MicrosoftTabletPenServiceProperty", new IntPtr(W.TABLET_FLAGS));
-            W.HideFromCapture(Handle, ov.Cfg.HideFromCapture && !AlwaysShared);
+            W.HideFromCapture(Handle, HiddenFromCapture);
             RenderNow();
             ApplyGlass();
             UpdateFadeTimer();
@@ -121,7 +121,13 @@ namespace NexusPen
         }
 
         // ook glas en vervagen: die kunnen bij een andere instelling veranderd zijn
-        public void ApplyCaptureSetting() { if (IsHandleCreated) W.HideFromCapture(Handle, ov.Cfg.HideFromCapture && !AlwaysShared); ApplyGlass(); UpdateFadeTimer(); }
+        public void ApplyCaptureSetting() { if (IsHandleCreated) W.HideFromCapture(Handle, HiddenFromCapture); ApplyGlass(); UpdateFadeTimer(); }
+
+        // Tijdens een opname: de werkbalk en zijn venstertjes niet in het filmpje (tenzij je dat in Instellingen anders zet)
+        public static bool RecordingHides;
+        // Nooit in een opname of bij schermdelen (de opnamebalk zelf)
+        protected virtual bool NeverShared { get { return false; } }
+        bool HiddenFromCapture { get { return NeverShared || ((ov.Cfg.HideFromCapture || RecordingHides) && !AlwaysShared); } }
 
         // ---- glas (Uiterlijk > Effect): 0 dicht, 1 mat glas, 2 helder glas, 3 mica
         // Windows maakt wat erachter ligt wazig; wij tekenen er een (half)doorzichtige laag in de themakleur overheen.

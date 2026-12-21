@@ -28,6 +28,8 @@ namespace NexusPen
                 Log.Info("Sneltoets " + Cfg.HotkeyDraw + " kon niet worden ingesteld (ongeldig of al in gebruik door een ander programma)");
             if (!Settings.ParseHotkey(Cfg.HotkeyHide, out mods, out vk) || !W.RegisterHotKey(Handle, 2, mods | W.MOD_NOREPEAT, vk))
                 Log.Info("Sneltoets " + Cfg.HotkeyHide + " kon niet worden ingesteld (ongeldig of al in gebruik door een ander programma)");
+            if (!Settings.ParseHotkey(Cfg.HotkeyRecord, out mods, out vk) || !W.RegisterHotKey(Handle, 3, mods | W.MOD_NOREPEAT, vk))
+                Log.Info("Sneltoets " + Cfg.HotkeyRecord + " kon niet worden ingesteld (ongeldig of al in gebruik door een ander programma)");
             ApplyKeyHook();   // sneltoetsen overal
         }
 
@@ -35,13 +37,15 @@ namespace NexusPen
         public string RegisterGlobalHotkeys()
         {
             if (!IsHandleCreated) return null;
-            W.UnregisterHotKey(Handle, 1); W.UnregisterHotKey(Handle, 2);
+            W.UnregisterHotKey(Handle, 1); W.UnregisterHotKey(Handle, 2); W.UnregisterHotKey(Handle, 3);
             string err = null;
             int mods, vk;
             if (!Settings.ParseHotkey(Cfg.HotkeyDraw, out mods, out vk) || !W.RegisterHotKey(Handle, 1, mods | W.MOD_NOREPEAT, vk))
                 err = L.F("{0} is al in gebruik door een ander programma.", Cfg.HotkeyDraw);
             if (!Settings.ParseHotkey(Cfg.HotkeyHide, out mods, out vk) || !W.RegisterHotKey(Handle, 2, mods | W.MOD_NOREPEAT, vk))
                 err = L.F("{0} is al in gebruik door een ander programma.", Cfg.HotkeyHide);
+            if (!Settings.ParseHotkey(Cfg.HotkeyRecord, out mods, out vk) || !W.RegisterHotKey(Handle, 3, mods | W.MOD_NOREPEAT, vk))
+                err = L.F("{0} is al in gebruik door een ander programma.", Cfg.HotkeyRecord);
             SetupTrayMenu();
             return err;
         }
