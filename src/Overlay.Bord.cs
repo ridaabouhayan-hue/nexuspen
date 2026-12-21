@@ -199,7 +199,8 @@ namespace NexusPen
         {
             if (allHidden) return;
             DropTapDot("inklappen");
-            collapsedDraw = DrawMode; collapsedTool = CurrentTool;
+            collapsedTool = CurrentTool == Tool.Pixel ? pixelBackTool : CurrentTool;   // nooit terugkomen in de verpixelstand
+            collapsedDraw = DrawMode && collapsedTool != Tool.Mouse && collapsedTool != Tool.Pixel;
             // alles weg: ook de vergrootglazen; de timer loopt door maar is even onzichtbaar
             CloseAllLoupes();
             timerWasVisible = TimerVisible; if (timerWasVisible) lesTimer.Hide();

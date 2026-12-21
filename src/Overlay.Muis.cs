@@ -34,6 +34,17 @@ namespace NexusPen
             return new PointF((float)(a.X + Math.Cos(ang) * len), (float)(a.Y + Math.Sin(ang) * len));
         }
 
+        Tool pixelBackTool = Tool.Mouse;
+        void LeavePixelSoon()
+        {
+            BeginInvoke((MethodInvoker)delegate
+            {
+                if (CurrentTool != Tool.Pixel) return;
+                Tool back = pixelBackTool;
+                if (back == Tool.Pixel || back == Tool.Mouse || !DrawMode) SetTool(Tool.Mouse); else SetTool(back);
+            });
+        }
+
         float EraserRadius { get { return Math.Max(4, Math.Min(ToolCursor.MaxCircle / 2, PenWidth * 2)); } }   // ook een kleine gum voor precies werk
 
         readonly HashSet<Stroke> erasedCopies = new HashSet<Stroke>();   // al gekopieerd tijdens deze veeg
@@ -301,6 +312,7 @@ namespace NexusPen
             {
                 // niet verpixelen wat er op dat moment toevallig in beeld kwam (het takenvenster, een melding)
                 pendingDirty = U(pendingDirty, StrokeBounds(current)); current = null; dirty = true;
+                LeavePixelSoon();
                 return;
             }
             if (current != null || erasing || dragging || resizing || banding || groupMoving || groupResizing)
@@ -379,7 +391,15 @@ namespace NexusPen
             Stroke s = current;
             current = null;
             // een vorm waar je alleen op tikte (rechthoek, lijn, pijl of cirkel van 0 pixels) is nooit bedoeld: niet tekenen
-            if (s.Tool == Tool.Pixel) { pendingDirty = U(pendingDirty, StrokeBounds(s)); dirty = true; PixelateArea(Render.Norm(s.Pts[0], s.Pts[1])); return; }   // verpixelen: het stuk eronder onherkenbaar maken
+            if (s.Tool == Tool.Pixel)
+            {
+                // verpixelen: het stuk eronder onherkenbaar maken. Het is een keer slepen: daarna terug naar wat je deed
+                // (anders bleef NexusPen in de verpixelstand en deed een gewone klik niets: dan leek je scherm vast te zitten)
+                pendingDirty = U(pendingDirty, StrokeBounds(s)); dirty = true;
+                PixelateArea(Render.Norm(s.Pts[0], s.Pts[1]));
+                LeavePixelSoon();
+                return;
+            }
             if (IsShape(s.Tool) && s.Pts.Count >= 2 && Dist(s.Pts[0], s.Pts[s.Pts.Count - 1]) < 3)
             {
                 pendingDirty = U(pendingDirty, StrokeBounds(s));

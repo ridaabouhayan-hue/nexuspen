@@ -633,7 +633,10 @@ namespace NexusPen
             if (lasers.Count > 0) dirty = true;
         }
 
-        void RenderFrame()
+        // Tijdens een opname leest NexusPen de tekenlaag van een andere draad: nooit midden in het tekenen
+        void RenderFrame() { lock (bufferLock) RenderFrameLocked(); }
+
+        void RenderFrameLocked()
         {
             Program.Ping();   // ook tijdens druk slepen (dan komt de klok-tik soms niet aan de beurt): NexusPen leeft
             dirty = false;
@@ -751,7 +754,7 @@ namespace NexusPen
                 if (!ok) { useIndirect = false; Log.Info("Gedeeltelijk verversen werkt niet op deze pc (code " + Marshal.GetLastWin32Error() + "), voortaan volledig verversen"); }
             }
             if (!ok) W.UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref size, memDC, ref src, 0, ref bf, W.ULW_ALPHA);
-            inkShowing = BoardMode != Board.None || strokes.Count > 0 || current != null || lasers.Count > 0 || fading.Count > 0 || clickRings.Count > 0 || focus || typing != null || selected != null || group != null || banding;
+            inkShowing = (DrawMode && BoardMode != Board.None) || (ShowStrokesNow && strokes.Count > 0) || current != null || lasers.Count > 0 || fading.Count > 0 || clickRings.Count > 0 || focus || typing != null || selected != null || group != null || banding;
             double t1 = Perf.Now;
             Perf.Frame.Add(t1 - t0);
             if (inputAt >= 0) { Perf.Ink.Add(t1 - inputAt); inputAt = -1; }

@@ -1,8 +1,13 @@
-NexusPen 1.11.0 for Windows 10 and 11.
+NexusPen 1.11.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.11.0**
+**New in 1.11.1**
+- **Fixed: the screen seemed stuck after pixelating.** NexusPen stayed in the pixelate mode, where a normal click does nothing, and folding the toolbar in and out brought that mode back. Now pixelating is one drag: afterwards you are back to what you were doing (the mouse or your pen), and a single click without dragging also stops it.
+- **Smooth drawing in your recordings:** Windows only passed your drawing on to the recording now and then (about 13 times per second), so lines appeared in jumps in the video. NexusPen now puts your drawing into every frame itself, 60 times per second, for This screen and A part (A window already did this). A screenshot during a recording still includes your drawing as usual, and the lesson timer and magnifiers stay on top of your drawing in the video, just like on screen.
+- Good to know: while a recording runs, people who watch your shared screen in Zoom or Teams do not see your drawing. After you stop, they see it again.
+
+**Also in 1.11.0**
 - **Record A window, and only that window:** NexusPen now uses the recording technique of Windows itself. Only what is inside the window you pick ends up in the video: no taskbar, no notifications, and no other window that slides in front of it. Your drawing is put on top. Moving the window is fine, the red frame moves along. Choosing a window is also better: the desktop, the taskbar and invisible helper windows of other programs can no longer be picked.
 - **Eraser Just a piece, done properly:** pen and highlighter lines are cut where you erase, and a line, rectangle or circle turns into a normal line that is cut as well. Text, arrows and stamps disappear in one go (half a letter never looked right).
 - **Quick colours, smaller:** small circles in a square of four, or in a row. Choose 1 to 8 colours with the plus in Settings > Pen and colours (click a circle there to remove one), or right-click a circle on the toolbar.

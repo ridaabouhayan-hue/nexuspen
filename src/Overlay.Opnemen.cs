@@ -67,6 +67,8 @@ namespace NexusPen
         void RestoreInkCapture()
         {
             if (!inkExcluded) return;
+            // eerst de opname laten ophouden met erover leggen (anders een paar beelden met de tekening dubbel)
+            if (recorderForInk != null) { recorderForInk.InkExcluded = false; recorderForInk.InkSource = null; recorderForInk = null; }
             inkExcluded = false;
             if (IsHandleCreated) W.ExcludeFromCapture(Handle, false);
         }
@@ -75,8 +77,31 @@ namespace NexusPen
         public void WithInkCapturable(Action a)
         {
             if (!inkExcluded || !IsHandleCreated) { a(); return; }
+            ScreenRecorder rec = recorderForInk;
+            if (rec != null) rec.InkPaused = true;   // de opname ziet de tekenlaag nu zelf: niet dubbel erover
             W.ExcludeFromCapture(Handle, false);
-            try { a(); } finally { if (inkExcluded) W.ExcludeFromCapture(Handle, true); }
+            try { try { W.DwmFlush(); } catch { } a(); }
+            finally
+            {
+                if (inkExcluded) W.ExcludeFromCapture(Handle, true);
+                if (rec != null) { try { W.DwmFlush(); } catch { } rec.InkPaused = false; }
+            }
+        }
+        ScreenRecorder recorderForInk;
+
+        // welke vensters van NexusPen op je scherm boven de tekenlaag liggen (en in het filmpje horen)
+        void UpdateInkCovers()
+        {
+            System.Collections.Generic.List<Rectangle> l = new System.Collections.Generic.List<Rectangle>();
+            if (TimerVisible) l.Add(lesTimer.Bounds);
+            foreach (Loupe lp in pinnedLoupes)
+            {
+                if (lp == null || lp.IsDisposed) continue;
+                if (lp.Visible) l.Add(lp.Bounds);
+                if (lp.Strip != null && !lp.Strip.IsDisposed && lp.Strip.Visible) l.Add(lp.Strip.Bounds);
+            }
+            if (Cfg.RecordShowBar && toolbar != null && toolbar.Visible) l.Add(toolbar.Bounds);
+            inkCovers = l.ToArray();
         }
 
         public void BeginRecording(int area)
@@ -145,6 +170,9 @@ namespace NexusPen
                 inkExcluded = true;
                 inkHwnd = Handle;
                 rec.InkSource = CopyInk;
+                rec.InkExcluded = true;
+                UpdateInkCovers();
+                recorderForInk = rec;
             }
             if (window != IntPtr.Zero)
             {
@@ -217,6 +245,7 @@ namespace NexusPen
         public void CheckRecording()
         {
             if (recorder != null && recorder.Error != null && !recordStopping) { StopRecording(true); return; }
+            if (recorder != null) UpdateInkCovers();
             // een venster dat je verschuift: de rode rand gaat mee
             if (recorder != null && recorder.Window != IntPtr.Zero && recordFrame != null && !recordFrame.IsDisposed) recordFrame.MoveTo(recorder.CurrentRect);
         }

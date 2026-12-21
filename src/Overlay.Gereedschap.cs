@@ -145,6 +145,7 @@ namespace NexusPen
             if (t != Tool.Select) Deselect();
             if (t != Tool.Laser) FadeLasersNow();
             bool wasFocus = CurrentTool == Tool.Focus;
+            if (t == Tool.Pixel && CurrentTool != Tool.Pixel) pixelBackTool = DrawMode ? CurrentTool : Tool.Mouse;   // na het verpixelen hierheen terug
             CurrentTool = t;
             if (t != Tool.Focus && t != Tool.Select && t != Tool.Loupe && t != Tool.Pixel) LastDrawTool = t;
             if (IsShape(t)) LastShape = t;

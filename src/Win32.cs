@@ -192,6 +192,7 @@ namespace NexusPen
 
         // Venster wel of niet zichtbaar in schermdelen (Zoom, Teams). Werkt vanaf Windows 10 versie 2004.
         // Alleen buiten opnames laten (nooit zwart maken): kan vanaf Windows 10 versie 2004. false = kan niet.
+        [DllImport("dwmapi.dll")] public static extern int DwmFlush();
         public static bool ExcludeFromCapture(IntPtr hwnd, bool on)
         {
             try

@@ -17,7 +17,9 @@ namespace NexusPen
         public readonly Rectangle Region;     // wat er wordt opgenomen (schermpixels)
         public IntPtr Window;                  // Een venster: alleen dit venster opnemen (Windows Graphics Capture)
         public Point WindowOffset = new Point(int.MinValue, 0);   // waar het stuk binnen het venster begint (bij het kiezen bepaald)
-        public Func<Rectangle, IntPtr, int, bool> InkSource;   // je tekening op een stuk scherm (van de tekenlaag), voor over het venster
+        public volatile Func<Rectangle, IntPtr, int, bool> InkSource;
+        public volatile bool InkExcluded;      // de tekenlaag staat buiten de opname van Windows (dan leggen wij hem erover)
+        public volatile bool InkPaused;        // even niet (een schermafbeelding tijdens het opnemen)   // je tekening op een stuk scherm (van de tekenlaag), voor over het venster
         Rectangle current;                     // waar het opgenomen stuk nu op het scherm staat (een venster kan verschuiven)
         public Rectangle CurrentRect { get { lock (thumbLock) return current; } }
         public readonly string FilePath;
@@ -325,10 +327,11 @@ namespace NexusPen
                     }
                     if (dd != null) ScreenUpdates = dd.Updates;
                     // je tekening erover (alleen als er iets op de tekenlaag staat)
-                    if (inkBits != IntPtr.Zero && InkSource != null)
+                    Func<Rectangle, IntPtr, int, bool> src = InkSource;   // kan tijdens het stoppen weg gaan
+                    if (inkBits != IntPtr.Zero && src != null && !InkPaused && (wc != null || InkExcluded))
                     {
                         bool ink = false;
-                        try { ink = InkSource(CurrentRect, inkBits, Region.Width * 4); } catch (Exception ex) { Log.Error("Opnemen: tekening erover", ex); }
+                        try { ink = src(CurrentRect, inkBits, Region.Width * 4); } catch (Exception ex) { Log.Error("Opnemen: tekening erover", ex); }
                         if (ink)
                         {
                             W.GdiFlush();

@@ -26,7 +26,8 @@ namespace NexusPen
 
         // De opname van een venster leest de tekenlaag van een andere draad: nooit terwijl de buffers wisselen
         readonly object bufferLock = new object();
-        volatile bool inkShowing = true;   // staat er iets op de tekenlaag? (zo niet, dan hoeft de opname niets over het venster te leggen)
+        volatile bool inkShowing = true;
+        volatile Rectangle[] inkCovers = new Rectangle[0];   // vensters van NexusPen boven de tekenlaag (timer, vergrootglas): daar geen tekening overheen   // staat er iets op de tekenlaag? (zo niet, dan hoeft de opname niets over het venster te leggen)
         int bufW, bufH;
         IntPtr inkHwnd;
 
@@ -85,6 +86,14 @@ namespace NexusPen
                     if (x0 > 0) W.ZeroMemory(row, new UIntPtr((uint)(x0 * 4)));
                     W.CopyMemory(new IntPtr(row.ToInt64() + x0 * 4), new IntPtr(bits.ToInt64() + ((long)sy * bufW + ox + x0) * 4), new UIntPtr((uint)((x1 - x0) * 4)));
                     if (x1 < w) W.ZeroMemory(new IntPtr(row.ToInt64() + x1 * 4), new UIntPtr((uint)((w - x1) * 4)));
+                }
+                // de timer en vergrootglazen liggen op je scherm boven je tekening: in het filmpje ook
+                foreach (Rectangle c0 in inkCovers)
+                {
+                    Rectangle c = Rectangle.Intersect(c0, screen);
+                    if (c.Width <= 0 || c.Height <= 0) continue;
+                    for (int y = c.Top; y < c.Bottom; y++)
+                        W.ZeroMemory(new IntPtr(dst.ToInt64() + (long)(y - screen.Y) * dstStride + (c.X - screen.X) * 4), new UIntPtr((uint)(c.Width * 4)));
                 }
                 return true;
             }

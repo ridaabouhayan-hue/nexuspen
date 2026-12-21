@@ -574,10 +574,10 @@ namespace NexusPen
                                                 Console.WriteLine("Meting: " + calm);
                                                 Console.WriteLine("Meting: " + busy + ", scherm veranderde " + (int)Math.Round((tr.ScreenUpdates - u0) / Math.Max(0.1, secs)) + " keer per seconde");
                                                 recOk = tr.Stop();
-                                                W.ExcludeFromCapture(Handle, false);
                                                 size = File.Exists(vp) ? new FileInfo(vp).Length : 0;
                                             }
                                             catch (Exception ex) { Console.WriteLine("Opnemen: " + ex + " (dicht " + IsDisposed + ", zichtbaar " + Visible + ")"); }
+                                            finally { W.ExcludeFromCapture(Handle, false); }
                                             Bitmap th = tr.TakeThumbnail(); if (th != null) th.Dispose();
                                             bool good = recOk && size > 2000 && tr.FramesWritten >= 40 && tr.Width == 640 && tr.Height == 360;
                                             Console.WriteLine("Opnemen: filmpje " + good + " (" + size + " bytes, " + tr.FramesWritten + " beelden, " + tr.FramesSkipped + " overgeslagen, " + tr.Width + "x" + tr.Height + ", via " + tr.Method + (tr.Error != null ? ", fout: " + tr.Error : "") + ")");
@@ -741,6 +741,15 @@ namespace NexusPen
                 if (BoardMode != Board.None) SetBoard(Board.None, false);
                 SetTool(Tool.Mouse);
                 for (int wi = 0; wi < 10; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                // verpixelen: een gewone klik (of een keer slepen) en je bent terug, nooit vast in de verpixelstand
+                SetTool(Tool.Pixel);
+                Rectangle wa0 = Screen.PrimaryScreen.WorkingArea;
+                PointF pc = new PointF(wa0.X - vs.X + wa0.Width / 2, wa0.Y - vs.Y + wa0.Height / 2);
+                SimDown(Mouse(MouseButtons.Left, pc)); SimUp(Mouse(MouseButtons.Left, pc));
+                for (int wi = 0; wi < 5; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(20); }
+                bool back = CurrentTool == Tool.Mouse && !DrawMode;
+                Console.WriteLine("Verpixelen: na een klik weer gewoon de muis " + back);
+                if (!back) { Program.SelfTestErrors++; Console.Error.WriteLine("Na verpixelen blijft NexusPen in de verpixelstand"); }
                 string before = WhoGetsClicks();
                 LastShotPath = null; Screenshot();
                 for (int wi = 0; wi < 60; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
