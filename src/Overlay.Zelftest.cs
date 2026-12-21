@@ -418,7 +418,14 @@ namespace NexusPen
                                                     Stroke ms = new Stroke(); ms.Tool = Tool.Marker; ms.Width = row < 2 ? 10 : 6; ms.Color = row % 2 == 0 ? Color.FromArgb(37, 99, 235) : Color.FromArgb(250, 204, 21);
                                                     if (row != 3) ms.Style = Stroke.FlatMarker;
                                                     float yy = 50 + row * 65;
-                                                    for (int k = 0; k <= 60; k++) ms.Pts.Add(new PointF(50 + k * 13, yy + (float)Math.Round(Math.Sin(k / 9.0) * 3 + rnd.Next(-1, 2))));   // hele pixels, zoals de muis
+                                                    // hele pixels met een trillende hand (zoals de muis); de platte punt gaat door dezelfde rust als bij het tekenen
+                                                    PointF sm = new PointF(50, yy);
+                                                    for (int k = 0; k <= 120; k++)
+                                                    {
+                                                        PointF raw = new PointF(50 + k * 6.5f, yy + (float)Math.Round(Math.Sin(k / 18.0) * 3 + rnd.Next(-1, 2)));
+                                                        if (ms.Style == Stroke.FlatMarker) { float kk = 1f - (float)Math.Exp(-16 / 36.0); sm = new PointF(sm.X + (raw.X - sm.X) * kk, sm.Y + (raw.Y - sm.Y) * kk); raw = sm; }
+                                                        if (ms.Pts.Count == 0 || Math.Abs(raw.X - ms.Pts[ms.Pts.Count - 1].X) + Math.Abs(raw.Y - ms.Pts[ms.Pts.Count - 1].Y) > 1.5f) ms.Pts.Add(raw);
+                                                    }
                                                     Render.Draw(mg, ms, 1f);
                                                 }
                                             }

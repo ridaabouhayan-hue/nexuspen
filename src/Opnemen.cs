@@ -142,7 +142,12 @@ namespace NexusPen
             Redraw(true);
         }
 
-        protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); }
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            Activate();
+            keys.Interval = 30; keys.Tick += delegate { if (!done && !IsDisposed) WatchKeys(); }; keys.Start();
+        }
 
         Rectangle Local(Rectangle r) { r.Offset(-vs.X, -vs.Y); return r; }
 
@@ -312,27 +317,25 @@ namespace NexusPen
             return w;
         }
 
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            base.OnKeyDown(e);
-            if (e.KeyCode == Keys.Escape) Cancel();
-            else if (e.KeyCode == Keys.Enter && sel.Width > 0) Pick();
-        }
-
         bool done;
         void Pick() { if (done || sel.Width <= 0) return; done = true; Rectangle r = sel; Close(); picked(r); }
         void Cancel() { if (done) return; done = true; Close(); if (cancelled != null) cancelled(); }
 
-        protected override void OnDeactivate(EventArgs e)
+        // Esc en Enter werken altijd, ook als Windows dit venster niet vooraan zette (dan krijgt het geen toetsen)
+        readonly Timer keys = new Timer();
+        bool escDown = true, enterDown = true;   // al ingedrukt bij het openen: telt pas na loslaten
+        void WatchKeys()
         {
-            base.OnDeactivate(e);
-            // ergens anders heen (Alt+Tab, de Windows-toets): dan stoppen we met kiezen
-            if (!done && !dragging) BeginInvoke((MethodInvoker)delegate { if (!done && !IsDisposed && Form.ActiveForm != this) Cancel(); });
+            bool esc = (W.GetAsyncKeyState(W.VK_ESCAPE) & 0x8000) != 0, enter = (W.GetAsyncKeyState(0x0D) & 0x8000) != 0;
+            if (esc && !escDown) Cancel();
+            else if (enter && !enterDown && sel.Width > 0) Pick();
+            escDown = esc; enterDown = enter;
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             base.OnFormClosed(e);
+            keys.Stop(); keys.Dispose();
             if (frame != null) { frame.Dispose(); frame = null; }
             if (memDC != IntPtr.Zero) { W.SelectObject(memDC, oldBmp); W.DeleteObject(hBmp); W.DeleteDC(memDC); memDC = IntPtr.Zero; }
         }
