@@ -417,7 +417,7 @@ namespace NexusPen
                                         {
                                             string vp = Path.Combine(Path.GetTempPath(), "nexuspen-zelftest.mp4");
                                             try { if (File.Exists(vp)) File.Delete(vp); } catch { }
-                                            ScreenRecorder tr = new ScreenRecorder(new Rectangle(full.X + 100, full.Y + 100, 641, 361), vp, 1080, -1);
+                                            ScreenRecorder tr = new ScreenRecorder(new Rectangle(full.X, full.Y, 641, 361), vp, 1080, -1);   // linksboven, met de werkbalk erin: zo zie je of het filmpje rechtop staat
                                             bool recOk = false; long size = 0;
                                             try
                                             {
@@ -431,7 +431,7 @@ namespace NexusPen
                                             bool good = recOk && size > 2000 && tr.FramesWritten >= 20 && tr.Width == 640 && tr.Height == 360;
                                             Console.WriteLine("Opnemen: filmpje " + good + " (" + size + " bytes, " + tr.FramesWritten + " beelden, " + tr.FramesSkipped + " overgeslagen, " + tr.Width + "x" + tr.Height + (tr.Error != null ? ", fout: " + tr.Error : "") + ")");
                                             if (!good) { Program.SelfTestErrors++; Console.Error.WriteLine("Opnemen werkt niet"); }
-                                            try { File.Delete(vp); } catch { }
+                                            try { if (File.Exists(vp)) File.Copy(vp, Path.Combine(shots, "27-opname.mp4"), true); File.Delete(vp); } catch { }
                                         }
                                     }
                                 }
