@@ -1,8 +1,14 @@
-NexusPen 1.9.1 for Windows 10 and 11.
+NexusPen 1.9.2 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.9.1**
+**New in 1.9.2**
+- **Smoother recordings:** the picture now comes straight from the graphics card (Desktop Duplication, the same technique OBS and Windows use). Recording runs at **60 frames per second** (or 30, in Settings > Record), the video plays back evenly, and the mouse pointer no longer flickers. Older or remote computers fall back to the previous method by themselves.
+- **Choosing what to record works better:** This screen, A window and A part all first show what will be recorded, darker around it and clear inside. Choosing a window works now: point at it to see it light up, click to pick it. At the top, where the record bar will appear, you see the size, Cancel and Start recording (Enter and Esc work too).
+- **A red frame** stays around what you record (on screen only, never in the video), so you always know what is in the picture. The choosing screen, the countdown, the frame and the record bar stay on top, also over the board.
+- **Highlighter:** the flat tip now has soft round ends instead of hard corners, and the highlighter always steadies your hand a little, so the edges are smooth instead of jagged. Right-click the highlighter to choose a **flat tip** or a **round tip**.
+
+**Also in 1.9.1**
 - **Highlighter with a flat tip:** just like a real highlighter, the line is broad when you move sideways across a word or sentence and thin when you move up or down, with straight ends instead of round blobs. The pointer is a small upright rectangle, so you see exactly what you will cover.
 
 **Also in 1.9.0: record your screen**

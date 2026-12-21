@@ -11,6 +11,10 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.9.2", "21 December 2026",
+                I("opnemen", "Smooth recordings at 60 frames per second straight from the graphics card, and the mouse pointer no longer flickers"),
+                I("venster", "Choosing a window works; every choice first shows what you record, with Start at the top and a red frame while recording"),
+                I("markeer", "Highlighter: soft round ends, a steadier line, and a choice between a flat or round tip (right-click)")),
             V("1.9.1", "21 December 2026",
                 I("markeer", "The highlighter has a flat tip, like a real one: broad sideways, thin up and down, with straight ends and a rectangular pointer")),
             V("1.9.0", "21 December 2026",
