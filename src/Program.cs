@@ -120,6 +120,10 @@ namespace NexusPen
         static int Main(string[] args)
         {
             SelfTest = Array.IndexOf(args, "--zelftest") >= 0;
+            // filmpjes voor de website (alleen op GitHub): werkt als een zelftest, maar maakt korte opnames van elk gereedschap
+            int ri = Array.IndexOf(args, "--reclame");
+            string reclameDir = ri >= 0 && ri + 1 < args.Length ? args[ri + 1] : null;
+            if (reclameDir != null) SelfTest = true;
             // opnieuw gestart door de waakhond: eerst wachten tot de oude NexusPen echt weg is
             int hi = Array.IndexOf(args, "--herstart");
             if (hi >= 0 && hi + 1 < args.Length)
@@ -140,6 +144,7 @@ namespace NexusPen
                 }
                 if (!created) { MessageBox.Show("NexusPen draait al. Kijk rechtsonder bij de klok.", "NexusPen"); return 0; }
                 SetDpiAwareness();
+                if (reclameDir != null) Reclame.BiggerScreen();
                 StartProfile();
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
                 Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e)
@@ -164,7 +169,8 @@ namespace NexusPen
                 Application.SetCompatibleTextRenderingDefault(false);
                 if (!SelfTest) StartWatchdog();
                 Overlay main = new Overlay();
-                if (SelfTest) main.RunSelfTest();
+                if (reclameDir != null) main.RunMarketing(reclameDir);
+                else if (SelfTest) main.RunSelfTest();
                 Application.Run(main);
                 return SelfTest ? (SelfTestErrors == 0 ? 0 : 1) : 0;
             }

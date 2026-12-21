@@ -1,0 +1,479 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace NexusPen
+{
+    // Korte filmpjes voor de website, gemaakt op GitHub met het echte programma (NexusPen.exe --reclame <map met dia's>).
+    // Over een Engelse dia wordt elk gereedschap een paar seconden echt gebruikt, en NexusPen neemt dat zelf op (60 beelden per seconde).
+    // Draait als een zelftest: niets wordt bewaard, de echte muis telt niet mee. Komt nooit in de gewone app.
+    static class Reclame
+    {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct DEVMODE
+        {
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+            public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+            public int dmFields;
+            public int dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+            public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+            public short dmLogPixels;
+            public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+            public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string dev, int mode, ref DEVMODE dm);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettings(ref DEVMODE dm, int flags);
+
+        // Het scherm van de testcomputer zo groot mogelijk zetten (tot 1920 x 1080), dan worden de filmpjes scherper
+        public static void BiggerScreen()
+        {
+            try
+            {
+                List<Size> modes = new List<Size>();
+                DEVMODE dm = new DEVMODE(); dm.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+                for (int i = 0; EnumDisplaySettings(null, i, ref dm); i++) modes.Add(new Size(dm.dmPelsWidth, dm.dmPelsHeight));
+                foreach (Size want in new Size[] { new Size(1920, 1080), new Size(1600, 900), new Size(1366, 768), new Size(1280, 720) })
+                {
+                    if (!modes.Contains(want)) continue;
+                    DEVMODE cur = new DEVMODE(); cur.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+                    if (!EnumDisplaySettings(null, -1, ref cur)) break;
+                    cur.dmPelsWidth = want.Width; cur.dmPelsHeight = want.Height; cur.dmFields = 0x80000 | 0x100000;
+                    int r = ChangeDisplaySettings(ref cur, 0);
+                    Console.WriteLine("Reclame: scherm " + want.Width + "x" + want.Height + " (" + (r == 0 ? "gelukt" : "fout " + r) + ")");
+                    if (r == 0) return;
+                }
+                Console.WriteLine("Reclame: scherm blijft " + Screen.PrimaryScreen.Bounds.Size + " (" + modes.Count + " standen)");
+            }
+            catch (Exception ex) { Console.WriteLine("Reclame: scherm groter lukt niet: " + ex.Message); }
+        }
+    }
+
+    partial class Overlay
+    {
+        Form adBackdrop;
+        Bitmap adSlide;
+        RectangleF adMap;
+        string adOut, adSlides, adRecPath;
+        ScreenRecorder adRec;
+
+        public void RunMarketing(string slidesDir)
+        {
+            Cfg.Language = "en"; L.Set("en");
+            adSlides = slidesDir;
+            adOut = Path.Combine(Environment.CurrentDirectory, Path.Combine("out", "marketing"));
+            try { Directory.CreateDirectory(adOut); } catch { }
+            Shown += delegate
+            {
+                System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
+                t.Interval = 1500;
+                t.Tick += delegate
+                {
+                    t.Stop();
+                    try { AdAll(); }
+                    catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Reclame: " + ex); }
+                    if (adBackdrop != null) adBackdrop.Close();
+                    Close();
+                };
+                t.Start();
+            };
+        }
+
+        void AdAll()
+        {
+            Console.WriteLine("Reclame: scherm " + Screen.PrimaryScreen.Bounds + ", opnemen " + ScreenRecorder.Available);
+            Cfg.LaserSeconds = 1.2f; Cfg.LoupeZoom = 2.5f; Cfg.TextSize = 40;
+            AdClip("01-pen", "1-chart", AdPen);
+            AdClip("02-highlighter", "2-article", AdMarker);
+            AdClip("03-text", "3-diagram", AdText);
+            AdClip("04-laser", "1-chart", AdLaser);
+            AdClip("05-spotlight", "2-article", AdSpotlight);
+            AdClip("06-magnifier", "4-timetable", AdMagnifier);
+            AdClip("07-board", "1-chart", AdBoard);
+            AdClip("08-timer", "2-article", AdTimer);
+            AdClip("09-stamps", "2-article", AdStamps);
+            AdClip("10-hide", "1-chart", AdHidePrep, AdHide);
+        }
+
+        // een filmpje: dia klaarzetten, opnemen, de handeling, stoppen, en alles weer leeg
+        void AdClip(string name, string slide, Action act) { AdClip(name, slide, null, act); }
+        void AdClip(string name, string slide, Action prep, Action act)
+        {
+            try
+            {
+                SetTool(Tool.Mouse); SetBoard(Board.None); ClearNow();
+                AdSlide(slide);
+                System.Windows.Forms.Cursor.Position = AdScreen(AdPt(1500, 980));
+                if (prep != null) prep();
+                AdWait(600);
+                AdRecStart();
+                act();
+                AdRecStop(name);
+            }
+            catch (Exception ex) { Console.Error.WriteLine("Reclame " + name + ": " + ex); try { if (adRec != null) AdRecStop(name); } catch { } }
+            finally { try { SetTool(Tool.Mouse); SetBoard(Board.None); ClearNow(); if (TimerVisible) lesTimer.Hide(); } catch { } }
+        }
+
+        void ClearNow() { strokes.Clear(); lasers.Clear(); undo.Clear(); redo.Clear(); Rebuild(); fullDirty = true; RenderFrame(); }
+
+        // ---------- de dia achter de tekenlaag
+        void AdSlide(string name)
+        {
+            Rectangle sb = Screen.PrimaryScreen.Bounds;
+            Bitmap old = adSlide;
+            adSlide = new Bitmap(Path.Combine(adSlides, name + ".png"));
+            if (old != null) old.Dispose();
+            float s = Math.Max(sb.Width / (float)adSlide.Width, sb.Height / (float)adSlide.Height);
+            float w = adSlide.Width * s, h = adSlide.Height * s;
+            adMap = new RectangleF((sb.Width - w) / 2, (sb.Height - h) / 2, w, h);
+            if (adBackdrop == null || adBackdrop.IsDisposed)
+            {
+                adBackdrop = new Form();
+                adBackdrop.FormBorderStyle = FormBorderStyle.None;
+                adBackdrop.ShowInTaskbar = false;
+                adBackdrop.StartPosition = FormStartPosition.Manual;
+                adBackdrop.Bounds = sb;
+                adBackdrop.BackColor = Color.FromArgb(251, 249, 246);
+                adBackdrop.Paint += delegate(object o, PaintEventArgs e)
+                {
+                    if (adSlide == null) return;
+                    e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    e.Graphics.DrawImage(adSlide, adMap);
+                };
+                adBackdrop.Show();
+            }
+            adBackdrop.Bounds = sb;
+            adBackdrop.Invalidate(); adBackdrop.Update();
+            if (toolbar != null) W.KeepOnTop(toolbar.Handle);
+            AdWait(300);
+        }
+
+        // een punt op de dia (1920 x 1080) naar een punt op de tekenlaag
+        PointF AdPt(float x, float y)
+        {
+            Rectangle sb = Screen.PrimaryScreen.Bounds;
+            float s = adSlide != null ? adMap.Width / adSlide.Width : 1f;
+            return new PointF(sb.X - vs.X + adMap.X + x * s, sb.Y - vs.Y + adMap.Y + y * s);
+        }
+        float AdScale { get { return adSlide != null ? adMap.Width / adSlide.Width : 1f; } }
+        Point AdScreen(PointF p) { return new Point((int)Math.Round(p.X + vs.X), (int)Math.Round(p.Y + vs.Y)); }
+
+        static void AdWait(int ms)
+        {
+            Stopwatch sw = Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < ms) { Application.DoEvents(); Thread.Sleep(4); }
+        }
+
+        // ---------- opnemen met de opname van NexusPen zelf (de tekening legt NexusPen over elk beeld, zoals echt)
+        void AdRecStart()
+        {
+            if (!ScreenRecorder.Available) return;
+            Rectangle full = Screen.PrimaryScreen.Bounds;
+            adRecPath = Path.Combine(Path.GetTempPath(), "nexuspen-reclame.mp4");
+            try { if (File.Exists(adRecPath)) File.Delete(adRecPath); } catch { }
+            ScreenRecorder rec = new ScreenRecorder(full, adRecPath, 0, -1, 60);
+            if (W.ExcludeFromCapture(Handle, true))
+            {
+                inkExcluded = true; inkHwnd = Handle;
+                rec.InkSource = CopyInk; rec.InkExcluded = true;
+                recorderForInk = rec;
+                UpdateInkCovers();
+            }
+            BarForm.RecordingHides = false; ApplyCaptureAll();   // de werkbalk hoort in deze filmpjes
+            rec.Start();
+            adRec = rec;
+            AdWait(400);
+        }
+
+        void AdRecStop(string name)
+        {
+            if (adRec == null) { AdShot(name); return; }
+            AdWait(300);
+            ScreenRecorder rec = adRec; adRec = null;
+            bool ok = rec.Stop();
+            RestoreInkCapture();
+            long size = File.Exists(adRecPath) ? new FileInfo(adRecPath).Length : 0;
+            Console.WriteLine("Reclame " + name + ": " + (ok ? "gelukt" : "MISLUKT") + ", " + size + " bytes, " + rec.FramesWritten + " beelden, " + rec.FramesSkipped + " overgeslagen, " + rec.Width + "x" + rec.Height + " via " + rec.Method + (rec.Error != null ? ", fout: " + rec.Error : ""));
+            try { if (File.Exists(adRecPath)) { File.Copy(adRecPath, Path.Combine(adOut, name + ".mp4"), true); File.Delete(adRecPath); } } catch (Exception ex) { Console.WriteLine("Reclame bewaren: " + ex.Message); }
+        }
+
+        // een stilstaand beeld (als poster bij het filmpje)
+        void AdShot(string name)
+        {
+            try
+            {
+                Rectangle r = Screen.PrimaryScreen.Bounds;
+                WithInkCapturable(delegate
+                {
+                    using (Bitmap b = new Bitmap(r.Width, r.Height))
+                    {
+                        using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+                        b.Save(Path.Combine(adOut, name + ".png"), ImageFormat.Png);
+                    }
+                });
+            }
+            catch (Exception ex) { Console.WriteLine("Reclame poster " + name + ": " + ex.Message); }
+        }
+
+        // ---------- de muis: rustig naar een plek glijden (de echte wijzer, zodat hij in het filmpje staat)
+        void AdGlide(PointF to, int ms)
+        {
+            Point a = System.Windows.Forms.Cursor.Position; Point b = AdScreen(to);
+            Stopwatch sw = Stopwatch.StartNew();
+            int frames = Math.Max(1, ms / 16);
+            for (int f = 1; f <= frames; f++)
+            {
+                double due = f * (double)ms / frames;
+                while (sw.Elapsed.TotalMilliseconds < due) { Application.DoEvents(); Thread.Sleep(1); }
+                double t = Ease(f / (double)frames);
+                System.Windows.Forms.Cursor.Position = new Point((int)Math.Round(a.X + (b.X - a.X) * t), (int)Math.Round(a.Y + (b.Y - a.Y) * t));
+            }
+        }
+        static double Ease(double t) { return t < 0.5 ? 2 * t * t : 1 - Math.Pow(-2 * t + 2, 2) / 2; }
+
+        // naar een knop in de balk en erop klikken (zoals echt: eerst erheen, even blijven, dan de knop)
+        void AdButton(string key, Action fallback)
+        {
+            Point c = toolbar != null ? toolbar.ButtonCenterForTest(key) : Point.Empty;
+            if (c != Point.Empty)
+            {
+                AdGlide(new PointF(c.X - vs.X, c.Y - vs.Y), 450);
+                AdWait(180);
+                toolbar.OpenForTest(key);
+                AdWait(150);
+            }
+            else if (fallback != null) fallback();
+            if (c == Point.Empty) Console.WriteLine("Reclame: knop " + key + " niet gevonden");
+        }
+
+        // een lijn tekenen in echte tijd langs punten (op de tekenlaag), de wijzer loopt mee
+        void AdDraw(List<PointF> pts, int ms)
+        {
+            if (pts.Count < 2) return;
+            double[] len = new double[pts.Count];
+            for (int i = 1; i < pts.Count; i++) len[i] = len[i - 1] + Dist(pts[i - 1], pts[i]);
+            double total = Math.Max(1, len[pts.Count - 1]);
+            AdGlide(pts[0], 250);
+            SimDown(Mouse(MouseButtons.Left, pts[0]));
+            Stopwatch sw = Stopwatch.StartNew();
+            int frames = Math.Max(2, ms / 16), idx = 1;
+            for (int f = 1; f <= frames; f++)
+            {
+                double due = f * (double)ms / frames;
+                while (sw.Elapsed.TotalMilliseconds < due) { Application.DoEvents(); Thread.Sleep(1); }
+                double want = total * (0.15 * (f / (double)frames) + 0.85 * Ease(f / (double)frames));
+                PointF last = pts[0];
+                while (idx < pts.Count && len[idx] <= want) { SimMove(Mouse(MouseButtons.Left, pts[idx])); last = pts[idx]; idx++; }
+                if (idx < pts.Count)
+                {
+                    double seg = len[idx] - len[idx - 1], k = seg > 0 ? (want - len[idx - 1]) / seg : 0;
+                    last = new PointF((float)(pts[idx - 1].X + (pts[idx].X - pts[idx - 1].X) * k), (float)(pts[idx - 1].Y + (pts[idx].Y - pts[idx - 1].Y) * k));
+                    SimMove(Mouse(MouseButtons.Left, last));
+                }
+                System.Windows.Forms.Cursor.Position = AdScreen(last);
+            }
+            SimUp(Mouse(MouseButtons.Left, pts[pts.Count - 1]));
+            AdWait(60);
+        }
+        static double Dist(PointF a, PointF b) { double dx = a.X - b.X, dy = a.Y - b.Y; return Math.Sqrt(dx * dx + dy * dy); }
+
+        // vormen zoals een hand ze tekent (in dia-punten)
+        List<PointF> AdEllipse(float cx, float cy, float rx, float ry)
+        {
+            List<PointF> l = new List<PointF>();
+            for (int i = 0; i <= 70; i++)
+            {
+                double t = -2.3 + i / 70.0 * (Math.PI * 2 + 0.5);
+                double w = 1 + 0.035 * Math.Sin(t * 3 + 1);
+                l.Add(AdPt((float)(cx + rx * w * Math.Cos(t)), (float)(cy + ry * w * Math.Sin(t) + i / 70.0 * 6)));
+            }
+            return l;
+        }
+        List<PointF> AdCurve(PointF a, PointF c, PointF b, int n)
+        {
+            List<PointF> l = new List<PointF>();
+            for (int i = 0; i <= n; i++)
+            {
+                float t = i / (float)n, u = 1 - t;
+                l.Add(AdPt(u * u * a.X + 2 * u * t * c.X + t * t * b.X, u * u * a.Y + 2 * u * t * c.Y + t * t * b.Y));
+            }
+            return l;
+        }
+        List<PointF> AdLine(float x1, float y1, float x2, float y2, float wobble)
+        {
+            List<PointF> l = new List<PointF>();
+            int n = 40;
+            for (int i = 0; i <= n; i++) { float t = i / (float)n; l.Add(AdPt(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t + (float)Math.Sin(i * 0.8) * wobble)); }
+            return l;
+        }
+        void AdTap(float x, float y)
+        {
+            PointF p = AdPt(x, y);
+            AdGlide(p, 380);
+            SimDown(Mouse(MouseButtons.Left, p)); AdWait(40); SimUp(Mouse(MouseButtons.Left, p));
+        }
+        void AdType(string s, int msPerChar)
+        {
+            foreach (char ch in s) { OnKeyPress(new KeyPressEventArgs(ch)); AdWait(msPerChar); }
+        }
+        void AdClear() { AdButton("wis", ClearAll); AdWait(350); }
+
+        // ---------- de filmpjes
+        void AdPen()
+        {
+            SetColor(2);   // rood
+            AdButton("pen", delegate { SetTool(Tool.Pen); });
+            SetWidth(5 * AdScale);
+            AdDraw(AdEllipse(681, 485, 122, 60), 950);
+            AdDraw(AdCurve(new PointF(720, 552), new PointF(780, 760), new PointF(1150, 760), 40), 650);
+            AdDraw(new List<PointF> { AdPt(1118, 730), AdPt(1152, 760), AdPt(1112, 786) }, 220);
+            AdWait(1100);
+            AdClear();
+        }
+
+        void AdMarker()
+        {
+            SetColor(4);   // geel
+            AdButton("markeer", delegate { SetTool(Tool.Marker); });
+            SetWidth(30 * AdScale);
+            AdDraw(AdLine(306, 446, 1052, 446, 1.2f), 900);
+            AdDraw(AdLine(930, 692, 1292, 692, 1.2f), 600);
+            AdWait(1100);
+            AdClear();
+        }
+
+        void AdText()
+        {
+            SetColor(1);   // blauw
+            AdButton("tekst", delegate { SetTool(Tool.Text); });
+            AdTap(196, 610); AdType("evaporation", 75);
+            AdTap(1106, 340); AdType("condensation", 75);
+            TypingKey(new KeyEventArgs(Keys.Escape));
+            AdWait(1100);
+            AdClear();
+        }
+
+        void AdLaser()
+        {
+            SetColor(2);
+            AdButton("laser", delegate { SetTool(Tool.Laser); });
+            float[] xs = { 170, 313, 457, 600, 744, 887, 1031, 1174, 1318, 1461, 1605, 1750 };
+            float[] ys = { 890, 870, 882, 840, 850, 805, 814, 770, 750, 718, 696, 660 };
+            List<PointF> l = new List<PointF>();
+            for (int i = 0; i < xs.Length - 1; i++)
+                for (int k = 0; k < 8; k++) { float t = k / 8f; l.Add(AdPt(xs[i] + (xs[i + 1] - xs[i]) * t, ys[i] + (ys[i + 1] - ys[i]) * t - 22)); }
+            l.Add(AdPt(xs[xs.Length - 1], ys[ys.Length - 1] - 22));
+            AdDraw(l, 1500);
+            AdWait(1700);
+        }
+
+        void AdSpotlight()
+        {
+            Cfg.FocusShape = 1;   // rechthoek, om een zin te lezen
+            AdButton("focus", delegate { SetTool(Tool.Focus); });
+            PointF[] stops = { AdPt(700, 385), AdPt(1050, 445), AdPt(700, 538), AdPt(860, 692) };
+            System.Windows.Forms.Cursor.Position = AdScreen(stops[0]); SimMove(Mouse(MouseButtons.None, stops[0]));
+            AdWait(500);
+            for (int i = 1; i < stops.Length; i++)
+            {
+                PointF a = stops[i - 1], b = stops[i];
+                for (int f = 1; f <= 30; f++)
+                {
+                    double t = Ease(f / 30.0);
+                    PointF p = new PointF((float)(a.X + (b.X - a.X) * t), (float)(a.Y + (b.Y - a.Y) * t));
+                    System.Windows.Forms.Cursor.Position = AdScreen(p); SimMove(Mouse(MouseButtons.None, p)); AdWait(16);
+                }
+                AdWait(550);
+            }
+            SetTool(Tool.Mouse);
+            AdWait(300);
+            Cfg.FocusShape = 0;
+        }
+
+        void AdMagnifier()
+        {
+            AdButton("loep", delegate { SetTool(Tool.Loupe); });
+            AdGlide(AdPt(260, 545), 400);
+            AdWait(300);
+            AdGlide(AdPt(1180, 545), 1500);
+            AdWait(350);
+            AdGlide(AdPt(700, 650), 800);
+            AdWait(500);
+            SetTool(Tool.Mouse);
+            AdWait(300);
+        }
+
+        void AdBoard()
+        {
+            Cfg.BoardBg = 2;   // ruitjes
+            AdButton("bord", delegate { SetBoard(Board.White); });
+            if (toolbar != null) toolbar.ClosePopups();
+            if (BoardMode == Board.None) SetBoard(Board.White);
+            AdWait(350);
+            SetColor(1);
+            SetTool(Tool.Rect); SetWidth(4 * AdScale);
+            AdDraw(AdLine(520, 430, 860, 600, 0), 450);
+            AdDraw(AdLine(1060, 430, 1400, 600, 0), 450);
+            SetColor(2); SetTool(Tool.Arrow);
+            AdDraw(AdLine(880, 515, 1040, 515, 0), 380);
+            SetColor(0); SetTool(Tool.Text);
+            AdTap(620, 488); AdType("Idea", 80);
+            AdTap(1170, 488); AdType("Test", 80);
+            TypingKey(new KeyEventArgs(Keys.Escape));
+            AdWait(1000);
+            ClearAll(); SetBoard(Board.None);
+            AdWait(300);
+        }
+
+        void AdTimer()
+        {
+            AdButton("timer", delegate { ToggleTimer(); });
+            if (!TimerVisible) ToggleTimer();
+            if (lesTimer != null) { lesTimer.StartForMarketing(30); UpdateInkCovers(); }
+            AdGlide(AdPt(1500, 980), 500);
+            AdWait(3200);
+            if (lesTimer != null) lesTimer.StopForMarketing();
+        }
+
+        void AdStamps()
+        {
+            Cfg.StampKind = 4; Cfg.StampNext = 1;   // nummers: 1, 2, 3
+            AdButton("stempel", delegate { SetTool(Tool.Stamp); });
+            if (toolbar != null) toolbar.ClosePopups();
+            SetTool(Tool.Stamp);
+            AdTap(120, 386); AdWait(200);
+            AdTap(120, 539); AdWait(200);
+            AdTap(120, 692);
+            AdWait(1200);
+            AdClear();
+        }
+
+        // eerst iets op het scherm (voor de opname begint), dan inklappen met het logo en weer terug
+        void AdHidePrep()
+        {
+            SetColor(2); SetTool(Tool.Pen); SetWidth(5 * AdScale);
+            AdDraw(AdEllipse(681, 485, 122, 60), 300);
+            SetColor(4); SetTool(Tool.Marker); SetWidth(30 * AdScale);
+            AdDraw(AdLine(1180, 760, 1760, 650, 0.8f), 300);
+            SetTool(Tool.Mouse);
+        }
+
+        void AdHide()
+        {
+            AdWait(500);
+            AdButton("logo", null);
+            CollapseAll();
+            AdWait(1100);
+            ExpandAll();
+            AdWait(1200);
+        }
+    }
+}

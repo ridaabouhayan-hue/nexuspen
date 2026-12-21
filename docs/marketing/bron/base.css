@@ -1,0 +1,8 @@
+@font-face{font-family:Nunito;src:url(../../../assets/fonts/NexusPen-Nunito-Bold.ttf);font-weight:800}
+@font-face{font-family:Lexend;src:url(../../../assets/fonts/NexusPen-Lexend-Regular.ttf);font-weight:400}
+@font-face{font-family:Lexend;src:url(../../../assets/fonts/NexusPen-Lexend-Bold.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1920px;height:1080px;overflow:hidden;background:#FBF9F6;font-family:Lexend,sans-serif;color:#1F1A15;position:relative}
+.kick{font:700 18px Lexend;letter-spacing:.18em;color:#E06F00}
+h1{font:800 72px Nunito;margin:10px 0 0}
+.page{position:absolute;inset:0;padding:190px 170px 0}

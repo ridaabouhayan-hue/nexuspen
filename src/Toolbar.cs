@@ -1487,6 +1487,15 @@ namespace NexusPen
             catch (Exception ex) { Log.Error("Vensters klaarzetten", ex); }
         }
 
+        // Voor de filmpjes op GitHub (--reclame): het midden van een knop op het scherm, of leeg als hij er niet is
+        public Point ButtonCenterForTest(string key)
+        {
+            Item it = null;
+            if (key == "logo") it = logoItem; else byKey.TryGetValue(key, out it);
+            if (it == null || it.R.Width <= 0) return Point.Empty;
+            return PointToScreen(new Point((int)Math.Round(it.R.X + it.R.Width / 2), (int)Math.Round(it.R.Y + it.R.Height / 2)));
+        }
+
         // Voor de zelftest op GitHub
         public void OpenForTest(string key)
         {

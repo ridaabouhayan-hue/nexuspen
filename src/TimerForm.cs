@@ -588,6 +588,9 @@ namespace NexusPen
 
         // voor de zelftest: het vakje openen, kijken of het blijft staan, en een tijd invullen
         public void EditForTest() { EditTime(); }
+        // voor de filmpjes op GitHub (--reclame): een tijd zetten en meteen starten, en weer terugzetten
+        public void StartForMarketing(int seconds) { SetTime(seconds); if (!running) StartPause(); }
+        public void StopForMarketing() { Reset(); }
         public void FullForTest() { if (!full) EnterFull(); else { Rebuild(); RenderNow(); } }
         public bool FinishEditForTest(string text)
         {
