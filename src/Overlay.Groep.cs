@@ -161,7 +161,8 @@ namespace NexusPen
         public static Bitmap Pixelate(Bitmap src, bool blur)
         {
             int w = src.Width, h = src.Height;
-            int cell = Math.Max(blur ? 12 : 10, (int)Math.Round(Math.Min(w, h) / (blur ? 20.0 : 14.0)));
+            // grote blokjes: een regel tekst wordt hooguit een paar blokjes hoog, dan is er echt niets meer te lezen
+            int cell = Math.Max(14, Math.Min(40, (int)Math.Round(Math.Min(w, h) / 5.0)));
             int sw = Math.Max(1, w / cell), sh = Math.Max(1, h / cell);
             int[] avg = new int[sw * sh];
             Rectangle all = new Rectangle(0, 0, w, h);

@@ -1,8 +1,11 @@
-NexusPen 1.10.0 for Windows 10 and 11.
+NexusPen 1.10.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.10.0**
+**New in 1.10.1**
+- **Pixelate is stronger:** bigger blocks and a stronger blur, so names, emails and passwords are really unreadable.
+
+**Also in 1.10.0**
 - **Pixelate (for privacy):** a new button next to the magnifier. Drag over a name, an email, a password or anything students should not see, and it turns into **blocks** or a **blur** (right-click the button to choose). It works on your screen and on the board, sits under your ink, and you can move, resize or delete it like an image. Undo works as usual. Handy before a screenshot or a recording.
 - **Quick colours:** open the colour window and click **In the bar**: your first four colours appear as four small circles on the toolbar. One click and you draw in that colour. Right-click a circle to remove them or change the order of your colours.
 - **Ask where to save:** switch on **Ask where every time** in Settings > Save (screenshots) and Settings > Record (videos). After a screenshot or recording Windows asks where it should go. If you cancel, a screenshot stays on the clipboard and a video stays in the usual folder.
