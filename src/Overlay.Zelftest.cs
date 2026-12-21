@@ -612,7 +612,21 @@ namespace NexusPen
                                     // licht thema: zijn de letters rechts ook scherp?
                                     int keepTheme = Cfg.ThemeIndex; Cfg.ThemeIndex = 1; ApplySettings(); settingsForm.Rebuild(); settingsForm.ShowPage("Uiterlijk"); settingsForm.Refresh(); snap(settingsForm, "11-licht-uiterlijk");
                                     Cfg.ThemeIndex = keepTheme; ApplySettings();
-                                    settingsForm.ShowPage("Knoppen"); settingsForm.ScrollToEnd(); settingsForm.Refresh(); snap(settingsForm, "11-knoppen-gescrold"); }
+                                    settingsForm.ShowPage("Knoppen"); settingsForm.ScrollToEnd(); settingsForm.Refresh(); snap(settingsForm, "11-knoppen-gescrold");
+                                    // de kleinste maat: elke pagina moet nog netjes passen, en de lijst links moet tot onderaan te scrollen zijn
+                                    Size keepSize = settingsForm.ClientSize;
+                                    for (int pi = 0; pi < pagesToShow.Length; pi++)
+                                    {
+                                        settingsForm.ShowPage(pagesToShow[pi]);
+                                        settingsForm.SmallestForTest(false);
+                                        settingsForm.Refresh();
+                                        snap(settingsForm, "13-klein-" + (pi + 1).ToString("00") + "-" + pagesToShow[pi]);
+                                    }
+                                    bool navOk = settingsForm.SmallestForTest(true);
+                                    settingsForm.Refresh(); snap(settingsForm, "13-klein-lijst-onderaan");
+                                    Console.WriteLine("Instellingen op de kleinste maat: onderste pagina in de lijst te zien " + navOk);
+                                    if (!navOk) { Program.SelfTestErrors++; Console.Error.WriteLine("Instellingen: de lijst links scrolt niet tot onderaan"); }
+                                    settingsForm.ClientSize = keepSize; }
                                 break;
                             }
                             TestSharedBoard(screen);
