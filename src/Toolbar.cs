@@ -1336,6 +1336,9 @@ namespace NexusPen
             Invalidate();
         }
 
+        // voor de zelftest: waar staat het ingeklapte logo?
+        public Rectangle TileBoundsForTest { get { return tile != null && !tile.IsDisposed && tile.Visible ? tile.Bounds : Rectangle.Empty; } }
+
         // voor de zelftest: Meer openen en zeggen hoe groot het is
         public Rectangle OpenMoreForTest() { if (!IsOpen(overflowPopup)) ToggleOverflow(); return IsOpen(overflowPopup) ? overflowPopup.Bounds : Rectangle.Empty; }
 

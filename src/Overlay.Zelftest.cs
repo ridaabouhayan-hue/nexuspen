@@ -616,6 +616,7 @@ namespace NexusPen
                                 break;
                             }
                             TestSharedBoard(screen);
+                            TestGlassEdges(shots);
                             // Meer: de knoppen die niet in je balk staan, met scherpe letters (foto om te bekijken)
                             try
                             {
@@ -758,6 +759,54 @@ namespace NexusPen
         {
             try { DwmTiming t = new DwmTiming(); t.cbSize = Marshal.SizeOf(typeof(DwmTiming)); return DwmGetCompositionTimingInfo(IntPtr.Zero, ref t) == 0 ? (long)t.cFrame : -1; }
             catch { return -1; }
+        }
+
+        // Glas: vergrote foto's via de videokaart (alleen dan zie je wat Windows er echt van maakt): balk en ingeklapt logo
+        void TestGlassEdges(string shots)
+        {
+            int keepMode = Cfg.GlassMode;
+            try
+            {
+                if (settingsForm != null && settingsForm.Visible) settingsForm.Hide();
+                Cfg.GlassMode = 2; ApplySettings();
+                for (int wi = 0; wi < 10; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                Rectangle tb = toolbar.Bounds;
+                DupShot(new Rectangle(tb.X - 6, tb.Y - 6, Math.Min(tb.Width + 12, 220), tb.Height + 12), Path.Combine(shots, "32-glas-balk-x4.png"));
+                CollapseAll();
+                for (int wi = 0; wi < 15; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                Rectangle lt = toolbar.TileBoundsForTest;
+                if (lt.Width > 0) DupShot(Rectangle.Inflate(lt, 8, 8), Path.Combine(shots, "32-glas-logo-x4.png"));
+                Console.WriteLine("Glas: foto's gemaakt (logo " + lt + ")");
+                ExpandAll();
+            }
+            catch (Exception ex) { Console.WriteLine("Glas foto's: " + ex.Message); }
+            finally { Cfg.GlassMode = keepMode; ApplySettings(); }
+        }
+
+        // een stuk scherm via de videokaart (met het waas van Windows erin), vier keer vergroot
+        static void DupShot(Rectangle r, string path)
+        {
+            r.Intersect(Screen.PrimaryScreen.Bounds);
+            if (r.Width < 4 || r.Height < 4) return;
+            DesktopDup d = DesktopDup.Create(r);
+            if (d == null) return;
+            try
+            {
+                d.Grab(300); d.Grab(100);
+                using (Bitmap b = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppRgb))
+                {
+                    BitmapData bd = b.LockBits(new Rectangle(0, 0, r.Width, r.Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+                    bool ok;
+                    try { ok = d.CopyTo(bd.Scan0, bd.Stride); } finally { b.UnlockBits(bd); }
+                    if (!ok) return;
+                    using (Bitmap big = new Bitmap(r.Width * 4, r.Height * 4))
+                    {
+                        using (Graphics g = Graphics.FromImage(big)) { g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(b, 0, 0, big.Width, big.Height); }
+                        big.Save(path, ImageFormat.Png);
+                    }
+                }
+            }
+            finally { d.Dispose(); }
         }
 
         // Bord en scherm een tekening: "2 + 2" op je bureaublad komt op het bord, en wat je op het bord schrijft blijft staan als het bord dicht gaat

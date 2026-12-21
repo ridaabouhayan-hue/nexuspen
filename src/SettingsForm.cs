@@ -773,7 +773,7 @@ namespace NexusPen
             RectangleF handleR = along(pos0, 12 * (bwP / bw0));
             barArea = RectangleF.Inflate(strip, vert ? 30 * S : 10 * S, vert ? 10 * S : 30 * S);
             barSlots = slots;
-            float radiusP = (c.Square ? 6 : 14) * (bwP / bw0);
+            float radiusP = (c.Square || c.GlassMode != 0 ? 6 : 14) * (bwP / bw0);   // zoals de echte balk (op glas strakkere hoeken)
             float iconP = (c.SizeIndex == 0 ? 18 : c.SizeIndex == 2 ? 24 : 20) * (bwP / bw0);
             bool moreShown = firstCut >= 0 || extrasCount > 0;
             // de balk zelf: achtergrond, logo, streepjes, de drie puntjes en het randje (zoals de echte)

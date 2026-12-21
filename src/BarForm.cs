@@ -54,7 +54,8 @@ namespace NexusPen
         }
 
         protected Theme T { get { return ov.Theme; } }
-        protected float Radius { get { return (ov.Cfg.Square ? 6 : 14) * S; } }
+        // op glas strakkere hoeken: Windows knipt het waas alleen in hele pixels, en bij een kleine bocht zie je dan geen trapjes
+        protected float Radius { get { return (ov.Cfg.Square || glassOn ? 6 : 14) * S; } }
 
         protected override bool ShowWithoutActivation { get { return true; } }
 
@@ -157,7 +158,8 @@ namespace NexusPen
             if (sz == rgnSize && Math.Abs(Radius - rgnRadius) < 0.01f && rgnKind == ShapeKind) return;
             try
             {
-                using (GraphicsPath gp = ShapePath(sz.Width, sz.Height))
+                // een halve pixel naar binnen: alleen pixels die echt binnen de vorm vallen (geen waas buiten de rand)
+                using (GraphicsPath gp = ShapeKind == 0 ? Svg.RoundRect(new RectangleF(0.5f, 0.5f, sz.Width - 1, sz.Height - 1), Math.Max(0, Radius - 0.5f)) : ShapePath(sz.Width, sz.Height))
                 using (Region r = new Region(gp))
                 using (Graphics g = Graphics.FromImage(rgnScratch))
                 {
@@ -480,10 +482,14 @@ namespace NexusPen
             {
                 // helder glas: een zachte glans over de bovenste helft (geen los lichtstreepje bovenaan: dat zag eruit als een kras)
                 if (GlassMode == 2)
-                    using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, 0, sz.Width, Math.Max(2, sz.Height / 2f)), Color.FromArgb(t.IsLight ? 70 : 46, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                    using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, -1, sz.Width, Math.Max(2, sz.Height / 2f) + 2), Color.FromArgb(t.IsLight ? 70 : 46, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                    {
+                        lb.WrapMode = WrapMode.TileFlipXY;   // anders tekent Windows op de onderrand van de glans een harde streep
                         g.FillRectangle(lb, 0, 0, sz.Width, sz.Height / 2f);
+                    }
             }
-            Color edge = fill.A < 255 ? (t.IsLight ? Color.FromArgb(60, 0, 0, 0) : Color.FromArgb(GlassMode == 2 ? 90 : 46, 255, 255, 255)) : t.Border;
+            // op glas een dichte rand, precies op de knip-rand: dan is de buitenkant overal een scherpe, gelijke lijn
+            Color edge = fill.A < 255 ? (t.IsLight ? Color.FromArgb(255, 196, 196, 202) : Color.FromArgb(255, GlassMode == 2 ? 92 : 72, GlassMode == 2 ? 92 : 72, GlassMode == 2 ? 100 : 80)) : t.Border;
             using (Pen p = new Pen(edge, bw))
             using (GraphicsPath gp = BorderPath(sz.Width, sz.Height, bw))
                 g.DrawPath(p, gp);
