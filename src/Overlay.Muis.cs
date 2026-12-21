@@ -332,6 +332,8 @@ namespace NexusPen
         {
             base.OnMouseUp(e);
             if (RealMouseInSelfTest) return;
+            // verpixelen is een keer: na elke klik of sleep terug naar wat je deed (eerst wordt het stuk nog verpixeld)
+            if (DrawMode && CurrentTool == Tool.Pixel && e.Button == MouseButtons.Left) LeavePixelSoon();
             if (e.Button == MouseButtons.Right && !erasing) return;   // rechts loslaten zonder gummen: niets afbreken
             if (drawLoupe != null) { drawLoupe = null; Capture = false; }   // klaar met tekenen in het vergrootglas
             if (textDrag == 4 && typing != null && ed != null)
