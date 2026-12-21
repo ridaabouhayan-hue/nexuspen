@@ -59,7 +59,6 @@ Volgende pagina | Next page | Page suivante | Página siguiente | Próxima pági
 Nieuwe pagina | New page | Nouvelle page | Página nueva | Nova página | Yeni sayfa | Новая страница | صفحة جديدة | 新建页面
 Het sleeprandje gaat weer naar het einde | The drag handle moves back to the end | La poignée revient à la fin | El tirador vuelve al final | A alça de arrastar volta para o final | Sürükleme tutamacı yeniden sona gider | Ручка для перетаскивания возвращается в конец | يعود مقبض السحب إلى النهاية | 拖动手柄回到末尾
 Alles weer tonen | Show everything again | Tout réafficher | Mostrar todo de nuevo | Mostrar tudo de novo | Her şeyi yeniden göster | Снова показать всё | إظهار كل شيء مجددًا | 全部重新显示
-Verborgen knoppen | Hidden buttons | Boutons masqués | Botones ocultos | Botões ocultos | Gizli düğmeler | Скрытые кнопки | الأزرار المخفية | 隐藏的按钮
 Andere kleur | Other colour | Autre couleur | Otro color | Outra cor | Başka renk | Другой цвет | لون آخر | 其他颜色
 Kleiner | Smaller | Plus petit | Más pequeño | Menor | Daha küçük | Меньше | أصغر | 缩小
 Grootte | Size | Taille | Tamaño | Tamanho | Boyut | Размер | الحجم | 大小
@@ -245,7 +244,6 @@ Vormen | Shapes | Formes | Formas | Formas | Şekiller | Фигуры | الأش
 Kleur en dikte | Colour and thickness | Couleur et épaisseur | Color y grosor | Cor e espessura | Renk ve kalınlık | Цвет и толщина | اللون والسُّمك | 颜色和粗细
 Wegschuiven | Slide away | Ranger sur le côté | Apartar | Deslizar para o lado | Kenara kaydır | Убрать в сторону | إبعاد إلى الحافة | 收到边缘
 Streep | Divider | Séparateur | Separador | Divisor | Ayırıcı | Разделитель | فاصل | 分隔线
-Nog {0} knoppen | {0} more buttons | Encore {0} boutons | {0} botones más | Mais {0} botões | {0} düğme daha | Ещё кнопок: {0} | {0} أزرار أخرى | 还有 {0} 个按钮
 Sleep om de balk in te korten | Drag to shorten the bar | Faites glisser pour raccourcir la barre | Arrastra para acortar la barra | Arraste para encurtar a barra | Çubuğu kısaltmak için sürükle | Перетащите, чтобы укоротить панель | اسحب لتقصير الشريط | 拖动以缩短工具栏
 Muis: gewoon klikken op je scherm | Mouse: just click on your screen | Souris : cliquer normalement sur l'écran | Ratón: hacer clic normal en la pantalla | Mouse: é só clicar na sua tela | Fare: ekranına normal şekilde tıkla | Мышь: просто нажимайте на экран | الماوس: انقر على شاشتك كالمعتاد | 鼠标：直接在屏幕上点击
 Selecteren en verplaatsen | Select and move | Sélectionner et déplacer | Seleccionar y mover | Selecionar e mover | Seç ve taşı | Выделить и переместить | التحديد والنقل | 选择和移动

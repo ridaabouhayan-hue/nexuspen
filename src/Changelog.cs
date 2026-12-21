@@ -11,6 +11,10 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.13.0", "21 December 2026",
+                I("meer", "More (the three dots): every button that is not in your bar, one click away; the plus puts it in your bar"),
+                I("tekst", "Sharp letters on the toolbar, in menus and small windows, also on glass, drawn the way Windows draws them"),
+                I("instellingen", "Settings > Toolbar shows where your bar is cut off, with Show everything again")),
             V("1.12.1", "21 December 2026",
                 I("opnemen", "The record window: choose the screen, a window or a part first (the button says what comes next), and switch the toolbar in the video on or off right there"),
                 I("muis", "No more flash when you right-click a button while a menu is open, or when you fold the toolbar out")),

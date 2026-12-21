@@ -69,7 +69,11 @@ namespace NexusPen
         public static string Face { get { return UiFont.Name; } }
         public static int Weight(bool bold) { return bold ? (Face == "Segoe UI" ? 600 : 700) : 400; }
 
-        public static float Width(string text, float px, bool bold) { return Width(text, Face, px, Weight(bold)); }
+        // vet = Semibold (rustiger), net als in Instellingen: dat is voor Windows een eigen lettertype
+        static string FaceFor(bool bold) { return bold && Face == "Segoe UI" && Fonts.Has("Segoe UI Semibold") ? "Segoe UI Semibold" : Face; }
+        static int WeightFor(bool bold) { return bold && Face == "Segoe UI" && Fonts.Has("Segoe UI Semibold") ? 400 : Weight(bold); }
+
+        public static float Width(string text, float px, bool bold) { return Width(text, FaceFor(bold), px, WeightFor(bold)); }
 
         public static float Width(string text, string face, float px, int weight)
         {
@@ -87,7 +91,7 @@ namespace NexusPen
 
         public static void Draw(Graphics g, string text, RectangleF r, Color c, float px, bool bold, StringAlignment align)
         {
-            Draw(g, text, r, c, Face, px, Weight(bold), align);
+            Draw(g, text, r, c, FaceFor(bold), px, WeightFor(bold), align);
         }
 
         public static void Draw(Graphics g, string text, RectangleF r, Color c, string face, float px, int weight, StringAlignment align)

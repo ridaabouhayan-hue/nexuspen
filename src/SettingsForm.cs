@@ -1963,10 +1963,10 @@ namespace NexusPen
         // eerst de zijbalk en het kruisje (die liggen bovenop), dan de pagina (alleen wat te zien is)
         Item ItemAt(Point p)
         {
-            for (int i = Math.Min(fixedItems, items.Count) - 1; i >= 0; i--) if (items[i].R.Contains(p)) return items[i];
+            for (int i = Math.Min(fixedItems, items.Count) - 1; i >= 0; i--) if (!items[i].Inert && items[i].R.Contains(p)) return items[i];
             if (p.X <= 236 * S) return null;
             if (scroll > 1 && p.Y < 60 * S) return null;   // onder de vaste kop: niets klikbaar
-            for (int i = items.Count - 1; i >= fixedItems; i--) if (items[i].R.Contains(p)) return items[i];
+            for (int i = items.Count - 1; i >= fixedItems; i--) if (!items[i].Inert && items[i].R.Contains(p)) return items[i];
             return null;
         }
         Point pressAt; Item pressed;

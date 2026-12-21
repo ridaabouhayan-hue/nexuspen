@@ -349,8 +349,6 @@ namespace NexusPen
             int total = 0;
             foreach (string k in layout) if (k != "|") total++;
             int limit = shortening ? Math.Max(1, Math.Min(total, shortenPreview)) : ov.Cfg.ShortenAt <= 0 || ov.Cfg.ShortenAt >= total ? total : ov.Cfg.ShortenAt;
-            // vangnet: past de balk niet op je scherm (kleine laptop, beamer), dan gaan de laatste knoppen achter de knop Meer
-            limit = Math.Min(limit, FitOnScreen(limit));
             extras = Extras(layout);
             overflow.Clear();
             int placed = 0;
@@ -858,21 +856,6 @@ namespace NexusPen
             List<string> l = new List<string>();
             foreach (string k in Catalog) if (k != "|" && !layout.Contains(k)) l.Add(k);
             return l;
-        }
-
-        // Hoeveel knoppen passen er op het scherm waar de balk staat? (met het randje en de knop Meer erbij)
-        int FitOnScreen(int want)
-        {
-            try
-            {
-                Rectangle wa = Screen.FromPoint(new Point(Left + 10, Top + 10)).WorkingArea;
-                float room = (vertical ? wa.Height : wa.Width) - 16;
-                float tail = 12 * S + PadMain;   // het sleeprandje
-                int n = want;
-                while (n > 1 && HandleStart(n) + tail > room) n--;
-                return n;
-            }
-            catch { return want; }
         }
 
         // Een knop uit Meer in je balk zetten: achteraan het zichtbare deel (dus meteen te zien), voor Afsluiten en Instellingen
