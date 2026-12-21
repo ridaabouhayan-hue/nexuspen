@@ -188,11 +188,13 @@ namespace NexusPen
         void GlassTick()
         {
             if (!glassOn || IsDisposed || !Visible || fade < 0.6f || building) return;
-            long before = backdrop == null ? 0 : Checksum(backdrop);
+            Rectangle at = new Rectangle(Location, CurrentSize);
+            if (GlassMode == 3 && backdrop != null && at == backdropAt) return;   // mica: alleen de achtergrond van je bureaublad, die verandert niet
+            long before = backdrop == null || at != backdropAt ? 0 : Checksum(backdrop);
             Bitmap fresh = MakeBackdrop(CurrentSize);
             if (fresh == null) return;
             if (backdrop != null && Checksum(fresh) == before) { fresh.Dispose(); backdropTime = DateTime.Now; return; }   // niets veranderd: niet opnieuw tekenen
-            DropBackdrop(); backdrop = fresh; backdropAt = new Rectangle(Location, CurrentSize); backdropTime = DateTime.Now;
+            DropBackdrop(); backdrop = fresh; backdropAt = at; backdropTime = DateTime.Now;
             RenderNow();
         }
 
@@ -217,11 +219,13 @@ namespace NexusPen
             catch (Exception ex) { Log.Error("Glas: achtergrond", ex); return null; }
         }
 
-        // het plaatje achter het glas: opnieuw als het venster verschoven is of het al even oud is
+        // het plaatje achter het glas: alleen opnieuw als er nog geen is of als het venster verschoven is
+        // (tijdens het slepen hooguit om de 120 ms; wat erachter verandert ververst GlassTick)
         Bitmap Backdrop(Size sz)
         {
+            if (!Visible) return backdrop;   // nog niet op het scherm: geen foto van een plek waar het venster niet staat
             Rectangle at = new Rectangle(Location, sz);
-            if (backdrop == null || at != backdropAt || (DateTime.Now - backdropTime).TotalMilliseconds > 350)
+            if (backdrop == null || (at != backdropAt && (at.Size != backdropAt.Size || (DateTime.Now - backdropTime).TotalMilliseconds > 120)))
             {
                 Bitmap fresh = MakeBackdrop(sz);
                 if (fresh != null) { DropBackdrop(); backdrop = fresh; backdropAt = at; backdropTime = DateTime.Now; }
@@ -232,7 +236,8 @@ namespace NexusPen
         protected override void OnLocationChanged(EventArgs e)
         {
             base.OnLocationChanged(e);
-            if (glassOn && !building && Visible) RenderNow();   // het glas laat zien wat er op de nieuwe plek achter staat
+            // het glas laat zien wat er op de nieuwe plek achter staat (tijdens het slepen hooguit om de 120 ms; de rest doet GlassTick)
+            if (glassOn && !building && Visible && (DateTime.Now - backdropTime).TotalMilliseconds > 120) RenderNow();
         }
 
         // de kleur van het vlak: dicht, of doorzichtig zodat het waas erdoor schijnt
@@ -563,10 +568,9 @@ namespace NexusPen
                 if (back != null)
                     using (ImageAttributes ia = new ImageAttributes())
                     {
+                        // over de dichte themakleur heen: zo blijft de balk altijd helemaal dicht
                         ia.SetColorMatrix(Glas.Tone(GlassMode, ov.Cfg.GlassStrength, t.IsLight));
-                        g.CompositingMode = CompositingMode.SourceCopy;
                         g.DrawImage(back, new Rectangle(0, 0, back.Width, back.Height), 0, 0, back.Width, back.Height, GraphicsUnit.Pixel, ia);
-                        g.CompositingMode = CompositingMode.SourceOver;
                     }
                 using (SolidBrush tint = new SolidBrush(fill)) g.FillRectangle(tint, 0, 0, sz.Width, sz.Height);
             }

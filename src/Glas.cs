@@ -91,7 +91,7 @@ namespace NexusPen
             return result;
         }
 
-        public static Func<Rectangle, Bitmap> CaptureForTest;   // voor de tests: een nep-scherm
+        public static Func<Rectangle, Bitmap> CaptureForTest = null;   // voor de tests: een nep-scherm
         static Rectangle Screens { get { return CaptureForTest != null ? new Rectangle(-10000, -10000, 20000, 20000) : System.Windows.Forms.SystemInformation.VirtualScreen; } }
 
         // Een stukje scherm
@@ -121,6 +121,10 @@ namespace NexusPen
         {
             int[] pts = SamplePoints(s);
             if (shown.Length != pts.Length / 2) return false;
+            // een effen balk (bijvoorbeeld licht glas voor een witte dia) lijkt vanzelf op wat erachter staat: dan niets besluiten
+            int lo = 255, hi = 0;
+            foreach (int d in shown) { int l = (((d >> 16) & 255) + ((d >> 8) & 255) + (d & 255)) / 3; lo = Math.Min(lo, l); hi = Math.Max(hi, l); }
+            if (hi - lo < 40) return false;
             int same = 0;
             for (int n = 0; n < shown.Length; n++)
             {
@@ -268,10 +272,12 @@ namespace NexusPen
             using (Bitmap small = new Bitmap(sw, sh, PixelFormat.Format32bppArgb))
             {
                 using (Graphics g = Graphics.FromImage(small))
+                using (ImageAttributes edge = new ImageAttributes())
                 {
+                    edge.SetWrapMode(WrapMode.TileFlipXY);   // anders mengt Windows aan de rand doorzichtig erin (dan schijnt alles erdoor)
                     g.InterpolationMode = InterpolationMode.HighQualityBilinear;
                     g.PixelOffsetMode = PixelOffsetMode.Half;
-                    g.DrawImage(src, new Rectangle(0, 0, sw, sh), 0, 0, w, h, GraphicsUnit.Pixel);
+                    g.DrawImage(src, new Rectangle(0, 0, sw, sh), 0, 0, w, h, GraphicsUnit.Pixel, edge);
                 }
                 using (Graphics g = Graphics.FromImage(result))
                 using (ImageAttributes ia = new ImageAttributes())
@@ -299,14 +305,13 @@ namespace NexusPen
         }
 
         // ---- Mica: de kleuren van je bureaubladachtergrond, heel zacht (verandert niet als er een venster achter schuift)
-        static string wallKey;
-        static Bitmap wallSmall;          // de achtergrond van het hele scherm, heel klein (dat is al wazig genoeg)
-        static Rectangle wallMonitor;
+        // per scherm een heel klein plaatje van de achtergrond (dat is al wazig genoeg)
+        static readonly Dictionary<Rectangle, KeyValuePair<string, Bitmap>> walls = new Dictionary<Rectangle, KeyValuePair<string, Bitmap>>();
 
         public static Bitmap Mica(Rectangle r, float saturation)
         {
             Rectangle mon = System.Windows.Forms.Screen.FromRectangle(r).Bounds;
-            EnsureWallpaper(mon);
+            Bitmap wallSmall = Wallpaper(mon);
             Bitmap b = new Bitmap(Math.Max(1, r.Width), Math.Max(1, r.Height), PixelFormat.Format32bppArgb);
             using (Graphics g = Graphics.FromImage(b))
             {
@@ -327,7 +332,7 @@ namespace NexusPen
 
         static Color DesktopColor() { int c = GetSysColor(1); return Color.FromArgb(c & 255, (c >> 8) & 255, (c >> 16) & 255); }
 
-        static void EnsureWallpaper(Rectangle mon)
+        static Bitmap Wallpaper(Rectangle mon)
         {
             string path = "";
             try
@@ -336,30 +341,35 @@ namespace NexusPen
                 if (SystemParametersInfo(0x73, 520, sb, 0)) path = sb.ToString();   // SPI_GETDESKWALLPAPER
             }
             catch { }
-            string key = path + "|" + mon + "|" + (File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks : 0);
-            if (key == wallKey) return;
-            wallKey = key; wallMonitor = mon;
-            if (wallSmall != null) { wallSmall.Dispose(); wallSmall = null; }
-            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
-            try
-            {
-                using (Image img = Image.FromFile(path))
+            string key = path + "|" + (File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks : 0);
+            KeyValuePair<string, Bitmap> had;
+            if (walls.TryGetValue(mon, out had) && had.Key == key) return had.Value;
+            if (had.Value != null) had.Value.Dispose();
+            Bitmap small = null;
+            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                try
                 {
-                    // zoals Windows hem meestal toont: het scherm helemaal vullen (midden van het plaatje)
-                    float k = Math.Max(mon.Width / (float)img.Width, mon.Height / (float)img.Height);
-                    float vw = mon.Width / k, vh = mon.Height / k;
-                    RectangleF view = new RectangleF((img.Width - vw) / 2, (img.Height - vh) / 2, vw, vh);
-                    int sw = 48, sh = Math.Max(8, (int)Math.Round(48f * mon.Height / mon.Width));
-                    wallSmall = new Bitmap(sw, sh, PixelFormat.Format32bppArgb);
-                    using (Graphics g = Graphics.FromImage(wallSmall))
+                    using (Image img = Image.FromFile(path))
+                    using (ImageAttributes edge = new ImageAttributes())
                     {
-                        g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                        g.PixelOffsetMode = PixelOffsetMode.Half;
-                        g.DrawImage(img, new Rectangle(0, 0, sw, sh), view.X, view.Y, view.Width, view.Height, GraphicsUnit.Pixel);
+                        // zoals Windows hem meestal toont: het scherm helemaal vullen (midden van het plaatje)
+                        float k = Math.Max(mon.Width / (float)img.Width, mon.Height / (float)img.Height);
+                        float vw = mon.Width / k, vh = mon.Height / k;
+                        RectangleF view = new RectangleF((img.Width - vw) / 2, (img.Height - vh) / 2, vw, vh);
+                        int sw = 48, sh = Math.Max(8, (int)Math.Round(48f * mon.Height / mon.Width));
+                        small = new Bitmap(sw, sh, PixelFormat.Format32bppArgb);
+                        edge.SetWrapMode(WrapMode.TileFlipXY);   // geen doorzichtige rand
+                        using (Graphics g = Graphics.FromImage(small))
+                        {
+                            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                            g.PixelOffsetMode = PixelOffsetMode.Half;
+                            g.DrawImage(img, new Rectangle(0, 0, sw, sh), view.X, view.Y, view.Width, view.Height, GraphicsUnit.Pixel, edge);
+                        }
                     }
                 }
-            }
-            catch (Exception ex) { Log.Error("Mica: achtergrond lezen", ex); if (wallSmall != null) { wallSmall.Dispose(); wallSmall = null; } }
+                catch (Exception ex) { Log.Error("Mica: achtergrond lezen", ex); if (small != null) { small.Dispose(); small = null; } }
+            walls[mon] = new KeyValuePair<string, Bitmap>(key, small);
+            return small;
         }
     }
 }
