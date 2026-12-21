@@ -63,7 +63,22 @@ namespace NexusPen
             }
         }
 
+        // Starten. Alles van Media Foundation gebeurt op de beelddraad zelf (een object van Windows mag niet zomaar
+        // van draad wisselen); hier wachten we alleen tot die draad klaarstaat of zegt wat er misging.
+        readonly ManualResetEvent ready = new ManualResetEvent(false);
+        Exception startError;
+
         public void Start()
+        {
+            running = true;
+            videoThread = new Thread(VideoMain); videoThread.IsBackground = true; videoThread.Name = "NexusPen opname beeld"; videoThread.Priority = ThreadPriority.AboveNormal;
+            videoThread.SetApartmentState(ApartmentState.MTA);
+            videoThread.Start();
+            if (!ready.WaitOne(10000)) { running = false; throw new InvalidOperationException("Opnemen start niet (te traag)"); }
+            if (startError != null) { running = false; videoThread.Join(2000); throw startError; }
+        }
+
+        void Setup()
         {
             if (MF.MFStartup(0x20070, 0) != 0) throw new InvalidOperationException("Media Foundation start niet");
             try
@@ -132,11 +147,34 @@ namespace NexusPen
                 MF.MFShutdown();
                 throw;
             }
-            running = true;
-            clock.Start();
-            videoThread = new Thread(VideoLoop); videoThread.IsBackground = true; videoThread.Name = "NexusPen opname beeld"; videoThread.Priority = ThreadPriority.AboveNormal; videoThread.Start();
-            if (audioStream >= 0) { audioThread = new Thread(AudioLoop); audioThread.IsBackground = true; audioThread.Name = "NexusPen opname geluid"; audioThread.Start(); }
         }
+
+        // De beelddraad: klaarzetten, opnemen tot Stop, en dan het bestand afmaken
+        void VideoMain()
+        {
+            try { Setup(); }
+            catch (Exception ex) { startError = ex; ready.Set(); return; }
+            clock.Start();
+            if (audioStream >= 0)
+            {
+                audioThread = new Thread(AudioLoop); audioThread.IsBackground = true; audioThread.Name = "NexusPen opname geluid";
+                audioThread.SetApartmentState(ApartmentState.MTA);
+                audioThread.Start();
+            }
+            ready.Set();
+            VideoLoop();
+            if (audioThread != null) audioThread.Join(3000);
+            lock (writeLock)
+            {
+                try { if (FramesWritten > 0) MF.Check(writer.DoFinalize()); else if (Error == null) Error = "geen beeld"; }
+                catch (Exception ex) { if (Error == null) Error = ex.Message; Log.Error("Opnemen: afsluiten", ex); }
+                try { Marshal.ReleaseComObject(writer); } catch { }
+                writer = null;
+                MF.MFShutdown();
+            }
+            finished = true;
+        }
+        volatile bool finished;
 
         public void SetPaused(bool p)
         {
@@ -147,25 +185,12 @@ namespace NexusPen
 
         long Now { get { return clock.Elapsed.Ticks - pausedTicks; } }   // tijd in het filmpje (100 ns)
 
-        // Klaar: alles netjes afsluiten, dan is het bestand af. Geeft false als er iets misging.
+        // Klaar: stoppen en wachten tot de beelddraad het bestand heeft afgemaakt. Geeft false als er iets misging.
         public bool Stop()
         {
             running = false;
-            if (videoThread != null) videoThread.Join(5000);
-            if (audioThread != null) audioThread.Join(3000);
-            bool ok = Error == null && FramesWritten > 0;
-            lock (writeLock)
-            {
-                if (writer != null)
-                {
-                    try { if (FramesWritten > 0) MF.Check(writer.DoFinalize()); }
-                    catch (Exception ex) { ok = false; if (Error == null) Error = ex.Message; Log.Error("Opnemen: afsluiten", ex); }
-                    try { Marshal.ReleaseComObject(writer); } catch { }
-                    writer = null;
-                    MF.MFShutdown();
-                }
-            }
-            return ok;
+            if (videoThread != null) videoThread.Join(15000);
+            return finished && Error == null && FramesWritten > 0;
         }
 
         // Weggooien: stoppen en het bestand weghalen
