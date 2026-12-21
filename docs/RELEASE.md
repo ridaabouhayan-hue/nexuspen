@@ -1,8 +1,17 @@
-NexusPen 1.6.1 for Windows 10 and 11.
+NexusPen 1.7.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.6.1**
+**New in 1.7.0: glass and fading**
+- **Choose an effect** in Settings > Appearance, with a small preview of each on a desktop:
+  - **Solid:** as before, always easy to read.
+  - **Frosted glass:** what lies behind the toolbar shows through softly blurred.
+  - **Clear glass:** almost see-through, with a sheen along the top.
+  - **Mica:** almost solid, with a soft tint of what lies behind, like File Explorer in Windows 11.
+  The effect applies to the toolbar, the small bars, menus and messages; the timer stays solid so it is always easy to read. Glass uses the blur of Windows itself (Windows 10 and 11). With transparency effects switched off in Windows, it looks plainer.
+- **Fade while you explain:** switch on "Toolbar and logo fade when your mouse leaves" and the toolbar (or the collapsed logo) becomes almost see-through about a second after your mouse moves away. Move your mouse near it and it is back at once. It does not fade while one of its small windows is open.
+
+**Also in 1.6.1**
 - **Selecting an area takes what it touches:** you no longer have to drag around a whole photo. Everything your rectangle touches comes along: a piece of an image, text or shape is enough. A line or arrow only comes along when the rectangle touches the line itself, not just the empty space around it. Took one too many? Shift + click it to take it out.
 - **Sharper text:** the toolbar, the small selection bar, tips and messages now use ClearType, the same sharp text as File Explorer, instead of plain grey smoothing. Text you write on your screen or board stays as it was.
 

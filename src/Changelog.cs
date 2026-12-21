@@ -11,6 +11,9 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.7.0", "21 December 2026",
+                I("kleuren", "New in Settings > Appearance: choose an effect for the toolbar and small bars: solid, frosted glass, clear glass or mica"),
+                I("oog", "Toolbar and logo can fade away while you explain, and come back as soon as your mouse is near")),
             V("1.6.1", "17 December 2026",
                 I("selecteer", "Dragging an area now takes everything it touches, not only what lies fully inside"),
                 I("tekst", "Sharper text in the toolbar, the small bars, tips and messages (ClearType, like in File Explorer)")),
