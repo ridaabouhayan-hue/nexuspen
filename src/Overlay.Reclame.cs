@@ -90,6 +90,8 @@ namespace NexusPen
         {
             Console.WriteLine("Reclame: scherm " + Screen.PrimaryScreen.Bounds + ", opnemen " + ScreenRecorder.Available);
             Cfg.LaserSeconds = 1.2f; Cfg.LoupeZoom = 2.5f; Cfg.TextSize = 40;
+            Cfg.RecordShowBar = true;   // werkbalk in het filmpje (zoals de keuze in het opnamevenster)
+            Cfg.OutlineColor = 2;       // rand om tekst: automatisch
             AdClip("01-pen", "1-chart", AdPen);
             AdClip("02-highlighter", "2-article", AdMarker);
             AdClip("03-text", "3-diagram", AdText);
@@ -98,6 +100,7 @@ namespace NexusPen
             AdClip("06-magnifier", "4-timetable", AdMagnifier);
             AdClip("07-board", "1-chart", AdBoard);
             AdClip("08-timer", "2-article", AdTimer);
+            AdClip("08b-timer-full", "2-article", AdTimerFull);
             AdClip("09-stamps", "2-article", AdStamps);
             AdClip("10-hide", "1-chart", AdHidePrep, AdHide);
         }
@@ -187,7 +190,7 @@ namespace NexusPen
                 recorderForInk = rec;
                 UpdateInkCovers();
             }
-            BarForm.RecordingHides = false; ApplyCaptureAll();   // de werkbalk hoort in deze filmpjes
+            BarForm.RecordingHides = !Cfg.RecordShowBar; ApplyCaptureAll();   // de werkbalk hoort in deze filmpjes
             rec.Start();
             adRec = rec;
             AdWait(400);
@@ -343,7 +346,7 @@ namespace NexusPen
         {
             SetColor(4);   // geel
             AdButton("markeer", delegate { SetTool(Tool.Marker); });
-            SetWidth(30 * AdScale);
+            SetWidth(26 * AdScale);
             AdDraw(AdLine(306, 446, 1052, 446, 1.2f), 900);
             AdDraw(AdLine(930, 692, 1292, 692, 1.2f), 600);
             AdWait(1100);
@@ -400,12 +403,13 @@ namespace NexusPen
 
         void AdMagnifier()
         {
-            AdButton("loep", delegate { SetTool(Tool.Loupe); });
-            AdGlide(AdPt(260, 545), 400);
-            AdWait(300);
-            AdGlide(AdPt(1180, 545), 1500);
-            AdWait(350);
-            AdGlide(AdPt(700, 650), 800);
+            // het vergrootglas volgt de wijzer: meteen boven de tabel beginnen (niet eerst langs de balk)
+            System.Windows.Forms.Cursor.Position = AdScreen(AdPt(230, 545));
+            SetTool(Tool.Loupe);
+            AdWait(500);
+            AdGlide(AdPt(1180, 545), 1600);
+            AdWait(400);
+            AdGlide(AdPt(1180, 597), 500);
             AdWait(500);
             SetTool(Tool.Mouse);
             AdWait(300);
@@ -435,12 +439,22 @@ namespace NexusPen
 
         void AdTimer()
         {
+            Cfg.TimerZoom = 2f;   // groter (zoals met het muiswiel)
             AdButton("timer", delegate { ToggleTimer(); });
             if (!TimerVisible) ToggleTimer();
             if (lesTimer != null) { lesTimer.StartForMarketing(30); UpdateInkCovers(); }
             AdGlide(AdPt(1500, 980), 500);
             AdWait(3200);
             if (lesTimer != null) lesTimer.StopForMarketing();
+        }
+
+        void AdTimerFull()
+        {
+            Cfg.TimerZoom = 1f;
+            ToggleTimer();
+            if (lesTimer != null) { lesTimer.StartForMarketing(5 * 60); lesTimer.FullForTest(); UpdateInkCovers(); }
+            AdWait(3600);
+            if (lesTimer != null) { lesTimer.StopForMarketing(); lesTimer.ExitFull(); }
         }
 
         void AdStamps()
