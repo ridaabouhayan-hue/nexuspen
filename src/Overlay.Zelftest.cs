@@ -450,7 +450,7 @@ namespace NexusPen
                                         }
                                         bool shown = sh.Visible && !sh.IsDisposed;
                                         IntPtr sdc = W.GetDC(IntPtr.Zero); int px = W.GetPixel(sdc, ps0.X + 60, ps0.Y + 700); W.ReleaseDC(IntPtr.Zero, sdc);
-                                        Console.WriteLine("Opnemen kiezen: in beeld " + shown + ", getekend " + sh.Updates + " keer, fout " + sh.LastError + ", stijl " + W.GetWindowLong(sh.Handle, -20).ToString("X") + ", maat " + sh.Bounds + ", pixel " + px.ToString("X6"));
+                                        Console.WriteLine("Opnemen kiezen: in beeld " + shown + ", getekend " + sh.Updates + " keer, fout " + sh.LastError + ", stijl " + W.GetWindowLong(sh.Handle, -20).ToString("X") + ", maat " + sh.Bounds + ", pixel " + px.ToString("X6") + ", venster daar " + (W.WindowFromPoint(new W.POINT(ps0.X + 60, ps0.Y + 700)) == sh.Handle ? "kiesscherm" : W.WindowFromPoint(new W.POINT(ps0.X + 60, ps0.Y + 700)) == Handle ? "tekenlaag" : "ander") + ", zichtbaar " + W.IsWindowVisible(sh.Handle));
                                         if (!shown) { Program.SelfTestErrors++; Console.Error.WriteLine("Opnemen kiezen sluit vanzelf"); }
                                         sh.Close(); recordShade = null;
                                     }
