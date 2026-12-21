@@ -111,6 +111,137 @@ namespace NexusPen
             Usage.Log("instelling", "gum", m == 1 ? "stukje" : "hele lijn");
         }
 
+        // ---- verpixelen: wat er onder dit stuk op je scherm staat onherkenbaar maken (voor privacy).
+        // Er komt een vast plaatje van dat stuk (in blokjes of wazig), onder je inkt; verplaatsen, groter maken en weghalen
+        // gaat zoals bij een afbeelding.
+        public void PixelateArea(RectangleF rf)
+        {
+            Rectangle r = Rectangle.Round(rf);
+            r.Intersect(new Rectangle(0, 0, committed.Width, committed.Height));
+            if (r.Width < 8 || r.Height < 8) return;
+            Bitmap shot = null, block = null;
+            try
+            {
+                Program.Busy(10);
+                shot = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppArgb);
+                using (Graphics g = Graphics.FromImage(shot))
+                {
+                    bool board = DrawMode && BoardMode != Board.None;
+                    // gewoon scherm: wat eronder ligt (je programma's, zonder de tekenlaag). Op een bord: het bord zelf,
+                    // dan komt er nooit iets van achter het bord tevoorschijn.
+                    if (!board) g.CopyFromScreen(r.X + vs.X, r.Y + vs.Y, 0, 0, r.Size, CopyPixelOperation.SourceCopy);
+                    g.TranslateTransform(-r.X, -r.Y);
+                    if (board) { g.CompositingMode = CompositingMode.SourceCopy; FillBackground(g, r); g.CompositingMode = CompositingMode.SourceOver; Render.Setup(g); DrawBoard(g); }
+                    else Render.Setup(g);
+                    // je plaatjes (en eerder verpixelde stukken) gaan mee
+                    foreach (Stroke s0 in strokes)
+                        if (s0.Tool == Tool.Image && !IsLifted(s0) && StrokeBounds(s0).IntersectsWith(r)) SafeDraw(g, s0, 1f);
+                }
+                block = Pixelate(shot, Cfg.PixelStyle == 1);
+                string id = ImageStore.Save(block);
+                Stroke st = new Stroke();
+                st.Tool = Tool.Image; st.Text = id; st.Width = 1; st.Color = Color.Black;
+                st.Pts.Add(new PointF(r.X, r.Y)); st.Pts.Add(new PointF(r.Right, r.Bottom));
+                Checkpoint();
+                // onder je inkt, maar boven elk plaatje dat het raakt (ook een plaatje dat je naar voren haalde)
+                int at = 0; while (at < strokes.Count && strokes[at].Tool == Tool.Image) at++;
+                for (int i = strokes.Count - 1; i >= at; i--)
+                    if (strokes[i].Tool == Tool.Image && StrokeBounds(strokes[i]).IntersectsWith(r)) { at = i + 1; break; }
+                strokes.Insert(at, st);
+                MarkChanged();
+                Rebuild(); RenderSoon();
+                Usage.Log("verpixelen", Cfg.PixelStyle == 1 ? "wazig" : "blokjes", r.Width + "x" + r.Height);
+            }
+            catch (Exception ex) { Log.Error("Verpixelen", ex); }
+            finally { if (shot != null) shot.Dispose(); if (block != null) block.Dispose(); }
+        }
+
+        // Blokjes: elk blokje krijgt de gemiddelde kleur van wat eronder ligt (zelf uitgerekend, dan is het overal precies gelijk).
+        // Wazig: dezelfde gemiddelden, maar zacht weer groot gemaakt; dan is niets meer te lezen.
+        public static Bitmap Pixelate(Bitmap src, bool blur)
+        {
+            int w = src.Width, h = src.Height;
+            int cell = Math.Max(blur ? 12 : 10, (int)Math.Round(Math.Min(w, h) / (blur ? 20.0 : 14.0)));
+            int sw = Math.Max(1, w / cell), sh = Math.Max(1, h / cell);
+            int[] avg = new int[sw * sh];
+            Rectangle all = new Rectangle(0, 0, w, h);
+            BitmapData sd = src.LockBits(all, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            int[] px = new int[w * h];
+            try
+            {
+                for (int y = 0; y < h; y++) System.Runtime.InteropServices.Marshal.Copy(new IntPtr(sd.Scan0.ToInt64() + (long)y * sd.Stride), px, y * w, w);
+            }
+            finally { src.UnlockBits(sd); }
+            for (int cy = 0; cy < sh; cy++)
+            {
+                int y0 = cy * h / sh, y1 = (cy + 1) * h / sh;
+                for (int cx = 0; cx < sw; cx++)
+                {
+                    int x0 = cx * w / sw, x1 = (cx + 1) * w / sw;
+                    long r = 0, g = 0, b = 0; int n = 0;
+                    for (int y = y0; y < y1; y++)
+                        for (int x = x0, o = y * w + x0; x < x1; x++, o++)
+                        {
+                            int c = px[o]; r += (c >> 16) & 255; g += (c >> 8) & 255; b += c & 255; n++;
+                        }
+                    if (n == 0) n = 1;
+                    avg[cy * sw + cx] = unchecked((int)0xFF000000) | (int)(r / n) << 16 | (int)(g / n) << 8 | (int)(b / n);
+                }
+            }
+            Bitmap result = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+            if (!blur)
+            {
+                for (int cy = 0; cy < sh; cy++)
+                {
+                    int y0 = cy * h / sh, y1 = (cy + 1) * h / sh;
+                    for (int cx = 0; cx < sw; cx++)
+                    {
+                        int x0 = cx * w / sw, x1 = (cx + 1) * w / sw, c = avg[cy * sw + cx];
+                        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) px[y * w + x] = c;
+                    }
+                }
+                BitmapData rd = result.LockBits(all, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+                try
+                {
+                    for (int y = 0; y < h; y++) System.Runtime.InteropServices.Marshal.Copy(px, y * w, new IntPtr(rd.Scan0.ToInt64() + (long)y * rd.Stride), w);
+                }
+                finally { result.UnlockBits(rd); }
+                return result;
+            }
+            using (Bitmap small = new Bitmap(sw, sh, PixelFormat.Format32bppArgb))
+            {
+                BitmapData md = small.LockBits(new Rectangle(0, 0, sw, sh), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+                try
+                {
+                    for (int y = 0; y < sh; y++) System.Runtime.InteropServices.Marshal.Copy(avg, y * sw, new IntPtr(md.Scan0.ToInt64() + (long)y * md.Stride), sw);
+                }
+                finally { small.UnlockBits(md); }
+                using (Graphics g = Graphics.FromImage(result))
+                using (ImageAttributes ia = new ImageAttributes())
+                {
+                    ia.SetWrapMode(WrapMode.TileFlipXY);   // geen donker randje
+                    g.Clear(Color.FromArgb(avg[0]));   // de randen nooit doorzichtig
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.Half;
+                    g.DrawImage(small, all, 0, 0, sw, sh, GraphicsUnit.Pixel, ia);
+                }
+                // en alles helemaal dicht (anders schemert het geheim aan de rand nog door)
+                BitmapData fd = result.LockBits(all, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+                try
+                {
+                    for (int y = 0; y < h; y++)
+                    {
+                        IntPtr row = new IntPtr(fd.Scan0.ToInt64() + (long)y * fd.Stride);
+                        System.Runtime.InteropServices.Marshal.Copy(row, px, y * w, w);
+                        for (int x = y * w, e = x + w; x < e; x++) px[x] |= unchecked((int)0xFF000000);
+                        System.Runtime.InteropServices.Marshal.Copy(px, y * w, row, w);
+                    }
+                }
+                finally { result.UnlockBits(fd); }
+            }
+            return result;
+        }
+
         public void SelectAll()
         {
             if (!DrawMode || !StrokesVisible) return;

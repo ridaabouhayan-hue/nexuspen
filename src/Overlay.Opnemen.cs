@@ -22,6 +22,35 @@ namespace NexusPen
         public static string RecordDirDefault { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "NexusPen"); } }
         public string RecordDir { get { return string.IsNullOrEmpty(Cfg.RecordFolder) ? RecordDirDefault : Cfg.RecordFolder; } }
 
+        // Vragen waar een bestand heen moet: het venster van Windows, altijd boven de tekenlaag en het bord. null = toch niet.
+        public string AskSavePath(string title, string dir, string name, string filter)
+        {
+            if (ChoosingImage) return null;
+            ChoosingImage = true;   // de waakhond en het bovenop houden laten Windows even met rust
+            Form owner = null;
+            try
+            {
+                owner = new Form();
+                owner.FormBorderStyle = FormBorderStyle.None; owner.ShowInTaskbar = false; owner.TopMost = true;
+                owner.StartPosition = FormStartPosition.Manual; owner.Size = new Size(1, 1); owner.Opacity = 0;
+                Point m = Control.MousePosition; owner.Location = new Point(m.X, m.Y);
+                owner.Show();
+                using (SaveFileDialog d = new SaveFileDialog())
+                {
+                    d.Title = title; d.FileName = name; d.Filter = filter; d.OverwritePrompt = true; d.AddExtension = true;
+                    try { Directory.CreateDirectory(dir); d.InitialDirectory = dir; } catch { }
+                    if (d.ShowDialog(owner) == DialogResult.OK) return d.FileName;
+                }
+            }
+            catch (Exception ex) { Log.Error("Vragen waar bewaren", ex); }
+            finally
+            {
+                ChoosingImage = false;
+                if (owner != null) { try { owner.Close(); owner.Dispose(); } catch { } }
+            }
+            return null;
+        }
+
         // De knop en de sneltoets: starten (met het venstertje) of stoppen
         public void ToggleRecording()
         {
@@ -180,17 +209,26 @@ namespace NexusPen
                     {
                         recordStopping = false;
                         if (!save) { if (thumb != null) thumb.Dispose(); Usage.Log("opnemen", "weggegooid", ""); return; }
-                        if (ok && File.Exists(rec.FilePath))
+                        string final = rec.FilePath;
+                        if (ok && File.Exists(final) && Cfg.RecordAsk)
                         {
-                            if (recordDone == null || recordDone.IsDisposed) { recordDone = new RecordDone(this); recordDone.Owner = this; }
-                            recordDone.ShowFor(rec.FilePath, thumb, len, where);
-                            Usage.Log("opnemen", "bewaard", ((int)len.TotalSeconds) + " s, " + rec.FramesWritten + " beelden, " + rec.FramesSkipped + " overgeslagen");
+                            // elke keer vragen waar het filmpje heen moet (annuleren: het blijft in de gewone map)
+                            string to = AskSavePath(L.T("Opname bewaren"), Path.GetDirectoryName(final), Path.GetFileName(final), "MP4|*.mp4");
+                            if (to != null && !string.Equals(Path.GetFullPath(to), Path.GetFullPath(final), StringComparison.OrdinalIgnoreCase))
+                            {
+                                // verplaatsen kan even duren (een USB-stick of netwerkmap): dat gebeurt naast NexusPen, dan blijft tekenen soepel
+                                string from = final; Bitmap th = thumb;
+                                Thread mv = new Thread(delegate()
+                                {
+                                    string got = MoveRecording(from, to);
+                                    try { BeginInvoke((MethodInvoker)delegate { RecordSaved(rec, got ?? from, th, len, where, got == null); }); }
+                                    catch (Exception) { if (th != null) th.Dispose(); }
+                                });
+                                mv.IsBackground = false; mv.Name = "NexusPen opname verplaatsen"; mv.Start();
+                                return;
+                            }
                         }
-                        else
-                        {
-                            if (thumb != null) thumb.Dispose();
-                            if (toolbar != null) toolbar.ShowToast(L.T("De opname is mislukt") + (rec.Error != null ? ": " + rec.Error : "."), "", null, "info");
-                        }
+                        RecordSaved(rec, ok ? final : null, thumb, len, where, false);
                     });
                 }
                 catch (Exception) { recordStopping = false; }   // NexusPen is al dicht
@@ -198,6 +236,45 @@ namespace NexusPen
             t.IsBackground = false;   // het filmpje altijd afmaken, ook als NexusPen intussen sluit
             t.Name = "NexusPen opname afronden";
             t.Start();
+        }
+
+        // Het filmpje naar de gekozen plek: eerst als kopie met een tijdelijke naam, pas als die er helemaal staat
+        // komt hij op zijn plek en gaat het origineel weg. Zo raak je nooit je opname kwijt. null = niet gelukt.
+        static string MoveRecording(string from, string to)
+        {
+            string tmp = to + ".nexuspen-tmp";
+            try
+            {
+                File.Copy(from, tmp, true);
+                if (File.Exists(to)) File.Delete(to);
+                File.Move(tmp, to);
+                try { File.Delete(from); } catch (Exception ex) { Log.Error("Opname origineel weghalen", ex); }
+                return to;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Opname verplaatsen", ex);
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                return null;
+            }
+        }
+
+        // Klaar: het kaartje met het filmpje (of een melding als het mislukt is)
+        void RecordSaved(ScreenRecorder rec, string final, Bitmap thumb, TimeSpan len, Rectangle where, bool moveFailed)
+        {
+            bool ok = final != null && File.Exists(final);
+            if (moveFailed && toolbar != null) toolbar.ShowToast(L.T("Verplaatsen lukte niet"), L.T("de opname staat in de gewone map"), Path.GetDirectoryName(final), "info");
+            if (ok)
+            {
+                if (recordDone == null || recordDone.IsDisposed) { recordDone = new RecordDone(this); recordDone.Owner = this; }
+                recordDone.ShowFor(final, thumb, len, where);
+                Usage.Log("opnemen", "bewaard", ((int)len.TotalSeconds) + " s, " + rec.FramesWritten + " beelden, " + rec.FramesSkipped + " overgeslagen");
+            }
+            else
+            {
+                if (thumb != null) thumb.Dispose();
+                if (toolbar != null) toolbar.ShowToast(L.T("De opname is mislukt") + (rec.Error != null ? ": " + rec.Error : "."), "", null, "info");
+            }
         }
 
         // NexusPen sluit tijdens een opname: eerst het filmpje afmaken (anders is het bestand kapot)

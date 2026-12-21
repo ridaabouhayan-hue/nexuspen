@@ -1,8 +1,14 @@
-NexusPen 1.9.2 for Windows 10 and 11.
+NexusPen 1.10.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.9.2**
+**New in 1.10.0**
+- **Pixelate (for privacy):** a new button next to the magnifier. Drag over a name, an email, a password or anything students should not see, and it turns into **blocks** or a **blur** (right-click the button to choose). It works on your screen and on the board, sits under your ink, and you can move, resize or delete it like an image. Undo works as usual. Handy before a screenshot or a recording.
+- **Quick colours:** open the colour window and click **In the bar**: your first four colours appear as four small circles on the toolbar. One click and you draw in that colour. Right-click a circle to remove them or change the order of your colours.
+- **Ask where to save:** switch on **Ask where every time** in Settings > Save (screenshots) and Settings > Record (videos). After a screenshot or recording Windows asks where it should go. If you cancel, a screenshot stays on the clipboard and a video stays in the usual folder.
+- **Every tool remembers its own thickness** has moved to Settings > Pen and colours, where it belongs.
+
+**Also in 1.9.2**
 - **Smoother recordings:** the picture now comes straight from the graphics card (Desktop Duplication, the same technique OBS and Windows use). Recording runs at **60 frames per second** (or 30, in Settings > Record), the video plays back evenly, and the mouse pointer no longer flickers. Older or remote computers fall back to the previous method by themselves.
 - **Choosing what to record works better:** This screen, A window and A part all first show what will be recorded, darker around it and clear inside. Choosing a window works now: point at it to see it light up, click to pick it. At the top, where the record bar will appear, you see the size, Cancel and Start recording (Enter and Esc work too).
 - **A red frame** stays around what you record (on screen only, never in the video), so you always know what is in the picture. The choosing screen, the countdown, the frame and the record bar stay on top, also over the board.

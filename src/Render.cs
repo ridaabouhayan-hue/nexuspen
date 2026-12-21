@@ -1006,6 +1006,15 @@ namespace NexusPen
                 case Tool.Ellipse: using (Pen p = MakePen(s.Color, s.Width)) g.DrawEllipse(p, Norm(a, b)); break;
                 case Tool.Stamp: DrawStamp(g, s); break;
                 case Tool.Image: DrawImage(g, s, alpha); break;
+                case Tool.Pixel:
+                {
+                    // tijdens het slepen: een licht vlak met een stippelrand (bij loslaten wordt het een blok)
+                    RectangleF r = Norm(a, b);
+                    using (SolidBrush br = new SolidBrush(Color.FromArgb(60, 128, 128, 128))) g.FillRectangle(br, r);
+                    using (Pen p = new Pen(Color.FromArgb(220, 255, 255, 255), 2f) { DashPattern = new float[] { 4, 3 } }) g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
+                    using (Pen p = new Pen(Color.FromArgb(150, 0, 0, 0), 1f)) g.DrawRectangle(p, r.X - 1.5f, r.Y - 1.5f, r.Width + 3, r.Height + 3);
+                    break;
+                }
                 case Tool.Text:
                     if (string.IsNullOrEmpty(s.Text)) break;
                     DrawText(g, s);

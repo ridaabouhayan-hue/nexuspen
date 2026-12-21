@@ -167,7 +167,7 @@ static class Tests {
     bc.BarLayout = "pen,bestaatniet,,|,|,gum"; var lay3 = Toolbar.Layout(bc);
     Check(!lay3.Contains("bestaatniet") && lay3.Contains("pen") && lay3.Contains("gum"), "Rare werkbalk-instelling geeft geen crash");
     Check(Toolbar.NameOf("foto") == "Schermafbeelding" && Toolbar.IconOf("foto") != null, "Elke knop heeft een naam en icoontje");
-    bool allIcons = true; foreach (string k in Toolbar.Catalog) if (k != "|" && k != "kleur" && !Icons.Has(Toolbar.IconOf(k))) allIcons = false;
+    bool allIcons = true; foreach (string k in Toolbar.Catalog) if (k != "|" && k != "kleur" && !Toolbar.IsQuickColor(k) && !Icons.Has(Toolbar.IconOf(k))) allIcons = false;
     Check(allIcons, "Alle knoppen in de catalogus hebben een Lucide-icoontje");
 
     // 10. Nieuwe instellingen blijven bewaard
@@ -470,6 +470,25 @@ static class Tests {
       }
       ed.SelectWordAt(2);
       Check(ed.Selected == "Regel", "Dubbelklik selecteert het woord");
+    }
+
+    // verpixelen: blokjes zijn binnen een blokje overal dezelfde kleur, wazig is zacht, en de tekst is weg
+    using (var src = new System.Drawing.Bitmap(280, 140)) {
+      using (var g = System.Drawing.Graphics.FromImage(src)) {
+        g.Clear(System.Drawing.Color.White);
+        for (int i = 0; i < 280; i += 4) g.FillRectangle(i % 8 == 0 ? System.Drawing.Brushes.Black : System.Drawing.Brushes.Red, i, 0, 2, 140);
+      }
+      using (var bl = Overlay.Pixelate(src, false))
+      using (var wz = Overlay.Pixelate(src, true)) {
+        Check(bl.Width == 280 && bl.Height == 140 && wz.Width == 280, "Verpixelen houdt dezelfde maat");
+        bool same = bl.GetPixel(22, 22) == bl.GetPixel(25, 25) && bl.GetPixel(41, 61) == bl.GetPixel(43, 64);
+        Check(same, "Blokjes: binnen een blokje overal dezelfde kleur");
+        bool noStripes = true;
+        for (int x = 20; x < 260; x++) { var c = bl.GetPixel(x, 70); if (c.R < 30 && c.G < 30) noStripes = false; }
+        Check(noStripes, "Blokjes: de dunne zwarte streepjes zijn niet meer te zien");
+        int diff = 0; for (int x = 20; x < 260; x += 3) if (bl.GetPixel(x, 70) != wz.GetPixel(x, 70)) diff++;
+        Check(diff > 10, "Wazig ziet er anders uit dan blokjes");
+      }
     }
 
     Console.WriteLine(fails == 0 ? "\nALLE TESTS GESLAAGD" : "\n" + fails + " TEST(S) MISLUKT");

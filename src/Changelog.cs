@@ -11,6 +11,11 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.10.0", "21 December 2026",
+                I("pixel", "Pixelate: drag over names, emails or anything private and it turns into blocks or a blur (right-click to choose)"),
+                I("kleuren", "Quick colours: your first four colours as circles on the toolbar, one click away. Turn on with In the bar in the colour window"),
+                I("map", "Choose where every screenshot and recording goes: Ask where every time in Settings > Save and Settings > Record"),
+                I("pen", "Every tool remembers its own thickness: now in Settings > Pen and colours")),
             V("1.9.2", "21 December 2026",
                 I("opnemen", "Smooth recordings at 60 frames per second straight from the graphics card, and the mouse pointer no longer flickers"),
                 I("venster", "Choosing a window works; every choice first shows what you record, with Start at the top and a red frame while recording"),

@@ -55,6 +55,10 @@ namespace NexusPen
         public bool ClickRings;                 // bij elke klik een kringetje (rechtermuisknop op de knop Muis)
         public int EraserMode = 0;              // gum: 0 hele lijn, 1 alleen wat de gum raakt
         public bool MarkerFlat = true;          // markeerstift: platte punt (zoals een echte) of rond
+        public int PixelStyle = 0;              // verpixelen: 0 blokjes, 1 wazig
+        public bool PixelButtonAdded;           // eenmalig: de knop Verpixelen in je balk (vanaf 1.10.0)
+        public bool ShotAsk;                    // schermafbeelding: elke keer vragen waar
+        public bool RecordAsk;                  // opname: elke keer vragen waar
         // opnemen
         public string RecordFolder = "";        // leeg = Video's\NexusPen
         public int RecordQuality = 1;           // 0 720p, 1 1080p, 2 ware grootte
@@ -263,7 +267,7 @@ namespace NexusPen
             KeepDrawing = Math.Max(0, Math.Min(2, KeepDrawing));
             ShortcutMode = Math.Max(0, Math.Min(2, ShortcutMode));
             ShortenAt = Math.Max(0, ShortenAt);
-            if (Tool == Tool.Focus || Tool == Tool.Select || Tool == Tool.Mouse || Tool == Tool.Loupe) Tool = Tool.Pen;
+            if (Tool == Tool.Focus || Tool == Tool.Select || Tool == Tool.Mouse || Tool == Tool.Loupe || Tool == Tool.Pixel) Tool = Tool.Pen;
             if (Array.IndexOf(L.Codes, Language) < 0) Language = "en";
         }
 

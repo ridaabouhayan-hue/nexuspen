@@ -15,11 +15,11 @@ namespace NexusPen
         // vervagen als je muis weggaat (Uiterlijk), maar niet met een open venstertje of tijdens groter maken
         protected override bool CanFade { get { return true; } }
         protected override bool StayAwake { get { return AnyPopupOpen || sizing; } }
-        public const string DefaultLayout = "muis,selecteer|pen,markeer,laser|vormen,tekst,gum|kleur,stempel,focus,loep|undo,bord,timer,foto,opnemen,afbeelding|opslaan,wis,instellingen,afsluiten,weg";
+        public const string DefaultLayout = "muis,selecteer|pen,markeer,laser|vormen,tekst,gum|kleur,stempel,focus,loep,pixel|undo,bord,timer,foto,opnemen,afbeelding|opslaan,wis,instellingen,afsluiten,weg";
 
         // alle knoppen die in de balk kunnen; de losse vormen, Krijt en Opnieuw staan standaard in de bak
         public static readonly string[] Catalog = { "muis", "selecteer", "pen", "krijt", "kalligrafie", "markeer", "laser", "vormen", "lijn", "pijl", "rechthoek", "cirkel",
-            "tekst", "gum", "kleur", "stempel", "focus", "loep", "timer", "undo", "redo", "wis", "bord", "foto", "opnemen", "afbeelding", "opslaan", "instellingen", "afsluiten", "weg" };
+            "tekst", "gum", "kleur", "kleur1", "kleur2", "kleur3", "kleur4", "stempel", "focus", "loep", "pixel", "timer", "undo", "redo", "wis", "bord", "foto", "opnemen", "afbeelding", "opslaan", "instellingen", "afsluiten", "weg" };
 
         public static string NameOf(string key)
         {
@@ -51,6 +51,8 @@ namespace NexusPen
                 case "foto": return L.T("Schermafbeelding");
                 case "afbeelding": return L.T("Afbeelding");
                 case "opnemen": return L.T("Opnemen");
+                case "pixel": return L.T("Verpixelen");
+                case "kleur1": case "kleur2": case "kleur3": case "kleur4": return L.T("Snelle kleur");
                 case "opslaan": return L.T("Opslaan");
                 case "instellingen": return L.T("Instellingen");
                 case "afsluiten": return L.T("NexusPen afsluiten");
@@ -60,12 +62,14 @@ namespace NexusPen
             return key;
         }
 
+        public static bool IsQuickColor(string k) { return k != null && k.Length == 6 && k.StartsWith("kleur") && k[5] >= '1' && k[5] <= '4'; }
+
         public static string IconOf(string key)
         {
             switch (key)
             {
                 case "weg": return "op";
-                case "kleur": return "kleuren";
+                case "kleur": case "kleur1": case "kleur2": case "kleur3": case "kleur4": return "kleuren";
                 case "wis": return "prullenbak";
                 case "loep": return "zoom";
                 default: return key;
@@ -160,6 +164,22 @@ namespace NexusPen
                     {
                         int fi = keys.IndexOf("foto"); if (fi < 0) fi = keys.IndexOf("timer"); if (fi < 0) fi = keys.IndexOf("bord");
                         keys.Insert(fi >= 0 ? fi + 1 : keys.Count, "afbeelding");
+                        ov.Cfg.BarLayout = LayoutString(keys);
+                    }
+                }
+                ov.Cfg.Save();
+            }
+            // vanaf 1.10.0: de knop Verpixelen een keer in je balk zetten (bij Spotlicht en Vergrootglas)
+            if (!ov.Cfg.PixelButtonAdded)
+            {
+                ov.Cfg.PixelButtonAdded = true;
+                if (!string.IsNullOrEmpty(ov.Cfg.BarLayout))
+                {
+                    List<string> keys = Layout(ov.Cfg);
+                    if (!keys.Contains("pixel"))
+                    {
+                        int fi = keys.IndexOf("loep"); if (fi < 0) fi = keys.IndexOf("focus"); if (fi < 0) fi = keys.IndexOf("stempel");
+                        keys.Insert(fi >= 0 ? fi + 1 : keys.Count, "pixel");
                         ov.Cfg.BarLayout = LayoutString(keys);
                     }
                 }
@@ -260,6 +280,25 @@ namespace NexusPen
             ApplyCaptureSetting();
             foreach (BarForm f in new BarForm[] { lipje, tile, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
                 if (f != null && !f.IsDisposed) f.ApplyCaptureSetting();
+        }
+
+        // Snelle kleuren in de balk aan of uit (vier rondjes met je eerste vier kleuren, achter de kleurknop)
+        public bool HasQuickColors { get { return Layout(ov.Cfg).Contains("kleur1"); } }
+        public void ToggleQuickColors()
+        {
+            List<string> keys = Layout(ov.Cfg);
+            bool had = keys.Contains("kleur1");
+            foreach (string k in new string[] { "kleur1", "kleur2", "kleur3", "kleur4" }) keys.Remove(k);
+            if (!had)
+            {
+                int at = keys.IndexOf("kleur"); at = at >= 0 ? at + 1 : keys.Count;
+                keys.InsertRange(at, new string[] { "kleur1", "kleur2", "kleur3", "kleur4" });
+            }
+            ov.Cfg.BarLayout = LayoutString(keys);
+            ov.Cfg.Save();
+            ov.ApplySettings();
+            ov.RefreshSettingsWindow();
+            Usage.Log("instelling", "snelle kleuren", had ? "uit" : "aan");
         }
 
         public void KeepAllOnTop()
@@ -431,6 +470,29 @@ namespace NexusPen
                     it = Button(r, "afbeelding", L.T("Afbeelding toevoegen (of plak er een met Ctrl+V)"),
                         delegate { Use(key); ClosePopups(); o.BeginInvoke((MethodInvoker)delegate { o.ChooseImage(); }); }, null, null);
                     break;
+                case "pixel":
+                    it = ToolBtn(r, "pixel", L.T("Verpixelen: sleep over wat niemand mag zien"), Tool.Pixel);
+                    break;
+                case "kleur1": case "kleur2": case "kleur3": case "kleur4":
+                {
+                    // snelle kleur: een van je eerste vier kleuren, met een klik
+                    int ci = key[5] - '1';
+                    it = Add(r, null, delegate { Use(key); ClosePopups(); if (ci >= o.Colors.Length) return; o.UseColorTool(); o.SetColor(ci); Invalidate(); });
+                    it.Paint = delegate(Graphics g, Item item, bool hv)
+                    {
+                        Color[] cols = o.Colors;
+                        if (ci >= cols.Length) return;
+                        Color col = cols[ci];
+                        bool on = o.ColorIndex == ci && o.DrawMode;
+                        float d = IconSize * (hv ? 0.92f : 0.84f);
+                        float cx = item.R.X + item.R.Width / 2, cy = item.R.Y + item.R.Height / 2;
+                        if (on) using (Pen p = new Pen(T.IsLight ? Color.Black : Color.White, 1.6f * S)) g.DrawEllipse(p, cx - d / 2 - 3 * S, cy - d / 2 - 3 * S, d + 6 * S, d + 6 * S);
+                        using (SolidBrush b = new SolidBrush(col)) g.FillEllipse(b, cx - d / 2, cy - d / 2, d, d);
+                        if (Theme.Luma(col) > 0.9 || Theme.Luma(col) < 0.12) using (Pen p = new Pen(T.IsLight ? Color.FromArgb(70, 0, 0, 0) : Color.FromArgb(90, 255, 255, 255), 1)) g.DrawEllipse(p, cx - d / 2, cy - d / 2, d, d);
+                    };
+                    it.Tip = ci < o.Colors.Length ? Palette.NameOf(o.PaletteIndex, o.Colors[ci]) : null;
+                    break;
+                }
                 case "opnemen":
                     // opnemen: een venstertje met de keuzes; tijdens het opnemen is dit de rode stopknop
                     it = Button(r, "opnemen", L.T("Opnemen") + "  (" + o.Cfg.HotkeyRecord + ")",
@@ -958,6 +1020,14 @@ namespace NexusPen
                     AddWidths(m, Tool.Pen, new float[] { 2, 4, 8, 14 });
                     m.AddSeparator();
                     m.AddIcon(L.T("Peninstellingen openen..."), "instellingen", delegate { o.ShowSettings("Pen"); });
+                    return true;
+                case "pixel":
+                    m.AddCheck(L.T("Blokjes"), c.PixelStyle == 0, delegate { c.PixelStyle = 0; save(); o.SetTool(Tool.Pixel); });
+                    m.AddCheck(L.T("Wazig"), c.PixelStyle == 1, delegate { c.PixelStyle = 1; save(); o.SetTool(Tool.Pixel); });
+                    return true;
+                case "kleur1": case "kleur2": case "kleur3": case "kleur4":
+                    m.Add(L.T("Snelle kleuren uit de balk halen"), delegate { ToggleQuickColors(); });
+                    m.AddIcon(L.T("Volgorde van je kleuren aanpassen..."), "kleuren", delegate { o.ShowSettings("Pen"); });
                     return true;
                 case "markeer":
                     // de punt: plat (zoals een echte markeerstift) of rond

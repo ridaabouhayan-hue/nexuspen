@@ -85,6 +85,18 @@ namespace NexusPen
                     bool onClipboard = false;
                     try { Clipboard.SetImage(bmp); onClipboard = true; } catch (Exception ex) { Log.Error("Schermafbeelding naar klembord", ex); }   // eerst op het klembord: dat lukt ook als de map niet werkt
                     string name = "NexusPen_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".png";
+                    if (Cfg.ShotAsk && !Program.SelfTest)
+                    {
+                        // elke keer vragen waar hij heen moet
+                        string to = AskSavePath(L.T("Schermafbeelding bewaren"), ScreenshotDir, name, "PNG|*.png");
+                        if (to == null) { if (toolbar != null && onClipboard) toolbar.ShowToast(L.T("Niet bewaard"), L.T("wel gekopieerd naar het klembord"), null, "info"); return; }
+                        string td = Path.GetDirectoryName(to);
+                        if (!TrySaveShot(bmp, td, Path.GetFileName(to))) { ShotFailed(onClipboard); return; }
+                        LastShotPath = to;
+                        Usage.Log("foto", "zelf gekozen map", "");
+                        if (toolbar != null) toolbar.ShowToast(L.T("Schermafbeelding opgeslagen in"), Path.GetFileName(td.TrimEnd('\\')) + (onClipboard ? " " + L.T("en gekopieerd naar het klembord") : ""), td, "vink");
+                        return;
+                    }
                     // je eigen map, anders Afbeeldingen\NexusPen, anders Downloads\NexusPen
                     // (Windows-beveiliging of OneDrive houdt Afbeeldingen soms op slot)
                     string dir = null;

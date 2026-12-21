@@ -403,6 +403,71 @@ namespace NexusPen
                                         strokes.Clear(); strokes.AddRange(keepE); StoreActive(); Rebuild();
                                         Cfg.EraserMode = keepMode;
                                     }
+                                    // verpixelen: een plaatje met "geheime" tekst, daaroverheen slepen; er komt een nieuw plaatje en Ongedaan maken is een stap
+                                    try
+                                    {
+                                        List<Stroke> keepP = new List<Stroke>(strokes);
+                                        int keepStyle = Cfg.PixelStyle;
+                                        Rectangle pr = new Rectangle(260, 560, 520, 150);
+                                        using (Bitmap secret = new Bitmap(pr.Width, pr.Height))
+                                        {
+                                            using (Graphics sg = Graphics.FromImage(secret))
+                                            using (Font sf = new Font("Arial", 40, FontStyle.Bold))
+                                            {
+                                                sg.Clear(Color.FromArgb(255, 250, 240));
+                                                sg.DrawString("Wachtwoord 1234", sf, Brushes.DarkBlue, 10, 40);
+                                            }
+                                            Stroke im = new Stroke(); im.Tool = Tool.Image; im.Text = ImageStore.Save(secret); im.Width = 1; im.Color = Color.Black;
+                                            im.Pts.Add(new PointF(pr.X, pr.Y)); im.Pts.Add(new PointF(pr.Right, pr.Bottom));
+                                            strokes.Insert(0, im);
+                                        }
+                                        Rebuild();
+                                        Rectangle crop2 = Rectangle.Inflate(pr, 20, 20);
+                                        using (Bitmap both = new Bitmap(crop2.Width, crop2.Height * 3))
+                                        {
+                                            using (Graphics bg = Graphics.FromImage(both))
+                                            {
+                                                bg.Clear(Color.White);
+                                                bg.DrawImage(committed, new Rectangle(0, 0, crop2.Width, crop2.Height), crop2, GraphicsUnit.Pixel);
+                                                bool okAll = true;
+                                                for (int ps2 = 0; ps2 < 2; ps2++)
+                                                {
+                                                    Cfg.PixelStyle = ps2;
+                                                    int n0 = strokes.Count, u0 = undo.Count;
+                                                    PixelateArea(new RectangleF(pr.X + 5, pr.Y + 5, pr.Width - 10, pr.Height - 10));
+                                                    bool made = strokes.Count == n0 + 1 && strokes[1].Tool == Tool.Image && undo.Count == u0 + 1;
+                                                    if (!made) okAll = false;
+                                                    Rebuild();
+                                                    bg.DrawImage(committed, new Rectangle(0, crop2.Height * (ps2 + 1), crop2.Width, crop2.Height), crop2, GraphicsUnit.Pixel);
+                                                    if (made) { strokes.RemoveAt(1); undo.RemoveAt(undo.Count - 1); Rebuild(); }
+                                                }
+                                                Console.WriteLine("Verpixelen: blokjes en wazig maken een plaatje met een stap ongedaan " + okAll);
+                                                if (!okAll) { Program.SelfTestErrors++; Console.Error.WriteLine("Verpixelen werkt niet"); }
+                                            }
+                                            both.Save(Path.Combine(shots, "27-verpixelen.png"), ImageFormat.Png);
+                                        }
+                                        Cfg.PixelStyle = keepStyle;
+                                        strokes.Clear(); strokes.AddRange(keepP); StoreActive(); Rebuild();
+                                    }
+                                    catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Verpixelen: " + ex.Message); }
+                                    // snelle kleuren: vier rondjes in de werkbalk, en het kleurvenster met de knop "In de balk"
+                                    try
+                                    {
+                                        bool had = toolbar.HasQuickColors;
+                                        if (!had) toolbar.ToggleQuickColors();
+                                        for (int wi = 0; wi < 6; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+                                        Rectangle tb2 = Rectangle.Inflate(toolbar.Bounds, 12, 12);
+                                        using (Bitmap qb = new Bitmap(tb2.Width, tb2.Height))
+                                        {
+                                            using (Graphics qg = Graphics.FromImage(qb)) qg.CopyFromScreen(tb2.Location, Point.Empty, tb2.Size);
+                                            qb.Save(Path.Combine(shots, "27-snelle-kleuren.png"), ImageFormat.Png);
+                                        }
+                                        bool shown = toolbar.HasQuickColors;
+                                        Console.WriteLine("Snelle kleuren in de balk: " + shown);
+                                        if (!shown) { Program.SelfTestErrors++; Console.Error.WriteLine("Snelle kleuren komen niet in de balk"); }
+                                        if (!had) toolbar.ToggleQuickColors();
+                                    }
+                                    catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Snelle kleuren: " + ex.Message); }
                                     // markeerstift: een plaatje met een trillende hand (zoals echt), plat en rond, om de randjes te bekijken
                                     try
                                     {
@@ -830,7 +895,7 @@ namespace NexusPen
         void SyncCfg()
         {
             Cfg.ColorIndex = ColorIndex; Cfg.PaletteIndex = PaletteIndex; Cfg.Width = PenWidth;
-            Cfg.Tool = (LastDrawTool == Tool.Focus || LastDrawTool == Tool.Select || LastDrawTool == Tool.Loupe) ? Tool.Pen : LastDrawTool;
+            Cfg.Tool = (LastDrawTool == Tool.Focus || LastDrawTool == Tool.Select || LastDrawTool == Tool.Loupe || LastDrawTool == Tool.Pixel) ? Tool.Pen : LastDrawTool;
             if (toolbar != null && toolbar.Visible) { Cfg.ToolbarX = toolbar.Left; Cfg.ToolbarY = toolbar.Top; }
         }
 

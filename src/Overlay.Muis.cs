@@ -212,7 +212,7 @@ namespace NexusPen
             if (Cfg.LineOutline && Render.CanOutline(CurrentTool) && (current.Style & Stroke.Chalk) == 0 && !Render.IsVarWidth(current)) { current.Outline = true; current.OutlineWidth = Cfg.OutlineWidth; current.OutlineColor = Cfg.OutlineColor; }
             strokeStartAt = DateTime.Now;
             current.Pts.Add(p);
-            if (IsShape(CurrentTool)) current.Pts.Add(p);
+            if (IsShape(CurrentTool) || CurrentTool == Tool.Pixel) current.Pts.Add(p);
             if (IsWet(current)) wetArea = U(wetArea, WetBox(current, -1));
             inputAt = Perf.Now;
             RenderSoon();
@@ -310,6 +310,12 @@ namespace NexusPen
             if (textDrag != 0 && (Control.MouseButtons & MouseButtons.Left) == 0) textDrag = 0;   // muis kwijt: stoppen met slepen
             if (Program.SelfTest) return;
             if ((Control.MouseButtons & (MouseButtons.Left | MouseButtons.Right)) != 0) return;
+            if (current != null && current.Tool == Tool.Pixel)
+            {
+                // niet verpixelen wat er op dat moment toevallig in beeld kwam (het takenvenster, een melding)
+                pendingDirty = U(pendingDirty, StrokeBounds(current)); current = null; dirty = true;
+                return;
+            }
             if (current != null || erasing || dragging || resizing || banding || groupMoving || groupResizing)
             {
                 Point mp = PointToClient(Control.MousePosition);
@@ -386,6 +392,7 @@ namespace NexusPen
             Stroke s = current;
             current = null;
             // een vorm waar je alleen op tikte (rechthoek, lijn, pijl of cirkel van 0 pixels) is nooit bedoeld: niet tekenen
+            if (s.Tool == Tool.Pixel) { pendingDirty = U(pendingDirty, StrokeBounds(s)); dirty = true; PixelateArea(Render.Norm(s.Pts[0], s.Pts[1])); return; }   // verpixelen: het stuk eronder onherkenbaar maken
             if (IsShape(s.Tool) && s.Pts.Count >= 2 && Dist(s.Pts[0], s.Pts[s.Pts.Count - 1]) < 3)
             {
                 pendingDirty = U(pendingDirty, StrokeBounds(s));

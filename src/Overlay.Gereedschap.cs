@@ -146,7 +146,7 @@ namespace NexusPen
             if (t != Tool.Laser) FadeLasersNow();
             bool wasFocus = CurrentTool == Tool.Focus;
             CurrentTool = t;
-            if (t != Tool.Focus && t != Tool.Select && t != Tool.Loupe) LastDrawTool = t;
+            if (t != Tool.Focus && t != Tool.Select && t != Tool.Loupe && t != Tool.Pixel) LastDrawTool = t;
             if (IsShape(t)) LastShape = t;
             if (t == Tool.Loupe) StartFollowLoupe(); else StopFollowLoupe();
             if (Cfg.PerToolWidth && HasWidth(t)) PenWidth = Cfg.WidthFor(t, PenWidth);

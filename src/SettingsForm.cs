@@ -483,7 +483,6 @@ namespace NexusPen
             y = Toggle(y, L.T("Tonen in de taakbalk"), null, delegate { return c.InTaakbalk; }, delegate(bool v) { c.InTaakbalk = v; });
             y = Section(y, L.T("Tekenen"));
             y = Toggle(y, L.T("Muiswiel en touchpad veranderen de dikte"), null, delegate { return c.WheelWidth; }, delegate(bool v) { c.WheelWidth = v; });
-            y = Toggle(y, L.T("Elk gereedschap onthoudt zijn eigen dikte"), null, delegate { return c.PerToolWidth; }, delegate(bool v) { c.PerToolWidth = v; });
         }
 
         // ---- Taal
@@ -717,7 +716,7 @@ namespace NexusPen
             y += barArea.Height + 18 * S;
             y = Section(y, L.T("Niet in je balk"));
             List<string> tray = new List<string>();
-            foreach (string k in Toolbar.Catalog) if (!layout.Contains(k)) tray.Add(k);
+            foreach (string k in Toolbar.Catalog) if (!layout.Contains(k) && !Toolbar.IsQuickColor(k)) tray.Add(k);   // snelle kleuren: via het kleurvenster (vier tegelijk)
             tray.Add("|");
             float tx = contentX + 12 * S, ty = y + 10 * S;
             int trows = 1;
@@ -812,6 +811,7 @@ namespace NexusPen
             if (ghost) { using (Pen p = new Pen(t.Accent, 1.5f * S) { DashPattern = new float[] { 3, 3 } }) using (GraphicsPath gp = Svg.RoundRect(r, 10 * S)) g.DrawPath(p, gp); return; }
             RoundFill(g, r, hv ? Raised : Field, 10);
             if (k == "kleur") using (SolidBrush b = new SolidBrush(ov.CurrentColor)) g.FillEllipse(b, r.X + r.Width / 2 - 9 * S, r.Y + r.Height / 2 - 9 * S, 18 * S, 18 * S);
+            else if (Toolbar.IsQuickColor(k)) { int ci = k[5] - '1'; if (ci < ov.Colors.Length) using (SolidBrush b = new SolidBrush(ov.Colors[ci])) g.FillEllipse(b, r.X + r.Width / 2 - 9 * S, r.Y + r.Height / 2 - 9 * S, 18 * S, 18 * S); }
             else Icons.Draw(g, Toolbar.IconOf(k), r, 21 * S, t.Icon, 2f);
             Txt(g, Toolbar.NameOf(k), new RectangleF(r.X - 9 * S, r.Bottom + 2 * S, r.Width + 18 * S, 16 * S), t.Muted, 10, false, StringAlignment.Center, false);
         }
@@ -910,6 +910,7 @@ namespace NexusPen
             y += ((total + perRow - 1) / perRow) * cell + 6 * S;
             Mark(y);
             y = Section(y, L.T("Pen"));
+            y = Toggle(y, L.T("Elk gereedschap onthoudt zijn eigen dikte"), null, delegate { return c.PerToolWidth; }, delegate(bool v) { c.PerToolWidth = v; });
             y = Segments(y, L.T("Soort pen"), L.T("Kalligrafie: dik en dun, zoals een schuine penpunt"), new string[] { L.T("Gewone pen"), L.T("Kalligrafiepen"), L.T("Krijt") },
                 delegate { return c.Chalk ? 2 : c.PenStyle == 1 ? 1 : 0; }, delegate(int i) { c.Chalk = i == 2; c.PenStyle = i == 1 ? 1 : 0; });
             y = Toggle(y, L.T("Vloeiende lijn (rustiger hand)"), L.T("Een trillende hand of muis geeft toch een rustige lijn"), delegate { return c.Smooth; }, delegate(bool v) { c.Smooth = v; });
@@ -1343,6 +1344,7 @@ namespace NexusPen
                 Icons.Draw(g, "terugzetten", it.R, 16 * S, string.IsNullOrEmpty(c.ShotFolder) ? T.Muted : T.Icon, 2f);
             });
             y += 52 * S;
+            y = Toggle(y, L.T("Elke keer vragen waar"), null, delegate { return c.ShotAsk; }, delegate(bool v) { c.ShotAsk = v; });
             // naar een andere computer: een bestandje met je instellingen
             y = Section(y, L.T("Naar een andere computer"));
             bx = contentX;
@@ -1445,6 +1447,7 @@ namespace NexusPen
             });
             Mark(y + 40 * S);
             y += 48 * S;
+            y = Toggle(y, L.T("Elke keer vragen waar"), null, delegate { return c.RecordAsk; }, delegate(bool v) { c.RecordAsk = v; });
             y = Segments(y, L.T("Kwaliteit"), null, new string[] { "720p", "1080p", L.T("Ware grootte") }, delegate { return c.RecordQuality; }, delegate(int i) { c.RecordQuality = i; });
             y = Segments(y, L.T("Beelden per seconde"), null, new string[] { "30", "60" }, delegate { return c.RecordFps >= 60 ? 1 : 0; }, delegate(int i) { c.RecordFps = i == 1 ? 60 : 30; });
             y = Segments(y, L.T("Aftellen"), null, new string[] { L.T("Uit"), "3 s", "5 s" }, delegate { return c.RecordCountdown; }, delegate(int i) { c.RecordCountdown = i; });
@@ -1587,7 +1590,9 @@ namespace NexusPen
         void BuildButtons()
         {
             float y = Heading(contentTop, L.T("Wat doet elke knop"), null);
-            string[] keys = Toolbar.Catalog;
+            List<string> kl = new List<string>(Toolbar.Catalog);
+            kl.RemoveAll(delegate(string q) { return Toolbar.IsQuickColor(q) && q != "kleur1"; });   // de vier snelle kleuren: een keer uitleggen
+            string[] keys = kl.ToArray();
             int rows = (keys.Length + 1) / 2;
             float colW = (contentW - 24 * S) / 2, rowH = 66 * S;   // ruimte voor drie regels uitleg
             Mark(y + rows * rowH + 10 * S);
@@ -1596,7 +1601,7 @@ namespace NexusPen
                 string k = keys[i];
                 float x = contentX + (i / rows) * (colW + 24 * S), yy = y + (i % rows) * rowH;
                 string name = Toolbar.NameOf(k);
-                string tipText = ov.Bar != null ? ov.Bar.TipFor(k) : "";
+                string tipText = k == "kleur1" ? L.T("Je eerste vier kleuren als rondjes: een klik en je tekent in die kleur. Aanzetten in het kleurvenster.") : ov.Bar != null ? ov.Bar.TipFor(k) : "";
                 // de naam staat er al boven: niet nog een keer aan het begin van de uitleg
                 if (tipText.StartsWith(name, StringComparison.OrdinalIgnoreCase))
                 {
@@ -1608,6 +1613,8 @@ namespace NexusPen
                     Theme t = T;
                     if (k == "kleur")
                         using (SolidBrush b = new SolidBrush(ov.CurrentColor)) g.FillEllipse(b, x + 2 * S, yy + 4 * S, 16 * S, 16 * S);
+                    else if (k == "kleur1")
+                        for (int qi = 0; qi < 4 && qi < ov.Colors.Length; qi++) using (SolidBrush b = new SolidBrush(ov.Colors[qi])) g.FillEllipse(b, x + (qi % 2) * 10 * S, yy + 2 * S + (qi / 2) * 10 * S, 9 * S, 9 * S);
                     else Icons.Draw(g, Toolbar.IconOf(k), new RectangleF(x, yy + 2 * S, 20 * S, 20 * S), 18 * S, t.Icon, 2f);
                     Txt(g, name, new RectangleF(x + 32 * S, yy, colW - 32 * S, 20 * S), t.Text, 13, true, StringAlignment.Near, false);
                     if (tipText.Length > 0) Txt(g, tipText, new RectangleF(x + 32 * S, yy + 20 * S, colW - 32 * S, rowH - 20 * S), t.Muted, 12, false, StringAlignment.Near, true);

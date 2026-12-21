@@ -38,6 +38,22 @@ namespace NexusPen
             w = Math.Max(w, pad * 2 + 6 * S + penSeg * 3);
             float y = pad;
             titleRow = new RectangleF(pad, y, w - pad * 2, 16 * S);
+            // rechts naast het kopje: je eerste vier kleuren als snelle rondjes in de balk (aan of uit)
+            if (o.Bar != null)
+            {
+                bool pinned = o.Bar.HasQuickColors;
+                string lab = L.T("In de balk");
+                float pinW = TextWidth(lab, 11) + 36 * S;
+                Item pin = Add(new RectangleF(w - pad - pinW, y - 5 * S, pinW, 24 * S), L.T("Je eerste vier kleuren als rondjes in de werkbalk"), delegate { if (o.Bar != null) { o.Bar.ToggleQuickColors(); Rebuild(); } });
+                pin.Paint = delegate(Graphics g, Item it, bool hv)
+                {
+                    bool on = o.Bar != null && o.Bar.HasQuickColors;
+                    PaintChip(g, it.R, on, hv, null, null, Color.Empty);
+                    Color[] qc = o.Colors;
+                    for (int qi = 0; qi < 4 && qi < qc.Length; qi++) using (SolidBrush b = new SolidBrush(qc[qi])) g.FillEllipse(b, it.R.X + 8 * S + qi * 5 * S, it.R.Y + it.R.Height / 2 - 4 * S, 8 * S, 8 * S);
+                    Label(g, lab, new RectangleF(it.R.X + 32 * S, it.R.Y, it.R.Width - 34 * S, it.R.Height), on ? T.Text : T.Muted, 11, true, StringAlignment.Near);
+                };
+            }
             y += 24 * S;
             // Fel / Zacht
             float segW = (w - pad * 2 - 6 * S) / 2;
