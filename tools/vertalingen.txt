@@ -513,5 +513,5 @@ Helder glas | Clear glass | Verre clair | Vidrio claro | Vidro transparente | Ş
 Mica | Mica | Mica | Mica | Mica | Mika | Слюда | ميكا | 云母
 Effen, altijd goed leesbaar | Plain, always easy to read | Uni, toujours bien lisible | Liso, siempre legible | Liso, sempre legível | Düz, her zaman okunaklı | Однотонный, всегда хорошо читается | سادة، مقروء دائمًا | 纯色，始终清晰易读
 Wazig glas, rustig | Blurred glass, calm | Verre flou, calme | Vidrio difuminado, tranquilo | Vidro desfocado, calmo | Bulanık cam, sakin | Размытое стекло, спокойно | زجاج ضبابي، هادئ | 模糊玻璃，沉稳
-Bijna doorzichtig, met glans | Almost see-through, with a sheen | Presque transparent, avec un reflet | Casi transparente, con brillo | Quase transparente, com brilho | Neredeyse saydam, parlak | Почти прозрачный, с блеском | شبه شفاف مع لمعة | 几乎透明，带光泽
-Zachte tint, zoals Windows 11 | Soft tint, like Windows 11 | Teinte douce, comme Windows 11 | Tono suave, como Windows 11 | Tom suave, como o Windows 11 | Yumuşak ton, Windows 11 gibi | Мягкий оттенок, как в Windows 11 | لون خفيف مثل Windows 11 | 柔和色调，如 Windows 11
+Doorzichtig, met glans | See-through, with a sheen | Transparent, avec un reflet | Transparente, con brillo | Transparente, com brilho | Saydam, parlak | Прозрачный, с блеском | شفاف مع لمعة | 透明，带光泽
+Zachte tint, Windows 11 | Soft tint, Windows 11 | Teinte douce, Windows 11 | Tono suave, Windows 11 | Tom suave, Windows 11 | Yumuşak ton, Windows 11 | Мягкий оттенок, Windows 11 | لون خفيف، Windows 11 | 柔和色调，Windows 11

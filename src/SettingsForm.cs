@@ -546,7 +546,7 @@ namespace NexusPen
             y = Section(y, L.T("Effect"));
             {
                 string[] names = { "Dicht", "Mat glas", "Helder glas", "Mica" }; // vertaal
-                string[] descs = { "Effen, altijd goed leesbaar", "Wazig glas, rustig", "Bijna doorzichtig, met glans", "Zachte tint, zoals Windows 11" }; // vertaal
+                string[] descs = { "Effen, altijd goed leesbaar", "Wazig glas, rustig", "Doorzichtig, met glans", "Zachte tint, Windows 11" }; // vertaal
                 float ew = (contentW - 3 * 10 * S) / 4, eh = 128 * S;
                 for (int i = 0; i < 4; i++)
                 {
