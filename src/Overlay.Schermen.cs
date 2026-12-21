@@ -98,7 +98,7 @@ namespace NexusPen
         }
 
         // waar er op de tekenlaag iets kan staan (tekenlaagpixels): bij opnieuw opbouwen opnieuw bepaald, daarna groeit het mee
-        Rectangle inkExtent;
+        Rectangle inkExtent, committedExtent;
 
         bool displayChangePending;
 

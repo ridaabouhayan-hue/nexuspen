@@ -11,6 +11,9 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.12.0", "21 December 2026",
+                I("bord", "Board and screen share one drawing: what you write stays when the board goes on or off (Settings > Board, on by default)"),
+                I("opnemen", "Recording is lighter: drawing always goes first, and only the part with your drawing is added to each frame")),
             V("1.11.1", "21 December 2026",
                 I("pixel", "After pixelating you are back where you were, and a single click stops pixelating: the screen no longer seems stuck"),
                 I("opnemen", "Smooth drawing in recordings of This screen and A part: NexusPen puts your drawing into every frame itself, 60 times per second")),

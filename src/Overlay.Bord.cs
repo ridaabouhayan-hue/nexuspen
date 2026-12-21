@@ -89,7 +89,7 @@ namespace NexusPen
                 pages.Clear(); pages.Add(new List<Stroke>()); pageIndex = 0; pageHist.Clear();
                 MarkChanged();
             }
-            Usage.Log("bord", "dicht", Cfg.BoardClearOnClose ? "wissen" : "bewaren");
+            Usage.Log("bord", "dicht", !BoardShared && Cfg.BoardClearOnClose ? "wissen" : "bewaren");
         }
 
         bool HasBoardDrawing() { foreach (List<Stroke> pg in pages) if (pg.Count > 0) return true; return strokes.Count > 0 && BoardMode != Board.None; }

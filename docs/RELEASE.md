@@ -1,8 +1,14 @@
-NexusPen 1.11.1 for Windows 10 and 11.
+NexusPen 1.12.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.11.1**
+**New in 1.12.0**
+- **Board and screen share one drawing.** Write 2 + 2 on your desktop and open the board: 2 + 2 is on the board. Write something on the board and close it: everything stays on your desktop. The board is just a background now. With several board pages, the page you were on is what your desktop shows, and opening the board again brings you back to that page. Undo keeps working across opening and closing the board.
+- You can switch this off in Settings > Board ("Your drawing stays when the board goes on or off"). Then screen and board each have their own drawing again, as before, and you can choose whether the board is cleared when you close it.
+- Your existing drawings are kept: if your screen drawing and your board were different, your screen drawing becomes its own board page in front.
+- **Lighter recording:** the recording now gives way to your pen (drawing always goes first), and only the part of the screen where you have drawn is added to each frame, which saves a lot of work.
+
+**Also in 1.11.1**
 - **Fixed: the screen seemed stuck after pixelating.** NexusPen stayed in the pixelate mode, where a normal click does nothing, and folding the toolbar in and out brought that mode back. Now pixelating is one drag: afterwards you are back to what you were doing (the mouse or your pen), and a single click without dragging also stops it.
 - **Smooth drawing in your recordings:** Windows only passed your drawing on to the recording now and then (about 13 times per second), so lines appeared in jumps in the video. NexusPen now puts your drawing into every frame itself, 60 times per second, for This screen and A part (A window already did this). A screenshot during a recording still includes your drawing as usual, and the lesson timer and magnifiers stay on top of your drawing in the video, just like on screen.
 - Good to know: while a recording runs, people who watch your shared screen in Zoom or Teams do not see your drawing. After you stop, they see it again.

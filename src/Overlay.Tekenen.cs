@@ -23,11 +23,10 @@ namespace NexusPen
 
         public void Rebuild()
         {
-            // waar staat er iets? (de opname kopieert alleen dat stuk)
+            // waar staat er iets op de vaste laag? (de opname kopieert alleen dat stuk)
             Rectangle ext = Rectangle.Empty;
-            if ((DrawMode && BoardMode != Board.None) || FocusOn) ext = new Rectangle(0, 0, committed.Width, committed.Height);
-            else if (ShowStrokesNow) foreach (Stroke s0 in strokes) ext = U(ext, StrokeBounds(s0));
-            inkExtent = ext;
+            if (ShowStrokesNow) foreach (Stroke s0 in strokes) ext = U(ext, StrokeBounds(s0));
+            committedExtent = ext;
             using (Graphics g = Graphics.FromImage(committed))
             {
                 g.CompositingMode = CompositingMode.SourceCopy;
@@ -48,6 +47,7 @@ namespace NexusPen
         void RebuildArea(Rectangle r)
         {
             if (committed == null) return;
+            committedExtent = U(committedExtent, r);
             r.Intersect(new Rectangle(0, 0, committed.Width, committed.Height));
             if (r.Width <= 0 || r.Height <= 0) return;
             using (Graphics g = Graphics.FromImage(committed))
@@ -179,6 +179,7 @@ namespace NexusPen
         void CommitToLayer(Stroke s)
         {
             using (Graphics g = Graphics.FromImage(committed)) { Render.Setup(g); ClipActive(g); SafeDraw(g, s, 1f); }
+            committedExtent = U(committedExtent, StrokeBounds(s));
             pendingDirty = U(pendingDirty, StrokeBounds(s));
             dirty = true;
         }
@@ -408,7 +409,9 @@ namespace NexusPen
 
         // Scherm en bordpagina aan elkaar koppelen (bij het starten, of als je het aanzet). Staat er op allebei iets
         // anders, dan wordt je schermtekening een eigen bordpagina vooraan: er gaat nooit iets verloren.
-        void LinkBoard()
+        void LinkBoard() { LinkBoard(true); }
+
+        void LinkBoard(bool fromFiles)
         {
             if (!BoardShared) return;
             if (pages.Count == 0) pages.Add(new List<Stroke>());
@@ -418,6 +421,13 @@ namespace NexusPen
                 for (int i = 0; i < pages.Count; i++)
                     if (ReferenceEquals(pages[i], screenStrokes) || SameDrawing(pages[i], screenStrokes)) { pageIndex = i; pages[i] = screenStrokes; break; }
             List<Stroke> pg = pages[pageIndex];
+            if (fromFiles && !ReferenceEquals(pg, screenStrokes) && screenStrokes.Count == 0 && pg.Count > 0)
+            {
+                // je bureaublad was leeg: een lege pagina zoeken (of achteraan een nieuwe), anders stond ineens pagina 1 op je scherm
+                int e = pages.FindIndex(delegate(List<Stroke> q) { return q.Count == 0; });
+                if (e < 0) { pages.Add(new List<Stroke>()); e = pages.Count - 1; }
+                pageIndex = e; pg = pages[e];
+            }
             if (!ReferenceEquals(pg, screenStrokes))
             {
                 if (screenStrokes.Count == 0) screenStrokes = pg;
@@ -444,7 +454,8 @@ namespace NexusPen
             CloseTextInput(true); Deselect();
             StoreActive();
             Cfg.BoardShared = on;
-            if (on) LinkBoard(); else UnlinkBoard();
+            if (on) LinkBoard(false); else UnlinkBoard();   // zelf aangezet: je blijft op de pagina waar je bent
+            undo.Clear(); redo.Clear(); screenUndo.Clear(); screenRedo.Clear(); pageHist.Clear();   // de lijsten zijn anders geworden
             MarkChanged(); Rebuild(); RefreshUi();
             Usage.Log("instelling", "bord en scherm een tekening", on ? "aan" : "uit");
         }
@@ -583,15 +594,21 @@ namespace NexusPen
             bool simple = BoardMode == Board.None && prevPages.Count == 0;
             if (simple) Checkpoint(); else { MarkChanged(); undo.Clear(); redo.Clear(); }
             StoreActive();
-            screenStrokes.AddRange(prev);
+            // een tekening: de vorige schermtekening staat ook als bordpagina in de bestanden; dan maar een keer terug
+            int prevShared = -1;
+            if (BoardShared && prev.Count > 0)
+                for (int k = 0; k < prevPages.Count; k++) if (SameDrawing(prevPages[k], prev)) { prevShared = k; break; }
+            if (prevShared < 0) screenStrokes.AddRange(prev);
             if (prevPages.Count > 0)
             {
                 // het bord van de vorige keer: op lege pagina's zetten, of achter je huidige pagina's
                 bool empty = true;
                 foreach (List<Stroke> pg in pages) if (pg.Count > 0) empty = false;
+                int first = empty ? 0 : pages.Count;
                 if (empty) pages = prevPages; else pages.AddRange(prevPages);
                 pageHist.Clear();
                 if (pageIndex >= pages.Count) pageIndex = 0;
+                if (prevShared >= 0 && empty) { pageIndex = first + prevShared; screenStrokes = pages[pageIndex]; }
             }
             strokes = BoardMode == Board.None ? screenStrokes : pages[pageIndex];
             LinkBoard();
@@ -822,7 +839,16 @@ namespace NexusPen
                 if (!ok) { useIndirect = false; Log.Info("Gedeeltelijk verversen werkt niet op deze pc (code " + Marshal.GetLastWin32Error() + "), voortaan volledig verversen"); }
             }
             if (!ok) W.UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref size, memDC, ref src, 0, ref bf, W.ULW_ALPHA);
-            inkExtent = U(inkExtent, area);
+            // waar staat nu iets in het beeld? (onder het slot: de opname leest dit samen met het beeld)
+            if (focus || (DrawMode && BoardMode != Board.None)) inkExtent = full;
+            else
+            {
+                Rectangle ie = U(committedExtent, transient);
+                if (current != null) ie = U(ie, StrokeBounds(current));   // een natte penlijn staat niet in 'transient'
+                foreach (Stroke s in lasers) ie = U(ie, StrokeBounds(s));   // ook lasers die even stilstaan
+                foreach (Stroke s in fading) ie = U(ie, StrokeBounds(s));
+                inkExtent = ie;
+            }
             inkShowing = (DrawMode && BoardMode != Board.None) || (ShowStrokesNow && strokes.Count > 0) || current != null || lasers.Count > 0 || fading.Count > 0 || clickRings.Count > 0 || focus || typing != null || selected != null || group != null || banding;
             double t1 = Perf.Now;
             Perf.Frame.Add(t1 - t0);
