@@ -226,6 +226,28 @@ namespace NexusPen
             ScrollTo(scroll - e.Delta / 120f * 56 * S);
         }
 
+        // Tijdens het slepen bij de boven- of onderkant: de pagina schuift mee (een lange staande balk past niet altijd in beeld)
+        System.Windows.Forms.Timer dragScroll;
+        void StartDragScroll()
+        {
+            if (dragScroll == null)
+            {
+                dragScroll = new System.Windows.Forms.Timer(); dragScroll.Interval = 30;
+                dragScroll.Tick += delegate
+                {
+                    if (!dragActive || IsDisposed) { dragScroll.Stop(); return; }
+                    Point mp = PointToClient(Control.MousePosition);
+                    float step = 0;
+                    if (mp.Y < 80 * S) step = -Math.Max(4 * S, (80 * S - mp.Y) / 3);
+                    else if (mp.Y > ClientSize.Height - 50 * S) step = Math.Max(4 * S, (mp.Y - (ClientSize.Height - 50 * S)) / 3);
+                    if (step == 0) return;
+                    ScrollTo(scroll + step);
+                    dragPos = mp; Invalidate();
+                };
+            }
+            if (!dragScroll.Enabled) dragScroll.Start();
+        }
+
         // Naar een plek scrollen; daarna weer weten waar de muis boven staat (en de oude tip weg)
         void ScrollTo(float v)
         {
@@ -706,12 +728,16 @@ namespace NexusPen
                 return new float[] { bw, bh, 2 * sc, padMain, padCross, bw + 2 * (padCross - padMain), m * 2 + 1 * sc };
             };
             float[] mm = metrics(ts);
+            int extrasCount = 0; foreach (string k in Toolbar.Catalog) if (k != "|" && !layout.Contains(k)) extrasCount++;
+            int totalK = 0; foreach (string k in layout) if (k != "|") totalK++;
+            bool moreAtAll = extrasCount > 0 || (c.ShortenAt > 0 && c.ShortenAt < totalK);
+            int quickCells = c.QuickStyle == 0 ? (Math.Max(1, c.QuickColors) + 3) / 4 : Math.Max(1, (int)Math.Ceiling(Math.Max(1, c.QuickColors) * 0.6f));
             // hoe lang wordt hij? (liggend en te breed voor deze pagina: dan iets kleiner, verder precies zo)
             Func<float[], float> lengthOf = delegate(float[] q)
             {
                 float len = q[3] + q[5] + q[6];
-                foreach (string k in layout) len += k == "|" ? q[6] : (vert ? q[1] : q[0]) + q[2];
-                return len + q[6] + (vert ? q[1] : q[0]) + 12 * (q[0] / bw0) + q[3];
+                foreach (string k in layout) len += k == "|" ? q[6] : ((vert ? q[1] : q[0]) + q[2]) * (k == "snel" ? quickCells : 1);
+                return len + (moreAtAll ? q[6] + (vert ? q[1] : q[0]) + q[2] : 0) + 12 * (q[0] / bw0) + q[3];
             };
             float L0 = lengthOf(mm);
             if (!vert && L0 > contentW - 24 * S) { ts *= (contentW - 24 * S) / L0; mm = metrics(ts); }
@@ -739,17 +765,17 @@ namespace NexusPen
                 if (k == "|") { slots.Add(along(pos0, sepLenP)); pos0 += sepLenP; continue; }
                 if (placedK >= limit && k != "instellingen") { cut[i] = true; if (firstCut < 0) firstCut = i; }
                 else placedK++;
-                float len = vert ? bhP : bwP;
+                float len = (vert ? bhP : bwP) * (k == "snel" ? quickCells : 1) + (k == "snel" ? gapP * (quickCells - 1) : 0);
                 slots.Add(along(pos0, len)); pos0 += len + gapP;
             }
-            RectangleF moreSep = along(pos0, sepLenP); pos0 += sepLenP;
-            RectangleF moreR = along(pos0, vert ? bhP : bwP); pos0 += (vert ? bhP : bwP) + gapP;
+            RectangleF moreSep = along(pos0, sepLenP), moreR = RectangleF.Empty;
+            if (moreAtAll) { pos0 += sepLenP; moreR = along(pos0, vert ? bhP : bwP); pos0 += (vert ? bhP : bwP) + gapP; }
             RectangleF handleR = along(pos0, 12 * (bwP / bw0));
             barArea = RectangleF.Inflate(strip, vert ? 30 * S : 10 * S, vert ? 10 * S : 30 * S);
             barSlots = slots;
             float radiusP = (c.Square ? 6 : 14) * (bwP / bw0);
             float iconP = (c.SizeIndex == 0 ? 18 : c.SizeIndex == 2 ? 24 : 20) * (bwP / bw0);
-            bool moreShown = firstCut >= 0 || layout.Count < Toolbar.Catalog.Length;
+            bool moreShown = firstCut >= 0 || extrasCount > 0;
             // de balk zelf: achtergrond, logo, streepjes, de drie puntjes en het randje (zoals de echte)
             painters.Add(delegate(Graphics g)
             {
@@ -831,7 +857,7 @@ namespace NexusPen
                 using (GraphicsPath gp = Svg.RoundRect(ta, 12 * S)) g.DrawPath(p, gp);
             });
             y += trayArea.Height + 16 * S;
-            y = Segments(y + 4 * S, L.T("Stand"), null, new string[] { L.T("Liggend"), L.T("Staand") }, delegate { return c.Vertical ? 1 : 0; }, delegate(int i) { c.Vertical = i == 1; BuildItems(); Invalidate(); });
+            y = Segments(y + 4 * S, L.T("Stand"), null, new string[] { L.T("Liggend"), L.T("Staand") }, delegate { return c.Vertical ? 1 : 0; }, delegate(int i) { c.Vertical = i == 1; BeginInvoke((MethodInvoker)delegate { if (!IsDisposed) { BuildItems(); Invalidate(); } }); });   // na het aanpassen van de echte balk
             contentX = keepX; contentW = keepW;
             Mark(Math.Max(y, strip.Bottom + 24 * S));   // de pagina is zo lang als de balk (staand kan hij lang zijn)
         }
@@ -877,7 +903,12 @@ namespace NexusPen
         }
 
         // klein rondje rechtsboven op een knop: kruisje (weghalen) of plusje (erbij)
-        RectangleF KeyBadge(RectangleF r) { float d = 18 * S; return new RectangleF(r.Right - d + 5 * S, r.Y - 5 * S, d, d); }
+        RectangleF KeyBadge(RectangleF r)
+        {
+            float d = Math.Min(18 * S, Math.Max(9 * S, Math.Min(r.Width, r.Height) * 0.38f));
+            float o = d * 0.28f;
+            return new RectangleF(r.Right - d + o, r.Y - o, d, d);
+        }
 
         void PaintBadge(Graphics g, RectangleF r, string icon)
         {
@@ -885,7 +916,7 @@ namespace NexusPen
             Color bg = icon == "plus" ? T.Accent : (T.IsLight ? Color.FromArgb(240, 60, 60, 66) : Color.FromArgb(240, 228, 228, 231));
             Color fg = icon == "plus" ? T.OnAccent : (T.IsLight ? Color.White : ColorTranslator.FromHtml("#18181B"));
             using (SolidBrush br = new SolidBrush(bg)) g.FillEllipse(br, b);
-            Icons.Draw(g, icon, b, 11 * S, fg, 2.4f);
+            Icons.Draw(g, icon, b, b.Width * 0.6f, fg, 2.4f);
         }
 
         // Een knop uit de bak met een klik achteraan in je balk zetten (voor Instellingen)
@@ -2134,7 +2165,7 @@ namespace NexusPen
             if (pressed != null)
             {
                 if (!dragActive && (Math.Abs(e.X - pressAt.X) > 4 || Math.Abs(e.Y - pressAt.Y) > 4)) dragActive = true;
-                if (dragActive) { dragPos = e.Location; Cursor = Cursors.Default; Invalidate(); }   // gewone muiswijzer, ook tijdens het slepen
+                if (dragActive) { dragPos = e.Location; Cursor = Cursors.Default; Invalidate(); StartDragScroll(); }   // gewone muiswijzer, ook tijdens het slepen
                 return;
             }
             Item it = ItemAt(e.Location);
@@ -2145,11 +2176,13 @@ namespace NexusPen
             {
                 if (it != hover) Invalidate();
                 hover = it; labelHover = label;
-                bool keyTile = it != null && it.Key != null && (it.Key.StartsWith("bar:") || it.Key.StartsWith("tray:"));
+                bool keyTile = it != null && it.Key != null && it.Key.StartsWith("tray:");   // in de bak staat de naam er al onder
+                bool barKey = it != null && it.Key != null && it.Key.StartsWith("bar:") && !it.Key.EndsWith(":|");
                 // alleen bij kleine knopjes met alleen een icoontje: bij al het andere staat de uitleg er al
                 bool small = it != null && it.R.Width <= 56 * S && it.R.Height <= 56 * S;
                 // alleen als de naam niet helemaal past (afgekapt): anders staat hij er al
                 if (label != null && label.Tip != null && Measure(label.Tip, 10, false) > label.R.Width + 18 * S) tip.Show(label.Tip, this, (int)(label.R.X - 9 * S), (int)(label.R.Bottom + 20 * S), 2500);
+                else if (barKey && it.Tip != null) { if (barPreviewVertical) tip.Show(it.Tip, this, (int)(it.R.Right + 10 * S), (int)it.R.Y, 2500); else tip.Show(it.Tip, this, (int)it.R.X, (int)(it.R.Bottom + 8 * S), 2500); }   // de naam, net als in de echte balk
                 else if (it != null && it.Tip != null && small && !keyTile) tip.Show(it.Tip, this, (int)it.R.X, (int)(it.R.Bottom + 6 * S), 2500);
                 else tip.Hide(this);
             }

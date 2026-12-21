@@ -1,8 +1,11 @@
-NexusPen 1.13.0 for Windows 10 and 11.
+NexusPen 1.14.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.13.0**
+**New in 1.14.0**
+- **Customise the toolbar on the real thing:** Settings > Toolbar now shows your actual toolbar, at its real size and standing or lying the way you use it, with the logo, separators, colour button, the three dots and the drag edge. Drag a button within the bar to move it (an orange line shows where it goes), drag it out of the bar onto Not in your bar to remove it (or use its little cross), or drag one in from there. While you drag, the page scrolls along when you come near the top or bottom. Hover a button to see its name. When the toolbar is horizontal and longer than the window, the preview is shown slightly smaller.
+
+**Also in 1.13.0**
 - **More buttons, always at hand:** the three dots at the end of the toolbar now show two groups: the buttons behind the drag edge (with Show everything again), and every button that is not in your bar, like Chalk, Line, Arrow or Redo. One click uses the button right away; the little plus puts it in your bar.
 - **Sharp letters:** the toolbar, right-click menus, the record window and messages now draw text the way Windows itself does (every letter on whole pixels, like in Settings and File Explorer), also with glass effects. No more fuzzy or jagged letters.
 - **Settings > Toolbar shows where your bar is cut off:** an orange edge marks the spot, the buttons after it are lighter (they are behind the three dots), and Show everything again brings them back.

@@ -11,6 +11,8 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.14.0", "21 December 2026",
+                I("instellingen", "Customise the toolbar on your real bar: true size, standing or lying like yours; drag buttons into it, out of it or to another spot")),
             V("1.13.0", "21 December 2026",
                 I("meer", "More (the three dots): every button that is not in your bar, one click away; the plus puts it in your bar"),
                 I("tekst", "Sharp letters on the toolbar, in menus and small windows, also on glass, drawn the way Windows draws them"),
