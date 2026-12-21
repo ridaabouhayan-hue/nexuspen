@@ -552,13 +552,23 @@ namespace NexusPen
             AdDragLogo(new Point(sb.X + 14, sb.Y + sb.Height / 2 - 120), 900);   // links: staand
             Console.WriteLine("Reclame: links staand " + Cfg.Vertical + ", balk " + (toolbar != null ? toolbar.Bounds.ToString() : ""));
             AdWait(1000);
-            if (adBarHome != Point.Empty) AdDragLogo(adBarHome, 900);             // terug bovenaan: liggend
+            AdBackToTop(900);                                                     // terug bovenaan: liggend
             AdWait(700);
             AdDragLogo(new Point(sb.Right - 14, sb.Y + sb.Height / 2 - 120), 900); // rechts: staand
+            Console.WriteLine("Reclame: rechts staand " + Cfg.Vertical);
             AdWait(1000);
-            if (adBarHome != Point.Empty) AdDragLogo(adBarHome, 900);
+            AdBackToTop(900);
             AdWait(800);
             Console.WriteLine("Reclame: balk staand " + Cfg.Vertical + ", plek " + (toolbar != null ? toolbar.Bounds.ToString() : ""));
+        }
+
+        // tegen de bovenrand slepen (dan wordt hij liggend), en daarna precies terug op zijn gewone plek
+        void AdBackToTop(int ms)
+        {
+            if (adBarHome == Point.Empty) return;
+            Rectangle sb = Screen.PrimaryScreen.Bounds;
+            AdDragLogo(new Point(adBarHome.X, sb.Y + 4), ms);
+            AdDragLogo(adBarHome, 200);
         }
 
         void AdThemesPrep()
