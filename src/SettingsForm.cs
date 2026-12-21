@@ -214,7 +214,7 @@ namespace NexusPen
                 // Windows tekent tekst altijd dekkend: doorzichtige kleur zelf mengen met de achtergrond
                 c = Mix(bg, c);
             }
-            TextFormatFlags fl = TextFormatFlags.NoPrefix;
+            TextFormatFlags fl = TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping;   // ook tekst blijft binnen zijn vak (de lijst links kan scrollen)
             if (L.RightToLeft) fl |= TextFormatFlags.RightToLeft;   // Arabisch: de woorden in de goede volgorde
             fl |= align == StringAlignment.Center ? TextFormatFlags.HorizontalCenter : align == StringAlignment.Far ? TextFormatFlags.Right : TextFormatFlags.Left;
             if (wrap) fl |= TextFormatFlags.WordBreak | TextFormatFlags.Top | TextFormatFlags.EndEllipsis;
@@ -1321,8 +1321,14 @@ namespace NexusPen
                     if (on) RoundLine(g, RectangleF.Inflate(it.R, -1 * S, -1 * S), t.Accent, 2, 10);
                     Txt(g, fn + (fn == "Andika" ? "  ·  " + L.T("Aanbevolen") : ""), new RectangleF(it.R.X + 12 * S, it.R.Y + 8 * S, it.R.Width - 20 * S, 18 * S), t.Text, 13, true, StringAlignment.Near, false);
                     Txt(g, L.T(FontDescs[idx]), new RectangleF(it.R.X + 12 * S, it.R.Y + 27 * S, it.R.Width - 20 * S, 16 * S), t.Muted, 11, false, StringAlignment.Near, false);
-                    using (Font f = Fonts.Make(fn, 20 * S, FontStyle.Bold)) using (SolidBrush b = new SolidBrush(t.Text))
-                        g.DrawString(L.T("Ik ga met de trein."), f, b, it.R.X + 10 * S, it.R.Y + 46 * S);
+                    // de voorbeeldzin past altijd in het kaartje (bij een smal venster iets kleiner)
+                    string sample = L.T("Ik ga met de trein.");
+                    float fs = 20 * S;
+                    using (Font f0 = Fonts.Make(fn, fs, FontStyle.Bold)) { float tw = g.MeasureString(sample, f0).Width; if (tw > it.R.Width - 20 * S) fs = Math.Max(10 * S, fs * (it.R.Width - 20 * S) / tw); }
+                    GraphicsState cs0 = g.Save(); g.IntersectClip(it.R);
+                    using (Font f = Fonts.Make(fn, fs, FontStyle.Bold)) using (SolidBrush b = new SolidBrush(t.Text))
+                        g.DrawString(sample, f, b, it.R.X + 10 * S, it.R.Y + 46 * S + (20 * S - fs) * 0.6f);
+                    g.Restore(cs0);
                 });
             }
             y += ((shown + 2) / 3) * (ch + 10 * S) + 10 * S;
@@ -1620,9 +1626,13 @@ namespace NexusPen
             // naar een andere computer: een bestandje met je instellingen
             y = Section(y, L.T("Naar een andere computer"));
             bx = contentX;
-            bx += Button(bx, y, L.T("Instellingen exporteren"), "aftekenen", delegate { ExportSettings(); }, false) + 10 * S;
-            bx += Button(bx, y, L.T("Instellingen importeren"), "map", delegate { ImportSettings(); }, false) + 10 * S;
-            Button(bx, y, L.T("Tekeningen en instellingen"), "map", delegate { OpenFolder(StrokeStore.Dir); }, false);
+            // past een knop niet meer naast de vorige (smal venster), dan op een nieuwe regel
+            float by2 = y;
+            Func<string, float> fitX = delegate(string label) { float w = Measure(label, 13, true) + 50 * S; if (bx > contentX && bx + w > contentX + contentW) { bx = contentX; by2 += 46 * S; } return bx; };
+            bx = fitX(L.T("Instellingen exporteren")); bx += Button(bx, by2, L.T("Instellingen exporteren"), "aftekenen", delegate { ExportSettings(); }, false) + 10 * S;
+            bx = fitX(L.T("Instellingen importeren")); bx += Button(bx, by2, L.T("Instellingen importeren"), "map", delegate { ImportSettings(); }, false) + 10 * S;
+            bx = fitX(L.T("Tekeningen en instellingen")); Button(bx, by2, L.T("Tekeningen en instellingen"), "map", delegate { OpenFolder(StrokeStore.Dir); }, false);
+            Mark(by2 + 50 * S);
         }
 
         void ChooseShotFolder()
@@ -1852,6 +1862,8 @@ namespace NexusPen
                 try { string f = Usage.Export(); Notice(L.T("Klaar: het bestand staat op je bureaublad.")); try { Process.Start(Explorer, "/select,\"" + f + "\""); } catch { } }
                 catch (Exception ex) { Log.Error("Gebruik exporteren", ex); Notice(L.T("Exporteren is niet gelukt.")); }
             }, true) + 8 * S;
+            if (bx + Measure(L.T("Wissen"), 13, true) + 50 * S > rx + rw) { bx = rx; by += 46 * S; }   // smal venster: op een nieuwe regel
+            Mark(by + 50 * S);
             Button(bx, by, L.T("Wissen"), "prullenbak", delegate
             {
                 if (MessageBox.Show(this, L.T("Alle bijgehouden gebruiksgegevens wissen?"), "NexusPen", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) { Usage.Clear(); BuildItems(); Invalidate(); }
