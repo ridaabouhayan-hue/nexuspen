@@ -1,8 +1,11 @@
-NexusPen 1.9.0 for Windows 10 and 11.
+NexusPen 1.9.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.9.0: record your screen**
+**New in 1.9.1**
+- **Highlighter with a flat tip:** just like a real highlighter, the line is broad when you move sideways across a word or sentence and thin when you move up or down, with straight ends instead of round blobs. The pointer is a small upright rectangle, so you see exactly what you will cover.
+
+**Also in 1.9.0: record your screen**
 - A new **Record** button in the toolbar (next to Screenshot). Click it to choose **This screen**, **A window** (point and click) or **A part** (drag a rectangle, pull the corners to adjust, Enter to start), switch your **microphone** and **click rings** on or off, and press **Start recording**. Right-click the microphone to pick which one.
 - A short **3, 2, 1** countdown (off, 3 or 5 seconds in Settings), then a small **record bar** with a blinking dot, the time, a microphone level, **Pause**, **Stop** and a cross to throw the recording away. The record bar sits outside what you record when it can, never covers your toolbar, can be dragged, and is never in the video. The record button in your toolbar turns red: click it to stop. **Ctrl+Shift+U** starts and stops from anywhere (change it in Settings > Shortcuts).
 - Your toolbar is left out of the video by default; your drawings, the board, the timer and click rings are in it.

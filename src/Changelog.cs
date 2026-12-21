@@ -11,6 +11,8 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.9.1", "21 December 2026",
+                I("markeer", "The highlighter has a flat tip, like a real one: broad sideways, thin up and down, with straight ends and a rectangular pointer")),
             V("1.9.0", "21 December 2026",
                 I("opnemen", "Record your screen with your drawings: this screen, a window or a part, with your microphone"),
                 I("stop", "A small record bar with time, Pause and Stop that never covers your toolbar and is never in the video"),

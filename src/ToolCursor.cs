@@ -109,6 +109,22 @@ namespace NexusPen
         // Windows-cursors mogen hoogstens 256 pixels groot zijn (met rand en marge erbij)
         public const float MaxCircle = 240;
 
+        // Rechthoekje (de platte punt van de markeerstift), met dezelfde witte en donkere rand
+        public static Bitmap Nib(float w, float h, Color fill)
+        {
+            h = Math.Max(7, Math.Min(MaxCircle, h)); w = Math.Max(3, Math.Min(h, w));
+            Graphics g; float c;
+            Bitmap b = Canvas(h + 2, out g, out c);
+            using (g)
+            {
+                RectangleF r = new RectangleF((float)Math.Round(c - w / 2), (float)Math.Round(c - h / 2), (float)Math.Round(w), (float)Math.Round(h));
+                if (fill.A > 0) using (SolidBrush br = new SolidBrush(fill)) g.FillRectangle(br, r);
+                using (Pen p = new Pen(Color.FromArgb(230, 255, 255, 255), 2.2f)) g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
+                using (Pen p = new Pen(Color.FromArgb(200, 20, 20, 24), 1f)) g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
+            }
+            return b;
+        }
+
         public static Bitmap Circle(float diameter, Color fill)
         {
             float d = Math.Max(7, Math.Min(MaxCircle, diameter));

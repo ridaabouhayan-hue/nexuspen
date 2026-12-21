@@ -302,7 +302,21 @@ static class Tests {
         Check(ImageStore.Get("../../geheim") == null && ImageStore.Get("bestaatniet123") == null, "Rare afbeeldingsnamen geven niets terug (geen bestanden buiten de map)");
       }
     }
-    // gum die alleen wegveegt wat hij raakt: een lijn doorknippen, en gaatjes in vormen (bewaard, meeverplaatst, niet getekend)
+    // markeerstift met een platte punt: opzij breed, op en neer dun (alleen op Windows: daar werkt de schuine pen van .NET echt)
+    if (Environment.OSVersion.Platform == PlatformID.Win32NT) {
+      var mh = new Stroke{Tool=Tool.Marker, Color=Color.Red, Width=4};   // hoogte 4*3+8 = 20, punt 4.8 breed
+      mh.Pts.Add(new PointF(20, 50)); mh.Pts.Add(new PointF(180, 50));
+      var mv = new Stroke{Tool=Tool.Marker, Color=Color.Red, Width=4};
+      mv.Pts.Add(new PointF(250, 20)); mv.Pts.Add(new PointF(250, 180));
+      using (var bm = new Bitmap(300, 200, PixelFormat.Format32bppArgb)) {
+        using (var g = Graphics.FromImage(bm)) { Render.Setup(g); Render.Draw(g, mh, 1f); Render.Draw(g, mv, 1f); }
+        bool wide = bm.GetPixel(100, 58).A > 50 && bm.GetPixel(100, 63).A == 0;      // opzij: 20 hoog
+        bool thin = bm.GetPixel(250, 100).A > 50 && bm.GetPixel(256, 100).A == 0;    // op en neer: maar 5 breed
+        bool square = bm.GetPixel(21, 58).A > 50 && bm.GetPixel(13, 50).A == 0;      // recht eindje: niets voorbij het begin
+        Check(wide && thin && square, "Markeerstift heeft een platte punt: opzij breed, op en neer dun, rechte eindjes");
+      }
+    }
+        // gum die alleen wegveegt wat hij raakt: een lijn doorknippen, en gaatjes in vormen (bewaard, meeverplaatst, niet getekend)
     {
       var ln = new Stroke{Tool=Tool.Pen, Color=Color.Black, Width=4};
       ln.Pts.Add(new PointF(0, 100)); ln.Pts.Add(new PointF(300, 100));

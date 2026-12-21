@@ -148,6 +148,18 @@ namespace NexusPen
         public static float MarkerWidth(float w) { return w * 3 + 8; }
         public static float StampSize(float w) { return 22 + w * 4; }
 
+        // Markeerstift met een platte, schuine punt (zoals een echte): breed als je opzij gaat, dun als je op en neer gaat,
+        // met rechte uiteinden. De punt is zo breed als de markeerstift hoog is gedeeld door ongeveer vier.
+        public static float MarkerNib(float h) { return Math.Max(3f, h * 0.24f); }
+
+        public static Pen MarkerPen(Color c, float h)
+        {
+            Pen p = new Pen(c, h);
+            p.StartCap = LineCap.Flat; p.EndCap = LineCap.Flat; p.LineJoin = LineJoin.Round;
+            p.ScaleTransform(MarkerNib(h) / h, 1f);   // de punt: smal in de breedte, vol in de hoogte
+            return p;
+        }
+
         public static Pen MakePen(Color c, float w)
         {
             Pen p = new Pen(c, w);
@@ -172,6 +184,17 @@ namespace NexusPen
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        }
+
+        // Markeerstift: zelfde vloeiende lijn, maar met de platte punt
+        static void FreeMarker(Graphics g, List<PointF> pts, Color c, float h)
+        {
+            if (pts.Count == 0) return;
+            float nw = MarkerNib(h);
+            if (pts.Count == 1) { using (SolidBrush b = new SolidBrush(c)) g.FillRectangle(b, pts[0].X - nw / 2, pts[0].Y - h / 2, nw, h); return; }
+            using (Pen p = MarkerPen(c, h))
+            using (GraphicsPath gp = CurvePath(pts, 0, pts.Count - 2))
+                g.DrawPath(p, gp);
         }
 
         static void Free(Graphics g, List<PointF> pts, Color c, float w)
@@ -279,7 +302,7 @@ namespace NexusPen
                         if ((s.Style & Stroke.Chalk) != 0) ChalkPath(g, gp, s.Color, s.Width);
                         else using (Pen p = MakePen(s.Color, s.Width)) g.DrawPath(p, gp);
                         break;
-                    case Tool.Marker: using (Pen p = MakePen(Color.FromArgb(110, s.Color), MarkerWidth(s.Width))) g.DrawPath(p, gp); break;
+                    case Tool.Marker: using (Pen p = MarkerPen(Color.FromArgb(110, s.Color), MarkerWidth(s.Width))) g.DrawPath(p, gp); break;
                     case Tool.Laser:
                         foreach (KeyValuePair<Color, float> pass in LaserPasses(s.Color, s.Width, 1f))
                             using (Pen p = MakePen(pass.Key, pass.Value)) g.DrawPath(p, gp);
@@ -967,7 +990,7 @@ namespace NexusPen
                     else if ((s.Style & Stroke.Chalk) != 0) FreeChalk(g, s.Pts, pc, s.Width); else Free(g, s.Pts, pc, s.Width);
                     break;
                 }
-                case Tool.Marker: Free(g, s.Pts, Color.FromArgb(Math.Max(0, Math.Min(255, (int)(110 * alpha))), s.Color), MarkerWidth(s.Width)); break;
+                case Tool.Marker: FreeMarker(g, s.Pts, Color.FromArgb(Math.Max(0, Math.Min(255, (int)(110 * alpha))), s.Color), MarkerWidth(s.Width)); break;
                 case Tool.Laser:
                     foreach (KeyValuePair<Color, float> pass in LaserPasses(s.Color, s.Width, fade)) Free(g, s.Pts, pass.Key, pass.Value);
                     break;
