@@ -203,13 +203,16 @@ namespace NexusPen
             catch { return false; }
         }
 
-        public static void HideFromCapture(IntPtr hwnd, bool hide)
+        // geeft terug of het venster nu echt buiten schermfoto's valt (dan ziet ook ons eigen glas wat erachter staat)
+        public static bool HideFromCapture(IntPtr hwnd, bool hide)
         {
             try
             {
-                if (!SetWindowDisplayAffinity(hwnd, hide ? 0x11u : 0u) && hide) SetWindowDisplayAffinity(hwnd, 1u);
+                if (SetWindowDisplayAffinity(hwnd, hide ? 0x11u : 0u)) return hide;
+                if (hide) SetWindowDisplayAffinity(hwnd, 1u);   // oud Windows: alleen zwart in een opname
             }
             catch { }
+            return false;
         }
 
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }

@@ -1,8 +1,28 @@
-NexusPen 1.14.0 for Windows 10 and 11.
+NexusPen 1.16.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.14.0**
+**New in 1.16.0**
+- **Glass, made by NexusPen itself:** every glass effect now has round, soft corners (no more square corners), and the glass is much stronger. Strength Little is now what Extra strong used to be, and the other settings go further from there.
+- **Three really different effects:** Frosted glass takes the colours of what is behind the toolbar, very blurred. Clear glass shows more of what is behind it, only slightly blurred, with a soft shine. Mica uses the colours of your desktop background. The colours are always pulled towards your theme, so the buttons stay easy to see. Your drawing and the board count as well.
+- **Good to know:** if the toolbar is hidden when sharing your screen (Settings > Screen sharing), the glass shows exactly what is behind it. If the toolbar is visible when sharing, Windows also sees the toolbar itself, so the glass then uses the colours around the toolbar instead.
+
+**Also in 1.15.2**
+- **Pixelate has its own pointer:** a crosshair to start exactly where you want, with a small tile of blocks next to it, so you see straight away what the tool does.
+- **Smooth magnifier:** the magnifier now follows every mouse movement straight away, and the glass and what it shows move together. Moving slowly over words no longer stutters.
+- **Settings in a small window:** the list of pages on the left now scrolls (with the mouse wheel) when the window is too low for it, and it stays neatly under the header. The window can no longer be made so small that pages break, and buttons that no longer fit next to each other move to a new line, and the font samples on the Text page always fit their cards. The self-test now photographs every Settings page at the smallest size.
+
+**Also in 1.15.1**
+- **Glass:** the glass shape was one pixel too small on the right and at the bottom, so the edge was missing there. Windows now makes the rounded shape itself, exactly as big as the toolbar.
+
+**Also in 1.15.0**
+- **Fixed: part of the toolbar disappeared with a glass effect.** After switching between standing and lying, only the logo was left, and a longer toolbar lost its bottom. The glass shape now always follows the size of the toolbar.
+- **The three dots (More)** now sit in their own little group above Slide away, Quit and Settings. One click uses a button; the little plusses are gone (adding buttons to your bar is done in Settings > Toolbar). Right-click a button in More to see its options, just like in the bar.
+- **Icons in the right-click menus:** choices like Regular pen, Calligraphy pen and Chalk, Blocks and Blurred, Flat tip and Round tip, Whole line and Just a piece, or the board backgrounds now have a small icon in front. The current choice has a tick on the right.
+- **The Settings window can be resized:** drag an edge or a corner. NexusPen remembers the size.
+- **Glass looks clean:** the line through the middle of the clear-glass shine is gone (the shine now fades out softly), the haze no longer shows around the toolbar and the logo, and the outer edge is one crisp, even line. With a glass effect the corners are slightly tighter (6 pixels): Windows can only cut the blur in whole pixels, and with a small curve you see no steps.
+
+**Also in 1.14.0**
 - **Customise the toolbar on the real thing:** Settings > Toolbar now shows your actual toolbar, at its real size and standing or lying the way you use it, with the logo, separators, colour button, the three dots and the drag edge. Drag a button within the bar to move it (an orange line shows where it goes), drag it out of the bar onto Not in your bar to remove it (or use its little cross), or drag one in from there. While you drag, the page scrolls along when you come near the top or bottom. Hover a button to see its name. When the toolbar is horizontal and longer than the window, the preview is shown slightly smaller.
 
 **Also in 1.13.0**

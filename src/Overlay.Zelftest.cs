@@ -360,20 +360,34 @@ namespace NexusPen
                                     }
                                     Rebuild(); RenderFrame();
                                     Rectangle crop = Rectangle.Inflate(tb, 40, 40);
+                                    int keepStrength = Cfg.GlassStrength; bool keepHide = Cfg.HideFromCapture;
+                                    // de balk staat in schermfoto's: het glas kijkt naar de rand eromheen (foto van het scherm)
+                                    for (int gm = 1; gm <= 3; gm++)
+                                        foreach (int st in new[] { 0, 3 })
+                                        {
+                                            Cfg.GlassMode = gm; Cfg.GlassStrength = st; ApplySettings();
+                                            for (int wi = 0; wi < 8; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+                                            using (Bitmap gb = new Bitmap(crop.Width, crop.Height))
+                                            {
+                                                using (Graphics gg = Graphics.FromImage(gb)) gg.CopyFromScreen(crop.Location, Point.Empty, crop.Size);
+                                                gb.Save(Path.Combine(shots, "26-glas-" + gm + "-sterkte" + st + ".png"), ImageFormat.Png);
+                                            }
+                                        }
+                                    // de balk buiten schermfoto's: het glas ziet echt wat erachter staat (dan kan alleen de balk zelf op de foto)
+                                    Cfg.HideFromCapture = true;
                                     for (int gm = 1; gm <= 3; gm++)
                                     {
-                                        Cfg.GlassMode = gm; ApplySettings();
+                                        Cfg.GlassMode = gm; Cfg.GlassStrength = 3; ApplySettings();
                                         for (int wi = 0; wi < 8; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
-                                        using (Bitmap gb = new Bitmap(crop.Width, crop.Height))
-                                        {
-                                            using (Graphics gg = Graphics.FromImage(gb)) gg.CopyFromScreen(crop.Location, Point.Empty, crop.Size);
-                                            gb.Save(Path.Combine(shots, "26-glas-" + gm + ".png"), ImageFormat.Png);
-                                        }
+                                        using (Bitmap gb = toolbar.RenderBitmap()) gb.Save(Path.Combine(shots, "26-glas-echt-" + gm + ".png"), ImageFormat.Png);
                                     }
+                                    Console.WriteLine("Glas: kijkt naar de rand na een eigen foto: " + Glas.UseRing);
+                                    if (Glas.UseRing) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas: de balk zag zichzelf terug terwijl hij buiten schermfoto's staat"); }
+                                    Cfg.HideFromCapture = keepHide; Cfg.GlassStrength = keepStrength;
                                     Cfg.GlassMode = 0; ApplySettings();
                                     if (settingsForm != null) settingsForm.Show();
                                     strokes.Clear(); strokes.AddRange(keepGlass); StoreActive(); Rebuild();
-                                    Console.WriteLine("Glas: drie voorbeelden gemaakt");
+                                    Console.WriteLine("Glas: voorbeelden gemaakt");
                                     // klikken laten zien: een rood kringetje op de plek van de klik
                                     {
                                         bool keepRings = Cfg.ClickRings; Cfg.ClickRings = true;
@@ -612,10 +626,25 @@ namespace NexusPen
                                     // licht thema: zijn de letters rechts ook scherp?
                                     int keepTheme = Cfg.ThemeIndex; Cfg.ThemeIndex = 1; ApplySettings(); settingsForm.Rebuild(); settingsForm.ShowPage("Uiterlijk"); settingsForm.Refresh(); snap(settingsForm, "11-licht-uiterlijk");
                                     Cfg.ThemeIndex = keepTheme; ApplySettings();
-                                    settingsForm.ShowPage("Knoppen"); settingsForm.ScrollToEnd(); settingsForm.Refresh(); snap(settingsForm, "11-knoppen-gescrold"); }
+                                    settingsForm.ShowPage("Knoppen"); settingsForm.ScrollToEnd(); settingsForm.Refresh(); snap(settingsForm, "11-knoppen-gescrold");
+                                    // de kleinste maat: elke pagina moet nog netjes passen, en de lijst links moet tot onderaan te scrollen zijn
+                                    Size keepSize = settingsForm.ClientSize;
+                                    for (int pi = 0; pi < pagesToShow.Length; pi++)
+                                    {
+                                        settingsForm.ShowPage(pagesToShow[pi]);
+                                        settingsForm.SmallestForTest(false);
+                                        settingsForm.Refresh();
+                                        snap(settingsForm, "13-klein-" + (pi + 1).ToString("00") + "-" + pagesToShow[pi]);
+                                    }
+                                    bool navOk = settingsForm.SmallestForTest(true);
+                                    settingsForm.Refresh(); snap(settingsForm, "13-klein-lijst-onderaan");
+                                    Console.WriteLine("Instellingen op de kleinste maat: onderste pagina in de lijst te zien " + navOk);
+                                    if (!navOk) { Program.SelfTestErrors++; Console.Error.WriteLine("Instellingen: de lijst links scrolt niet tot onderaan"); }
+                                    settingsForm.ClientSize = keepSize; }
                                 break;
                             }
                             TestSharedBoard(screen);
+                            TestGlassEdges(shots);
                             // Meer: de knoppen die niet in je balk staan, met scherpe letters (foto om te bekijken)
                             try
                             {
@@ -758,6 +787,67 @@ namespace NexusPen
         {
             try { DwmTiming t = new DwmTiming(); t.cbSize = Marshal.SizeOf(typeof(DwmTiming)); return DwmGetCompositionTimingInfo(IntPtr.Zero, ref t) == 0 ? (long)t.cFrame : -1; }
             catch { return -1; }
+        }
+
+        // Glas: vergrote foto's via de videokaart (alleen dan zie je wat Windows er echt van maakt): balk en ingeklapt logo
+        void TestGlassEdges(string shots)
+        {
+            int keepMode = Cfg.GlassMode;
+            try
+            {
+                if (settingsForm != null && settingsForm.Visible) settingsForm.Hide();
+                Cfg.GlassMode = 2; ApplySettings();
+                for (int wi = 0; wi < 10; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                // van stand wisselen met glas aan: de vorm moet precies zo groot zijn als de balk (anders viel er een stuk weg)
+                for (int round = 0; round < 2; round++)
+                {
+                    Cfg.Vertical = !Cfg.Vertical; ApplySettings();
+                    for (int wi = 0; wi < 8; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                    W.RECT rb; int kind = GetWindowRgnBox(toolbar.Handle, out rb);
+                    Size cs = toolbar.ClientSize;
+                    bool fits = kind <= 1 || (rb.Right - rb.Left >= cs.Width && rb.Bottom - rb.Top >= cs.Height);   // precies: ook de laatste pixel (het randje)
+                    Console.WriteLine("Glas na wisselen (" + (Cfg.Vertical ? "staand" : "liggend") + "): vorm " + (rb.Right - rb.Left) + "x" + (rb.Bottom - rb.Top) + ", balk " + cs.Width + "x" + cs.Height + ", past " + fits);
+                    if (!fits) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas: de vorm volgt de balk niet na wisselen van stand"); }
+                }
+                Rectangle tb = toolbar.Bounds;
+                DupShot(new Rectangle(tb.X - 6, tb.Y - 6, Math.Min(tb.Width + 12, 220), tb.Height + 12), Path.Combine(shots, "32-glas-balk-x4.png"));
+                CollapseAll();
+                for (int wi = 0; wi < 15; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                Rectangle lt = toolbar.TileBoundsForTest;
+                if (lt.Width > 0) DupShot(Rectangle.Inflate(lt, 8, 8), Path.Combine(shots, "32-glas-logo-x4.png"));
+                Console.WriteLine("Glas: foto's gemaakt (logo " + lt + ")");
+                ExpandAll();
+            }
+            catch (Exception ex) { Console.WriteLine("Glas foto's: " + ex.Message); }
+            finally { Cfg.GlassMode = keepMode; ApplySettings(); }
+        }
+
+        [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr hwnd, out W.RECT r);
+
+        // een stuk scherm via de videokaart (met het waas van Windows erin), vier keer vergroot
+        static void DupShot(Rectangle r, string path)
+        {
+            r.Intersect(Screen.PrimaryScreen.Bounds);
+            if (r.Width < 4 || r.Height < 4) return;
+            DesktopDup d = DesktopDup.Create(r);
+            if (d == null) return;
+            try
+            {
+                d.Grab(300); d.Grab(100);
+                using (Bitmap b = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppRgb))
+                {
+                    BitmapData bd = b.LockBits(new Rectangle(0, 0, r.Width, r.Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+                    bool ok;
+                    try { ok = d.CopyTo(bd.Scan0, bd.Stride); } finally { b.UnlockBits(bd); }
+                    if (!ok) return;
+                    using (Bitmap big = new Bitmap(r.Width * 4, r.Height * 4))
+                    {
+                        using (Graphics g = Graphics.FromImage(big)) { g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(b, 0, 0, big.Width, big.Height); }
+                        big.Save(path, ImageFormat.Png);
+                    }
+                }
+            }
+            finally { d.Dispose(); }
         }
 
         // Bord en scherm een tekening: "2 + 2" op je bureaublad komt op het bord, en wat je op het bord schrijft blijft staan als het bord dicht gaat

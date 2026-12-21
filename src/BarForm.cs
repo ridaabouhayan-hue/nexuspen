@@ -54,6 +54,7 @@ namespace NexusPen
         }
 
         protected Theme T { get { return ov.Theme; } }
+        // ook op glas ronde, zachte hoeken: het glas maken we zelf (zie Glas.cs)
         protected float Radius { get { return (ov.Cfg.Square ? 6 : 14) * S; } }
 
         protected override bool ShowWithoutActivation { get { return true; } }
@@ -73,7 +74,7 @@ namespace NexusPen
         {
             base.OnHandleCreated(e);
             W.SetProp(Handle, "MicrosoftTabletPenServiceProperty", new IntPtr(W.TABLET_FLAGS));
-            W.HideFromCapture(Handle, HiddenFromCapture);
+            outOfCapture = W.HideFromCapture(Handle, HiddenFromCapture);
             RenderNow();
             ApplyGlass();
             UpdateFadeTimer();
@@ -121,7 +122,17 @@ namespace NexusPen
         }
 
         // ook glas en vervagen: die kunnen bij een andere instelling veranderd zijn
-        public void ApplyCaptureSetting() { if (IsHandleCreated) W.HideFromCapture(Handle, HiddenFromCapture); ApplyGlass(); UpdateFadeTimer(); }
+        public void ApplyCaptureSetting()
+        {
+            if (IsHandleCreated)
+            {
+                bool was = outOfCapture;
+                outOfCapture = W.HideFromCapture(Handle, HiddenFromCapture);
+                if (was != outOfCapture) DropBackdrop();   // het glas kijkt nu anders (zie Glas.Backdrop)
+            }
+            ApplyGlass(); UpdateFadeTimer();
+        }
+        bool outOfCapture;   // valt buiten schermfoto's: dan kan het glas echt zien wat erachter staat
 
         // Tijdens een opname: de werkbalk en zijn venstertjes niet in het filmpje (tenzij je dat in Instellingen anders zet)
         public static bool RecordingHides;
@@ -130,43 +141,103 @@ namespace NexusPen
         bool HiddenFromCapture { get { return NeverShared || ((ov.Cfg.HideFromCapture || RecordingHides) && !AlwaysShared); } }
 
         // ---- glas (Uiterlijk > Effect): 0 dicht, 1 mat glas, 2 helder glas, 3 mica
-        // Windows maakt wat erachter ligt wazig; wij tekenen er een (half)doorzichtige laag in de themakleur overheen.
+        // NexusPen maakt het glas zelf: wat erachter staat (bij mica: je bureaubladachtergrond) wazig in het venster,
+        // met een laagje in de themakleur erover. Dan zijn de hoeken rond en zacht, en kan het effect echt sterk.
         protected virtual bool Glassy { get { return true; } }
         protected int GlassMode { get { return Glassy ? Math.Max(0, Math.Min(3, ov.Cfg.GlassMode)) : 0; } }
-        bool glassOn;
-        Size rgnSize; float rgnRadius = -1; int rgnKind = -1;
+        bool glassOn, oldGlassCleared;
+        Bitmap backdrop; Rectangle backdropAt; DateTime backdropTime; int backdropKey = -1;
+        int[] shownSamples;   // een paar pixels van wat we lieten zien (om te merken of Windows de balk zelf mee fotografeert)
+        System.Windows.Forms.Timer glassTimer;
 
         public void ApplyGlass()
         {
             if (!IsHandleCreated || IsDisposed) return;
-            bool want = GlassMode != 0 && fade > 0.6f;   // bijna weggevaagd: geen wazig vlak meer achter een onzichtbare balk
-            if (want == glassOn) { if (glassOn) UpdateRegion(); return; }
-            glassOn = want && W.SetBlurBehind(Handle, true);
-            if (!want) W.SetBlurBehind(Handle, false);
-            if (glassOn) { rgnKind = -1; UpdateRegion(); }
-            else { try { W.SetWindowRgn(Handle, IntPtr.Zero, true); } catch { } rgnKind = -1; }
+            if (!oldGlassCleared)
+            {
+                // het oude waas van Windows en de hoekige knip van vroeger: nooit meer
+                oldGlassCleared = true;
+                W.SetBlurBehind(Handle, false);
+                try { W.SetWindowRgn(Handle, IntPtr.Zero, true); } catch { }
+            }
+            bool want = GlassMode != 0;
+            int key = GlassMode * 10 + Math.Max(0, Math.Min(3, ov.Cfg.GlassStrength)) + (T.IsLight ? 100 : 0);
+            if (want == glassOn && key == backdropKey) return;
+            glassOn = want;
+            backdropKey = key;
+            DropBackdrop();
+            UpdateGlassTimer();
             RenderNow();
         }
 
-        // Het wazige vlak alleen binnen de afgeronde vorm (anders zie je vierkante hoekjes)
-        static readonly Bitmap rgnScratch = new Bitmap(1, 1);
-        void UpdateRegion()
+        void DropBackdrop() { if (backdrop != null) { backdrop.Dispose(); backdrop = null; } }
+
+        void UpdateGlassTimer()
         {
-            Size sz = wantSize.IsEmpty ? ClientSize : wantSize;
-            if (sz.Width <= 0 || sz.Height <= 0) return;
-            if (sz == rgnSize && Math.Abs(Radius - rgnRadius) < 0.01f && rgnKind == ShapeKind) return;
+            bool want = glassOn && Visible && !IsDisposed;
+            if (want && glassTimer == null)
+            {
+                glassTimer = new System.Windows.Forms.Timer();
+                glassTimer.Interval = 400;   // wat erachter staat kan veranderen (een filmpje, een ander venster)
+                glassTimer.Tick += delegate { GlassTick(); };
+                glassTimer.Start();
+            }
+            else if (!want && glassTimer != null) { glassTimer.Stop(); glassTimer.Dispose(); glassTimer = null; }
+        }
+
+        void GlassTick()
+        {
+            if (!glassOn || IsDisposed || !Visible || fade < 0.6f || building) return;
+            Rectangle at = new Rectangle(Location, CurrentSize);
+            if (GlassMode == 3 && backdrop != null && at == backdropAt) return;   // mica: alleen de achtergrond van je bureaublad, die verandert niet
+            long before = backdrop == null || at != backdropAt ? 0 : Checksum(backdrop);
+            Bitmap fresh = MakeBackdrop(CurrentSize);
+            if (fresh == null) return;
+            if (backdrop != null && Checksum(fresh) == before) { fresh.Dispose(); backdropTime = DateTime.Now; return; }   // niets veranderd: niet opnieuw tekenen
+            DropBackdrop(); backdrop = fresh; backdropAt = at; backdropTime = DateTime.Now;
+            RenderNow();
+        }
+
+        static long Checksum(Bitmap b)
+        {
+            long sum = 0;
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 8; x++) sum = sum * 31 + b.GetPixel(Math.Min(b.Width - 1, x * b.Width / 8 + 1), Math.Min(b.Height - 1, y * b.Height / 8 + 1)).ToArgb();
+            return sum;
+        }
+
+        Size CurrentSize { get { return wantSize.IsEmpty ? ClientSize : wantSize; } }
+
+        Bitmap MakeBackdrop(Size sz)
+        {
+            if (sz.Width <= 0 || sz.Height <= 0) return null;
             try
             {
-                using (GraphicsPath gp = ShapePath(sz.Width, sz.Height))
-                using (Region r = new Region(gp))
-                using (Graphics g = Graphics.FromImage(rgnScratch))
-                {
-                    IntPtr h = r.GetHrgn(g);
-                    if (W.SetWindowRgn(Handle, h, true) == 0) W.DeleteObject(h);   // gelukt: Windows is nu de eigenaar
-                }
-                rgnSize = sz; rgnRadius = Radius; rgnKind = ShapeKind;
+                bool solid = Math.Abs(alpha * fade - 255) < 1;   // alleen als we helemaal dicht waren kunnen we onszelf herkennen
+                return Glas.Backdrop(GlassMode, ov.Cfg.GlassStrength, new Rectangle(Location, sz), S, ov.InkOutOfCapture ? ov : null, outOfCapture, solid ? shownSamples : null);
             }
-            catch (Exception ex) { Log.Error("Glas: vorm", ex); }
+            catch (Exception ex) { Log.Error("Glas: achtergrond", ex); return null; }
+        }
+
+        // het plaatje achter het glas: alleen opnieuw als er nog geen is of als het venster verschoven is
+        // (tijdens het slepen hooguit om de 120 ms; wat erachter verandert ververst GlassTick)
+        Bitmap Backdrop(Size sz)
+        {
+            if (!Visible) return backdrop;   // nog niet op het scherm: geen foto van een plek waar het venster niet staat
+            Rectangle at = new Rectangle(Location, sz);
+            if (backdrop == null || (at != backdropAt && (at.Size != backdropAt.Size || (DateTime.Now - backdropTime).TotalMilliseconds > 120)))
+            {
+                Bitmap fresh = MakeBackdrop(sz);
+                if (fresh != null) { DropBackdrop(); backdrop = fresh; backdropAt = at; backdropTime = DateTime.Now; }
+            }
+            return backdrop;
+        }
+
+        protected override void OnLocationChanged(EventArgs e)
+        {
+            base.OnLocationChanged(e);
+            // het glas laat zien wat er op de nieuwe plek achter staat (tijdens het slepen hooguit om de 120 ms; de rest doet GlassTick)
+            if (glassOn && !building && Visible && (DateTime.Now - backdropTime).TotalMilliseconds > 120) RenderNow();
         }
 
         // de kleur van het vlak: dicht, of doorzichtig zodat het waas erdoor schijnt
@@ -180,12 +251,13 @@ namespace NexusPen
             }
         }
 
-        // hoe dicht het vlak over het waas is: per effect, en minder dicht naarmate je het glas sterker zet
+        // hoe dicht het laagje over het waas is: per effect, en minder dicht naarmate je het glas sterker zet
+        // ("weinig" is ongeveer het oude "extra sterk")
         public static int GlassAlpha(int mode, int strength, bool light)
         {
-            int[] mat = light ? new int[] { 205, 175, 135, 95 } : new int[] { 185, 150, 110, 70 };
-            int[] clear = light ? new int[] { 155, 125, 90, 55 } : new int[] { 140, 105, 72, 40 };
-            int[] mica = light ? new int[] { 235, 225, 195, 160 } : new int[] { 232, 218, 185, 150 };
+            int[] mat = light ? new int[] { 80, 64, 48, 34 } : new int[] { 70, 55, 40, 28 };
+            int[] clear = light ? new int[] { 60, 46, 34, 24 } : new int[] { 50, 38, 28, 18 };
+            int[] mica = light ? new int[] { 100, 82, 64, 48 } : new int[] { 90, 72, 56, 40 };
             int i = Math.Max(0, Math.Min(3, strength));
             return mode == 1 ? mat[i] : mode == 2 ? clear[i] : mica[i];
         }
@@ -216,7 +288,7 @@ namespace NexusPen
             else if (!want && fadeTimer != null)
             {
                 fadeTimer.Stop(); fadeTimer.Dispose(); fadeTimer = null;
-                if (fade != 1f) { fade = 1f; ApplyGlass(); RenderNow(); }
+                if (fade != 1f) { fade = 1f; RenderNow(); }
             }
         }
 
@@ -228,7 +300,6 @@ namespace NexusPen
             float target = (DateTime.Now - nearAt).TotalMilliseconds > 1200 ? FadeLow : 1f;
             if (Math.Abs(fade - target) < 0.001f) return;
             fade = target > fade ? Math.Min(target, fade + 0.3f) : Math.Max(target, fade - 0.06f);   // snel terug, rustig weg
-            ApplyGlass();
             RenderNow();
         }
 
@@ -258,6 +329,7 @@ namespace NexusPen
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
+            UpdateGlassTimer();
             if (!Visible) return;
             RenderNow();
             // nog een keer kort daarna: soms zet Windows bij het tonen de grootte of de schaal nog even anders
@@ -304,6 +376,7 @@ namespace NexusPen
                 using (Bitmap small = big == null ? RenderBitmap() : null)
                 {
                     Bitmap b = big ?? small;
+                    if (glassOn) RememberShown(b);
                     IntPtr screen = W.GetDC(IntPtr.Zero);
                     IntPtr mem = W.CreateCompatibleDC(screen);
                     IntPtr hb = IntPtr.Zero, old = IntPtr.Zero;
@@ -327,6 +400,18 @@ namespace NexusPen
                 }
             }
             catch (Exception ex) { Log.Error("Venster tekenen", ex); }
+        }
+
+        void RememberShown(Bitmap b)
+        {
+            try
+            {
+                int[] pts = Glas.SamplePoints(b.Size);
+                int[] got = new int[pts.Length / 2];
+                for (int n = 0; n < got.Length; n++) got[n] = b.GetPixel(Math.Min(b.Width - 1, pts[n * 2]), Math.Min(b.Height - 1, pts[n * 2 + 1])).ToArgb();
+                shownSamples = got;
+            }
+            catch { shownSamples = null; }
         }
 
         // Grote vensters (de timer op het hele scherm): hetzelfde plaatje steeds opnieuw gebruiken in plaats van elke keer een nieuw
@@ -415,6 +500,8 @@ namespace NexusPen
             if (disposing && maskCache != null) { maskCache.Dispose(); maskCache = null; }
             if (disposing && fadeTimer != null) { fadeTimer.Stop(); fadeTimer.Dispose(); fadeTimer = null; }
             if (disposing && reuse != null) { reuse.Dispose(); reuse = null; }
+            if (disposing && glassTimer != null) { glassTimer.Stop(); glassTimer.Dispose(); glassTimer = null; }
+            if (disposing) DropBackdrop();
             base.Dispose(disposing);
         }
 
@@ -472,18 +559,36 @@ namespace NexusPen
             // de balk is helemaal dicht: dan de scherpe ClearType-tekst van Windows (zoals in Verkenner); doorzichtig zetten gebeurt pas daarna, over het hele balkje.
             // Op glas kan ClearType niet (dat geeft gekleurde randjes): dan gewone gladde tekst.
             g.TextRenderingHint = fill.A == 255 ? TextRenderingHint.ClearTypeGridFit : TextRenderingHint.AntiAlias;
-            g.Clear(fill);
+            Size sz = wantSize.IsEmpty ? ClientSize : wantSize;
+            if (glassOn)
+            {
+                // glas: wat erachter staat (wazig), en daaroverheen een laagje in de kleur van het thema
+                g.Clear(Color.FromArgb(255, t.Bar));
+                Bitmap back = Backdrop(sz);
+                if (back != null)
+                    using (ImageAttributes ia = new ImageAttributes())
+                    {
+                        // over de dichte themakleur heen: zo blijft de balk altijd helemaal dicht
+                        ia.SetColorMatrix(Glas.Tone(GlassMode, ov.Cfg.GlassStrength, t.IsLight));
+                        g.DrawImage(back, new Rectangle(0, 0, back.Width, back.Height), 0, 0, back.Width, back.Height, GraphicsUnit.Pixel, ia);
+                    }
+                using (SolidBrush tint = new SolidBrush(fill)) g.FillRectangle(tint, 0, 0, sz.Width, sz.Height);
+            }
+            else g.Clear(fill);
             // rand van een hele pixel breed, precies op de pixels: scherp in plaats van wazig
             float bw = Math.Max(1, Px((t.Thick ? 2 : 1) * S));
-            Size sz = wantSize.IsEmpty ? ClientSize : wantSize;
             if (fill.A < 255)
             {
                 // helder glas: een zachte glans over de bovenste helft (geen los lichtstreepje bovenaan: dat zag eruit als een kras)
                 if (GlassMode == 2)
-                    using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, 0, sz.Width, Math.Max(2, sz.Height / 2f)), Color.FromArgb(t.IsLight ? 70 : 46, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                    using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, -1, sz.Width, Math.Max(2, sz.Height / 2f) + 2), Color.FromArgb(t.IsLight ? 90 : 60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                    {
+                        lb.WrapMode = WrapMode.TileFlipXY;   // anders tekent Windows op de onderrand van de glans een harde streep
                         g.FillRectangle(lb, 0, 0, sz.Width, sz.Height / 2f);
+                    }
             }
-            Color edge = fill.A < 255 ? (t.IsLight ? Color.FromArgb(60, 0, 0, 0) : Color.FromArgb(GlassMode == 2 ? 90 : 46, 255, 255, 255)) : t.Border;
+            // op glas een lichte rand, zoals bij echt glas
+            Color edge = fill.A < 255 ? (t.IsLight ? Color.FromArgb(70, 0, 0, 0) : Color.FromArgb(GlassMode == 2 ? 90 : 60, 255, 255, 255)) : t.Border;
             using (Pen p = new Pen(edge, bw))
             using (GraphicsPath gp = BorderPath(sz.Width, sz.Height, bw))
                 g.DrawPath(p, gp);

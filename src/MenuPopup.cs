@@ -31,6 +31,8 @@ namespace NexusPen
 
         public void Add(string text, Action click) { Entry e = new Entry(); e.Text = text; e.Click = click; entries.Add(e); }
         public void AddCheck(string text, bool on, Action click) { Entry e = new Entry(); e.Text = text; e.Click = click; e.HasCheck = true; e.Check = on; entries.Add(e); }
+        // een keuze met een icoontje vooraan (zo zie je welke stand het is); het vinkje staat dan rechts
+        public void AddCheck(string text, string icon, bool on, Action click) { AddCheck(text, on, click); entries[entries.Count - 1].Icon = icon; }
         // met de sneltoets rechts in de regel, zoals in Windows (Kopiëren   Ctrl+C); click null = grijs
         public void Add(string text, string hint, Action click) { Entry e = new Entry(); e.Text = text; e.Hint = hint; e.Click = click; entries.Add(e); }
         // een keuze die in zijn eigen lettertype staat (zo zie je hoe het eruitziet)
@@ -54,6 +56,8 @@ namespace NexusPen
             foreach (Entry e in entries) if (!e.Sep && e.Hint != null) hintW = Math.Max(hintW, TextWidthHint(e.Hint));
             if (Title != null) maxW = Math.Max(maxW, TextWidthPlain(Title, 13) - (checks ? CheckW * S : 0));
             if (hintW > 0) maxW += hintW + 28 * S;
+            bool rightChecks = false; foreach (Entry e in entries) if (e.HasCheck && e.Icon != null) rightChecks = true;
+            if (rightChecks) maxW += 30 * S;   // ruimte voor het vinkje rechts
             float w = Math.Max(180 * S, textX * S + maxW + (TextPad + Pad + 6) * S);
             float y = Pad * S;
             if (Title != null)
@@ -83,8 +87,12 @@ namespace NexusPen
                     if (hv && e.Click != null) using (SolidBrush b = new SolidBrush(Color.FromArgb(Math.Min(255, t.Hover.A * 5 / 4), t.Hover))) using (GraphicsPath gp = Svg.RoundRect(item.R, 9 * S)) g.FillPath(b, gp);
                     float cs = 17 * S;
                     RectangleF ir = new RectangleF(item.R.X + TextPad * S - 3 * S, item.R.Y + (item.R.Height - cs) / 2, cs, cs);
-                    if (e.HasCheck && e.Check) Icons.Draw(g, "vink", ir, cs, t.Accent, 2.2f);
-                    else if (e.Icon != null) Icons.Draw(g, e.Icon, ir, cs, t.Muted, 1.9f);
+                    if (e.Icon != null)
+                    {
+                        Icons.Draw(g, e.Icon, ir, cs, e.HasCheck && e.Check ? t.Accent : t.Muted, 1.9f);
+                        if (e.HasCheck && e.Check) Icons.Draw(g, "vink", new RectangleF(item.R.Right - TextPad * S - cs + 4 * S, ir.Y, cs, cs), cs * 0.9f, t.Accent, 2.2f);
+                    }
+                    else if (e.HasCheck && e.Check) Icons.Draw(g, "vink", ir, cs, t.Accent, 2.2f);
                     if (e.Font != null)
                     {
                         Letters.Draw(g, e.Text, new RectangleF(tx, item.R.Y, item.R.Right - tx - TextPad * S, item.R.Height), t.Text, e.Font, 15 * S, 400, StringAlignment.Near);

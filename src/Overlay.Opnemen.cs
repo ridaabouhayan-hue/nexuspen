@@ -61,6 +61,7 @@ namespace NexusPen
 
         // Kiezen wat er wordt opgenomen: dit scherm meteen, een venster of een stuk eerst aanwijzen
         Point recordWindowOffset;
+        public bool InkOutOfCapture { get { return inkExcluded; } }   // voor het glas: dan leggen we de tekening er zelf in
         bool inkExcluded;   // de tekenlaag staat tijdens de opname buiten de opname van Windows (we leggen hem er zelf in)
 
         // na de opname: de tekenlaag weer gewoon zichtbaar voor schermdelen en opnames

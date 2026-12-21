@@ -23,6 +23,8 @@ namespace NexusPen
         static extern IntPtr CreateWindowEx(int ex, string cls, string name, int style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
         [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr hwnd, int key, byte alpha, int flags);
         [DllImport("user32.dll")] static extern bool InvalidateRect(IntPtr hwnd, IntPtr rect, bool erase);
+        [DllImport("user32.dll")] static extern bool UpdateWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
         [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr hwnd, IntPtr rgn, bool redraw);
         [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
         [DllImport("gdi32.dll")] static extern IntPtr CreateEllipticRgn(int x1, int y1, int x2, int y2);
@@ -183,13 +185,22 @@ namespace NexusPen
             return new PointF(lastSrc.Left + (screen.X - Left - Border) * kx, lastSrc.Top + (screen.Y - Top - Border) * ky);
         }
 
+        // Met je muis mee, meteen (vanuit de tekenlaag bij elke muisbeweging, niet pas bij de volgende tik van de klok)
+        public void FollowNow() { if (follow) Step(); }
+
         void Step()
         {
             if (mag == IntPtr.Zero || !Visible) return;
+            bool moved = false;
             if (follow)
             {
                 Point m = Control.MousePosition;
-                if (m != source) { source = m; Location = new Point(m.X - Width / 2, m.Y - Height / 2); }
+                if (m != source)
+                {
+                    source = m; moved = true;
+                    // het glas verplaatsen zonder dat Windows het eerst los tekent: glas en inhoud gaan samen
+                    SetWindowPos(Handle, IntPtr.Zero, m.X - Width / 2, m.Y - Height / 2, 0, 0, 0x0001 | 0x0004 | 0x0010 | 0x0008);   // NOSIZE, NOZORDER, NOACTIVATE, NOREDRAW
+                }
             }
             int iw = Width - Border * 2, ih = Height - Border * 2;
             int sw = (int)(iw / zoom), sh = (int)(ih / zoom);
@@ -200,7 +211,8 @@ namespace NexusPen
             try
             {
                 if (r.Left != lastSrc.Left || r.Top != lastSrc.Top || r.Right != lastSrc.Right || r.Bottom != lastSrc.Bottom) { MagSetWindowSource(mag, r); lastSrc = r; }
-                InvalidateRect(mag, IntPtr.Zero, true);   // ook als er niets verschuift: nieuwe inkt eronder laten zien
+                InvalidateRect(mag, IntPtr.Zero, false);   // ook als er niets verschuift: nieuwe inkt eronder laten zien
+                if (moved) UpdateWindow(mag);              // verschoven: meteen tekenen, in hetzelfde beeldje als het glas
             }
             catch { }
         }

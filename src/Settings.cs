@@ -87,6 +87,7 @@ namespace NexusPen
         public float BarZoom = 1f;              // eigen grootte van de werkbalk (Grootte aanpassen via het logo)
         public int LastBoard = 1;               // het bord van de vorige keer (1 wit, 2 krijtbord, 3 zwart)
         public int BoardOpenAs = 0;             // bordknop opent: 0 zoals de vorige keer, anders 1 wit, 2 krijtbord, 3 zwart
+        public int SettingsW, SettingsH;        // maat van het instellingenvenster (bij 100%); 0 = gewone maat
         public bool BoardShared = true;         // bord en scherm een tekening: wat je schrijft blijft staan als het bord aan of uit gaat
         public bool BoardClearOnClose;          // bij sluiten van het bord: wat erop staat wissen (anders bewaren)
         public bool LoupeDraw = true;           // in een vastgezet vergrootglas tekenen = tekenen op de plek die het vergroot

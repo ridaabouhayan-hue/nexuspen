@@ -220,8 +220,9 @@ namespace NexusPen
         {
             base.OnMouseMove(e);
             if (!DrawMode || RealMouseInSelfTest) return;
+            if (followLoupe != null && !followLoupe.IsDisposed) followLoupe.FollowNow();   // het vergrootglas gaat direct mee (soepel, ook langzaam)
             // naar een scherm met een andere schaal: de stempelcursor in de goede grootte
-            if (CurrentTool == Tool.Stamp) { float sc = ScreenScale; if (Math.Abs(sc - lastCursorScale) > 0.01f) { lastCursorScale = sc; UpdateCursor(); } }
+            if (CurrentTool == Tool.Stamp || CurrentTool == Tool.Pixel) { float sc = ScreenScale; if (Math.Abs(sc - lastCursorScale) > 0.01f) { lastCursorScale = sc; UpdateCursor(); } }
             if (typing != null && TextMouseMove(e)) return;
             if (inputAt < 0) inputAt = Perf.Now;
             // het glas is intussen dicht, verschoven of anders ingezoomd: hier stoppen (anders een lange streep dwars over het scherm)

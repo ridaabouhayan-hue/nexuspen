@@ -57,7 +57,10 @@ namespace NexusPen
             // past altijd op het scherm, ook op een kleine laptop
             float fit = Math.Min((wa.Width - 40) / 1040f, (wa.Height - 40) / 700f);
             if (fit < S) S = Math.Max(0.75f, fit);
-            ClientSize = new Size((int)(1040 * S), (int)(700 * S));
+            // je eigen maat van de vorige keer (zolang die op dit scherm past)
+            int ww = o.Cfg.SettingsW >= MinW ? o.Cfg.SettingsW : 1040, hh = o.Cfg.SettingsH >= MinH ? o.Cfg.SettingsH : 700;
+            ClientSize = new Size((int)Math.Min(ww * S, wa.Width - 20), (int)Math.Min(hh * S, wa.Height - 20));
+            MinimumSize = new Size((int)(MinW * S), (int)(MinH * S));
             Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + (wa.Height - Height) / 2);
             try { Theme t = ov.Theme; Icon = Logo.MakeIcon(32, t.Accent, Logo.LetterColor(t.Accent, t.OnAccent)); } catch { }
             using (GraphicsPath gp = Svg.RoundRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), 14 * S)) Region = new Region(gp);
@@ -65,6 +68,53 @@ namespace NexusPen
             L.Changed += LangChanged;
             FormClosed += delegate { L.Changed -= LangChanged; };
         }
+
+        // kleinste maat (bij 100%): smaller past de inhoud van de pagina's niet meer goed
+        public const int MinW = 900, MinH = 520;
+
+        // voor de zelftest: zo klein mogelijk, en de lijst links helemaal naar beneden; geeft terug of de onderste pagina te zien is
+        public bool SmallestForTest(bool navToEnd)
+        {
+            ClientSize = MinimumSize;
+            BuildItems();
+            if (navToEnd) { navScroll = MaxNavScroll; BuildItems(); }
+            Invalidate(); Update();
+            RectangleF last = items[Math.Min(fixedItems, items.Count) - 1].R;
+            return last.Bottom <= ClientSize.Height - 2 && last.Y >= NavTop;
+        }
+
+        // groter en kleiner maken: aan de randen en hoeken slepen (het venster heeft geen gewone rand van Windows)
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_NCHITTEST = 0x84;
+            if (m.Msg == WM_NCHITTEST)
+            {
+                base.WndProc(ref m);
+                Point p = PointToClient(new Point(unchecked((short)(long)m.LParam), unchecked((short)((long)m.LParam >> 16))));
+                int g = (int)Math.Max(4, 5 * S);   // smal: het schuifbalkje rechts blijft gewoon te pakken
+                bool l = p.X < g, r = p.X >= ClientSize.Width - g, t = p.Y < g, b = p.Y >= ClientSize.Height - g;
+                if (t && l) m.Result = (IntPtr)13; else if (t && r) m.Result = (IntPtr)14;
+                else if (b && l) m.Result = (IntPtr)16; else if (b && r) m.Result = (IntPtr)17;
+                else if (l) m.Result = (IntPtr)10; else if (r) m.Result = (IntPtr)11;
+                else if (t) m.Result = (IntPtr)12; else if (b) m.Result = (IntPtr)15;
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (!IsHandleCreated || WindowState == FormWindowState.Minimized || ClientSize.Width < 200 || ClientSize.Height < 200) return;
+            if (!dwmCorners) using (GraphicsPath gp = Svg.RoundRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), 14 * S)) Region = new Region(gp);
+            BuildItems(); Invalidate();
+            // onthouden (bij 100%), even later bewaren
+            ov.Cfg.SettingsW = (int)(ClientSize.Width / S); ov.Cfg.SettingsH = (int)(ClientSize.Height / S);
+            sizeSaveAt = DateTime.Now;
+            if (sizeSave == null) { sizeSave = new System.Windows.Forms.Timer(); sizeSave.Interval = 600; sizeSave.Tick += delegate { if ((DateTime.Now - sizeSaveAt).TotalMilliseconds > 500) { sizeSave.Stop(); ov.Cfg.Save(); } }; }
+            sizeSave.Start();
+        }
+        System.Windows.Forms.Timer sizeSave; DateTime sizeSaveAt;
 
         void LangChanged() { if (IsDisposed) return; Text = L.T("NexusPen instellingen"); BuildItems(); Invalidate(); }
 
@@ -164,7 +214,7 @@ namespace NexusPen
                 // Windows tekent tekst altijd dekkend: doorzichtige kleur zelf mengen met de achtergrond
                 c = Mix(bg, c);
             }
-            TextFormatFlags fl = TextFormatFlags.NoPrefix;
+            TextFormatFlags fl = TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping;   // ook tekst blijft binnen zijn vak (de lijst links kan scrollen)
             if (L.RightToLeft) fl |= TextFormatFlags.RightToLeft;   // Arabisch: de woorden in de goede volgorde
             fl |= align == StringAlignment.Center ? TextFormatFlags.HorizontalCenter : align == StringAlignment.Far ? TextFormatFlags.Right : TextFormatFlags.Left;
             if (wrap) fl |= TextFormatFlags.WordBreak | TextFormatFlags.Top | TextFormatFlags.EndEllipsis;
@@ -223,8 +273,20 @@ namespace NexusPen
         {
             base.OnMouseWheel(e);
             if (dragActive || pressed != null) return;
+            // boven de lijst links: die lijst scrollen (als hij niet in het venster past)
+            if (e.X < 236 * S && MaxNavScroll > 0)
+            {
+                float v = Math.Max(0, Math.Min(MaxNavScroll, navScroll - e.Delta / 120f * 56 * S));
+                if (Math.Abs(v - navScroll) > 0.5f) { navScroll = v; BuildItems(); Invalidate(); }
+                return;
+            }
             ScrollTo(scroll - e.Delta / 120f * 56 * S);
         }
+
+        // de lijst links (de pagina's): eigen scroll als het venster te laag is
+        float navScroll, navEnd;
+        float NavTop { get { return 56 * S; } }
+        float MaxNavScroll { get { return Math.Max(0, navEnd + 12 * S - ClientSize.Height); } }
 
         // Tijdens het slepen bij de boven- of onderkant: de pagina schuift mee (een lange staande balk past niet altijd in beeld)
         System.Windows.Forms.Timer dragScroll;
@@ -427,7 +489,7 @@ namespace NexusPen
                 Icons.Draw(g, "kruis", it.R, 18 * S, T.Icon, 2f);
             });
             // zijbalk: overal 12 ruimte links en rechts, regels van 34 hoog, een streepje tussen de groepen
-            float ny = 62 * S;
+            float ny = 62 * S - navScroll;   // de lijst links kan zelf scrollen (een klein venster)
             navSeps.Clear();
             for (int i = 0; i < PageIds.Length; i++)
             {
@@ -445,6 +507,8 @@ namespace NexusPen
                 ny += 36 * S;
                 if (Array.IndexOf(GroupEnds, PageIds[idx]) >= 0) { navSeps.Add(ny + 3 * S); ny += 8 * S; }
             }
+            navEnd = ny + navScroll;
+            if (navScroll > MaxNavScroll + 0.5f) { navScroll = MaxNavScroll; BuildItems(); return; }
             contentX = navW + 30 * S; contentW = W0 - contentX - 30 * S; contentTop = 22 * S - scroll;
             fixedItems = items.Count; contentEnd = 0; buildingContent = true;
             try { BuildPage(); } finally { buildingContent = false; }
@@ -661,25 +725,28 @@ namespace NexusPen
                 {
                     if (mode != 0)
                     {
-                        // wazig: het stukje erachter heel klein maken en weer groot tekenen
-                        RectangleF src = new RectangleF(bar.X - r.X, bar.Y - r.Y, bar.Width, bar.Height);
-                        int sw = Math.Max(2, (int)(src.Width / 7)), sh = Math.Max(2, (int)(src.Height / 7));
-                        using (Bitmap tiny = new Bitmap(sw, sh, PixelFormat.Format32bppPArgb))
+                        // zoals de echte balk: wat erachter staat wazig (bij mica: het hele plaatje heel wazig, als bureaubladachtergrond)
+                        // het voorbeeld is klein: het waas schaalt mee met een balk van ongeveer 48 punten hoog
+                        float k = bar.Height / (48 * S);
+                        int factor = Math.Max(1, (int)Math.Round(Glas.BlurFactor(mode, Cfg.GlassStrength, S) * k));
+                        using (Bitmap soft = Glas.Blur(scene, factor, Glas.ColorBoost(mode, Cfg.GlassStrength)))
                         {
-                            using (Graphics tg = Graphics.FromImage(tiny)) { tg.InterpolationMode = InterpolationMode.HighQualityBilinear; tg.DrawImage(scene, new Rectangle(0, 0, sw, sh), src, GraphicsUnit.Pixel); }
                             GraphicsState bs = g.Save();
                             g.SetClip(bp, CombineMode.Intersect);
-                            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                            g.DrawImage(tiny, RectangleF.Inflate(bar, bar.Height * 0.3f, bar.Height * 0.3f));
+                            using (ImageAttributes ia = new ImageAttributes())
+                            {
+                                ia.SetColorMatrix(Glas.Tone(mode, Cfg.GlassStrength, t.IsLight));
+                                g.DrawImage(soft, new Rectangle((int)r.X, (int)r.Y, soft.Width, soft.Height), 0, 0, soft.Width, soft.Height, GraphicsUnit.Pixel, ia);
+                            }
                             g.Restore(bs);
                         }
                     }
                     int a = mode == 0 ? 255 : BarForm.GlassAlpha(mode, Cfg.GlassStrength, t.IsLight);
                     using (SolidBrush b = new SolidBrush(Color.FromArgb(a, t.Bar))) g.FillPath(b, bp);
                     if (mode == 2)
-                        using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(bar.X, bar.Y, bar.Width, bar.Height / 2 + 1), Color.FromArgb(60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                        using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(bar.X, bar.Y, bar.Width, bar.Height / 2 + 1), Color.FromArgb(t.IsLight ? 90 : 60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
                         { GraphicsState bs = g.Save(); g.SetClip(bp, CombineMode.Intersect); g.FillRectangle(lb, bar.X, bar.Y, bar.Width, bar.Height / 2); g.Restore(bs); }
-                    Color edge = mode == 0 ? t.Border : (t.IsLight ? Color.FromArgb(60, 0, 0, 0) : Color.FromArgb(mode == 2 ? 90 : 46, 255, 255, 255));
+                    Color edge = mode == 0 ? t.Border : (t.IsLight ? Color.FromArgb(70, 0, 0, 0) : Color.FromArgb(mode == 2 ? 90 : 60, 255, 255, 255));
                     using (Pen p = new Pen(edge, 1)) g.DrawPath(p, bp);
                     // logo en een paar knoppen
                     float cell = bar.Height * 0.62f, cy = bar.Y + (bar.Height - cell) / 2, bx = bar.X + bar.Height * 0.2f;
@@ -730,14 +797,17 @@ namespace NexusPen
             float[] mm = metrics(ts);
             int extrasCount = 0; foreach (string k in Toolbar.Catalog) if (k != "|" && !layout.Contains(k)) extrasCount++;
             int totalK = 0; foreach (string k in layout) if (k != "|") totalK++;
-            bool moreAtAll = extrasCount > 0 || (c.ShortenAt > 0 && c.ShortenAt < totalK);
+            int lim0 = c.ShortenAt <= 0 || c.ShortenAt >= totalK ? totalK : c.ShortenAt, pc0 = 0; bool over0 = false;
+            foreach (string k in layout) { if (k == "|") continue; if (pc0 >= lim0 && k != "instellingen") over0 = true; else pc0++; }
+            bool moreAtAll = extrasCount > 0 || over0;   // net als de echte balk
             int quickCells = c.QuickStyle == 0 ? (Math.Max(1, c.QuickColors) + 3) / 4 : Math.Max(1, (int)Math.Ceiling(Math.Max(1, c.QuickColors) * 0.6f));
             // hoe lang wordt hij? (liggend en te breed voor deze pagina: dan iets kleiner, verder precies zo)
             Func<float[], float> lengthOf = delegate(float[] q)
             {
                 float len = q[3] + q[5] + q[6];
                 foreach (string k in layout) len += k == "|" ? q[6] : ((vert ? q[1] : q[0]) + q[2]) * (k == "snel" ? quickCells : 1);
-                return len + (moreAtAll ? q[6] + (vert ? q[1] : q[0]) + q[2] : 0) + 12 * (q[0] / bw0) + q[3];
+                bool mid = layout.Contains("weg") || layout.Contains("afsluiten") || layout.Contains("instellingen");
+                return len + (moreAtAll ? q[6] * (mid ? 2 : 1) + (vert ? q[1] : q[0]) + q[2] : 0) + 12 * (q[0] / bw0) + q[3];
             };
             float L0 = lengthOf(mm);
             if (!vert && L0 > contentW - 24 * S) { ts *= (contentW - 24 * S) / L0; mm = metrics(ts); }
@@ -759,21 +829,32 @@ namespace NexusPen
             List<RectangleF> slots = new List<RectangleF>();
             bool[] cut = new bool[layout.Count];
             int placedK = 0, firstCut = -1;
+            RectangleF moreSep = RectangleF.Empty, moreSep2 = RectangleF.Empty, moreR = RectangleF.Empty;
             for (int i = 0; i < layout.Count; i++)
             {
                 string k = layout[i];
                 if (k == "|") { slots.Add(along(pos0, sepLenP)); pos0 += sepLenP; continue; }
                 if (placedK >= limit && k != "instellingen") { cut[i] = true; if (firstCut < 0) firstCut = i; }
-                else placedK++;
+                else
+                {
+                    // de drie puntjes staan, net als in de echte balk, voor Wegschuiven, Afsluiten en Instellingen
+                    if (moreAtAll && moreR.IsEmpty && (k == "weg" || k == "afsluiten" || k == "instellingen"))
+                    {
+                        bool sepBefore = i > 0 && layout[i - 1] == "|";   // er staat al een streepje: niet nog een
+                        if (!sepBefore) { moreSep = along(pos0, sepLenP); pos0 += sepLenP; }
+                        moreR = along(pos0, vert ? bhP : bwP); pos0 += (vert ? bhP : bwP) + gapP;
+                        moreSep2 = along(pos0, sepLenP); pos0 += sepLenP;
+                    }
+                    placedK++;
+                }
                 float len = (vert ? bhP : bwP) * (k == "snel" ? quickCells : 1) + (k == "snel" ? gapP * (quickCells - 1) : 0);
                 slots.Add(along(pos0, len)); pos0 += len + gapP;
             }
-            RectangleF moreSep = along(pos0, sepLenP), moreR = RectangleF.Empty;
-            if (moreAtAll) { pos0 += sepLenP; moreR = along(pos0, vert ? bhP : bwP); pos0 += (vert ? bhP : bwP) + gapP; }
+            if (moreAtAll && moreR.IsEmpty) { moreSep = along(pos0, sepLenP); pos0 += sepLenP; moreR = along(pos0, vert ? bhP : bwP); pos0 += (vert ? bhP : bwP) + gapP; }
             RectangleF handleR = along(pos0, 12 * (bwP / bw0));
             barArea = RectangleF.Inflate(strip, vert ? 30 * S : 10 * S, vert ? 10 * S : 30 * S);
             barSlots = slots;
-            float radiusP = (c.Square ? 6 : 14) * (bwP / bw0);
+            float radiusP = (c.Square ? 6 : 14) * (bwP / bw0);   // zoals de echte balk
             float iconP = (c.SizeIndex == 0 ? 18 : c.SizeIndex == 2 ? 24 : 20) * (bwP / bw0);
             bool moreShown = firstCut >= 0 || extrasCount > 0;
             // de balk zelf: achtergrond, logo, streepjes, de drie puntjes en het randje (zoals de echte)
@@ -786,7 +867,12 @@ namespace NexusPen
                 float ls = (float)Math.Round(bwP * 26f / 38f);
                 Logo.Draw(g, new RectangleF(logoR.X + (logoR.Width - ls) / 2, logoR.Y + (logoR.Height - ls) / 2, ls, ls), t.Accent, Logo.LetterColor(t.Accent, t.OnAccent));
                 PaintBarSep(g, firstSep, vert, bwP / bw0);
-                if (moreShown) { PaintBarSep(g, moreSep, vert, bwP / bw0); Icons.Draw(g, vert ? "puntjesstaand" : "puntjes", moreR, iconP, t.Icon, t.Thick ? 2.4f : 2f); }
+                if (moreShown && !moreR.IsEmpty)
+                {
+                    if (!moreSep.IsEmpty) PaintBarSep(g, moreSep, vert, bwP / bw0);
+                    if (!moreSep2.IsEmpty) PaintBarSep(g, moreSep2, vert, bwP / bw0);
+                    Icons.Draw(g, vert ? "puntjesstaand" : "puntjes", moreR, iconP, t.Icon, t.Thick ? 2.4f : 2f);
+                }
                 RectangleF hr = handleR;
                 using (SolidBrush b = new SolidBrush(firstCut >= 0 ? t.Accent : t.Muted))
                 {
@@ -1238,8 +1324,14 @@ namespace NexusPen
                     if (on) RoundLine(g, RectangleF.Inflate(it.R, -1 * S, -1 * S), t.Accent, 2, 10);
                     Txt(g, fn + (fn == "Andika" ? "  ·  " + L.T("Aanbevolen") : ""), new RectangleF(it.R.X + 12 * S, it.R.Y + 8 * S, it.R.Width - 20 * S, 18 * S), t.Text, 13, true, StringAlignment.Near, false);
                     Txt(g, L.T(FontDescs[idx]), new RectangleF(it.R.X + 12 * S, it.R.Y + 27 * S, it.R.Width - 20 * S, 16 * S), t.Muted, 11, false, StringAlignment.Near, false);
-                    using (Font f = Fonts.Make(fn, 20 * S, FontStyle.Bold)) using (SolidBrush b = new SolidBrush(t.Text))
-                        g.DrawString(L.T("Ik ga met de trein."), f, b, it.R.X + 10 * S, it.R.Y + 46 * S);
+                    // de voorbeeldzin past altijd in het kaartje (bij een smal venster iets kleiner)
+                    string sample = L.T("Ik ga met de trein.");
+                    float fs = 20 * S;
+                    using (Font f0 = Fonts.Make(fn, fs, FontStyle.Bold)) { float tw = g.MeasureString(sample, f0).Width; if (tw > it.R.Width - 20 * S) fs = Math.Max(10 * S, fs * (it.R.Width - 20 * S) / tw); }
+                    GraphicsState cs0 = g.Save(); g.IntersectClip(it.R);
+                    using (Font f = Fonts.Make(fn, fs, FontStyle.Bold)) using (SolidBrush b = new SolidBrush(t.Text))
+                        g.DrawString(sample, f, b, it.R.X + 10 * S, it.R.Y + 46 * S + (20 * S - fs) * 0.6f);
+                    g.Restore(cs0);
                 });
             }
             y += ((shown + 2) / 3) * (ch + 10 * S) + 10 * S;
@@ -1537,9 +1629,13 @@ namespace NexusPen
             // naar een andere computer: een bestandje met je instellingen
             y = Section(y, L.T("Naar een andere computer"));
             bx = contentX;
-            bx += Button(bx, y, L.T("Instellingen exporteren"), "aftekenen", delegate { ExportSettings(); }, false) + 10 * S;
-            bx += Button(bx, y, L.T("Instellingen importeren"), "map", delegate { ImportSettings(); }, false) + 10 * S;
-            Button(bx, y, L.T("Tekeningen en instellingen"), "map", delegate { OpenFolder(StrokeStore.Dir); }, false);
+            // past een knop niet meer naast de vorige (smal venster), dan op een nieuwe regel
+            float by2 = y;
+            Func<string, float> fitX = delegate(string label) { float w = Measure(label, 13, true) + 50 * S; if (bx > contentX && bx + w > contentX + contentW) { bx = contentX; by2 += 46 * S; } return bx; };
+            bx = fitX(L.T("Instellingen exporteren")); bx += Button(bx, by2, L.T("Instellingen exporteren"), "aftekenen", delegate { ExportSettings(); }, false) + 10 * S;
+            bx = fitX(L.T("Instellingen importeren")); bx += Button(bx, by2, L.T("Instellingen importeren"), "map", delegate { ImportSettings(); }, false) + 10 * S;
+            bx = fitX(L.T("Tekeningen en instellingen")); Button(bx, by2, L.T("Tekeningen en instellingen"), "map", delegate { OpenFolder(StrokeStore.Dir); }, false);
+            Mark(by2 + 50 * S);
         }
 
         void ChooseShotFolder()
@@ -1769,6 +1865,8 @@ namespace NexusPen
                 try { string f = Usage.Export(); Notice(L.T("Klaar: het bestand staat op je bureaublad.")); try { Process.Start(Explorer, "/select,\"" + f + "\""); } catch { } }
                 catch (Exception ex) { Log.Error("Gebruik exporteren", ex); Notice(L.T("Exporteren is niet gelukt.")); }
             }, true) + 8 * S;
+            if (bx + Measure(L.T("Wissen"), 13, true) + 50 * S > rx + rw) { bx = rx; by += 46 * S; }   // smal venster: op een nieuwe regel
+            Mark(by + 50 * S);
             Button(bx, by, L.T("Wissen"), "prullenbak", delegate
             {
                 if (MessageBox.Show(this, L.T("Alle bijgehouden gebruiksgegevens wissen?"), "NexusPen", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) { Usage.Clear(); BuildItems(); Invalidate(); }
@@ -2007,7 +2105,19 @@ namespace NexusPen
             }
             Logo.Draw(g, new RectangleF(22 * S, 18 * S, 28 * S, 28 * S), t.Accent, Logo.LetterColor(t.Accent, t.OnAccent));
             Txt(g, L.T("Instellingen"), new RectangleF(58 * S, 16 * S, navW - 64 * S, 32 * S), t.Text, 16, true, StringAlignment.Near, false);
+            // de lijst links: onder de kop, en alleen zover het venster gaat (hij kan scrollen)
+            GraphicsState ns = g.Save();
+            g.SetClip(new RectangleF(0, NavTop, navW, H0 - NavTop - 2));
             using (SolidBrush b = new SolidBrush(t.Sep)) foreach (float sy in navSeps) g.FillRectangle(b, 24 * S, (float)Math.Round(sy), navW - 48 * S, Math.Max(1, (float)Math.Round(S)));
+            for (int i = 1; i < fixedItems && i < items.Count; i++) items[i].Paint(g, items[i], items[i] == hover && !dragActive);
+            if (MaxNavScroll > 0)
+            {
+                // dun schuifbalkje, zodat je ziet dat er meer is
+                float vh = H0 - NavTop, total = navEnd + 12 * S - NavTop;
+                float th = Math.Max(30 * S, vh * vh / Math.Max(vh, total)), ty = NavTop + (vh - th) * (navScroll / MaxNavScroll);
+                RoundFill(g, new RectangleF(navW - 7 * S, ty + 4 * S, 3 * S, th - 8 * S), T.IsLight ? Color.FromArgb(70, 0, 0, 0) : Color.FromArgb(70, 255, 255, 255), 2);
+            }
+            g.Restore(ns);
             // de pagina zelf (kan scrollen): alleen binnen het vak rechts van de zijbalk
             float edge = dwmCorners ? 0 : Math.Max(1, (float)Math.Round((t.Thick ? 2 : 1) * S));
             RectangleF view = new RectangleF(navW + 1, edge, W0 - navW - 1 - edge, H0 - edge * 2);
@@ -2024,7 +2134,7 @@ namespace NexusPen
                 Txt(g, L.T(PageNames[page]), new RectangleF(navW + 30 * S, 0, W0 - navW - 110 * S, bandH), t.Text, 16, true, StringAlignment.Near, false);
             }
             g.Restore(gs);
-            for (int i = 0; i < fixedItems && i < items.Count; i++) items[i].Paint(g, items[i], items[i] == hover && !dragActive);
+            if (fixedItems > 0 && items.Count > 0) items[0].Paint(g, items[0], items[0] == hover && !dragActive);   // het kruisje (de lijst links is hierboven al getekend)
             // dun schuifbalkje rechts als de pagina langer is dan het venster
             RectangleF sb = ScrollBarRect();
             if (!sb.IsEmpty)
@@ -2086,7 +2196,8 @@ namespace NexusPen
         // eerst de zijbalk en het kruisje (die liggen bovenop), dan de pagina (alleen wat te zien is)
         Item ItemAt(Point p)
         {
-            for (int i = Math.Min(fixedItems, items.Count) - 1; i >= 0; i--) if (!items[i].Inert && items[i].R.Contains(p)) return items[i];
+            for (int i = Math.Min(fixedItems, items.Count) - 1; i >= 0; i--)
+                if (!items[i].Inert && items[i].R.Contains(p) && (i == 0 || (p.Y >= NavTop && p.Y < ClientSize.Height - 2))) return items[i];   // de lijst links: niet onder de kop
             if (p.X <= 236 * S) return null;
             if (scroll > 1 && p.Y < 60 * S) return null;   // onder de vaste kop: niets klikbaar
             for (int i = items.Count - 1; i >= fixedItems; i--) if (!items[i].Inert && items[i].R.Contains(p)) return items[i];
