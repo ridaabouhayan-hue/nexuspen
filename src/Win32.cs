@@ -71,6 +71,7 @@ namespace NexusPen
         [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr hDC, IntPtr hObject);
         [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr hObject);
         [DllImport("gdi32.dll")] public static extern bool GdiFlush();
+        [DllImport("gdi32.dll")] public static extern int GetPixel(IntPtr hdc, int x, int y);
         [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool redraw);
 
         // Glas: Windows maakt wat achter het venster ligt wazig (Windows 10 en 11). Niet officieel beschreven, maar al jaren

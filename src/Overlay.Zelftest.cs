@@ -449,7 +449,8 @@ namespace NexusPen
                                             sb.Save(Path.Combine(shots, "29-opnemen-kiezen.png"), ImageFormat.Png);
                                         }
                                         bool shown = sh.Visible && !sh.IsDisposed;
-                                        Console.WriteLine("Opnemen kiezen: in beeld " + shown);
+                                        IntPtr sdc = W.GetDC(IntPtr.Zero); int px = W.GetPixel(sdc, ps0.X + 60, ps0.Y + 700); W.ReleaseDC(IntPtr.Zero, sdc);
+                                        Console.WriteLine("Opnemen kiezen: in beeld " + shown + ", getekend " + sh.Updates + " keer, fout " + sh.LastError + ", stijl " + W.GetWindowLong(sh.Handle, -20).ToString("X") + ", maat " + sh.Bounds + ", pixel " + px.ToString("X6"));
                                         if (!shown) { Program.SelfTestErrors++; Console.Error.WriteLine("Opnemen kiezen sluit vanzelf"); }
                                         sh.Close(); recordShade = null;
                                     }

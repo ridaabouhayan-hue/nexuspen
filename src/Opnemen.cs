@@ -178,7 +178,12 @@ namespace NexusPen
             W.SIZE size = new W.SIZE(vs.Width, vs.Height);
             W.BLENDFUNCTION bf = new W.BLENDFUNCTION(); bf.SourceConstantAlpha = 255; bf.AlphaFormat = 1;
             bool ok = !all && W.UpdateLayeredDirty(Handle, dst, size, memDC, bf, dirty);
-            if (!ok) W.UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref size, memDC, ref src, 0, ref bf, W.ULW_ALPHA);
+            if (!ok)
+            {
+                ok = W.UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref size, memDC, ref src, 0, ref bf, W.ULW_ALPHA);
+                if (!ok) { LastError = System.Runtime.InteropServices.Marshal.GetLastWin32Error(); Log.Info("Opnemen kiezen: tekenen lukt niet (" + LastError + ")"); }
+            }
+            Updates++;
         }
 
         // Waar het kader, de hoekjes en de balk komen (vensterpunten), ruim genomen
@@ -304,6 +309,8 @@ namespace NexusPen
             if (sel.Width < 40 || sel.Height < 40) sel = Rectangle.Empty;   // een klikje is geen stuk
             Redraw(false);
         }
+
+        public int LastError, Updates;   // voor de zelftest
 
         // voor de zelftest: alvast een stuk gekozen
         public void PresetForTest(Rectangle r) { sel = r; Redraw(true); }
