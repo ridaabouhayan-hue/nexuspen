@@ -247,6 +247,12 @@ namespace NexusPen
         {
             Overlay o = ov;
             Start(L.T("Gum"));
+            // hele lijn weg, of alleen het stukje dat de gum raakt
+            Chip(L.T("Hele lijn"), null, Color.Empty, L.T("Hele lijn: alles wat de gum raakt gaat in een keer weg"), delegate { return o.Cfg.EraserMode == 0; },
+                delegate { o.SetEraserMode(0); Invalidate(); });
+            Chip(L.T("Stukje"), null, Color.Empty, L.T("Stukje: alleen wat de gum raakt gaat weg, de rest blijft staan"), delegate { return o.Cfg.EraserMode == 1; },
+                delegate { o.SetEraserMode(1); Invalidate(); });
+            Sep();
             string[] names = { L.T("Klein"), L.T("Normaal"), L.T("Groot"), L.T("Extra groot") };
             float[] dots = { 6, 10, 15, 21 };
             for (int i = 0; i < Widths.Length; i++)

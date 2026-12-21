@@ -239,7 +239,9 @@ namespace NexusPen
         {
             if (s.Tool == Tool.Text)
             {
+                float f0 = f;
                 s.FontSize = Math.Max(8, Math.Min(400, s.FontSize * f));
+                Render.ScaleHoles(s, f0, about);
                 PointF p = s.Pts[0];
                 s.Pts[0] = new PointF(about.X + (p.X - about.X) * f, about.Y + (p.Y - about.Y) * f);
                 return;
@@ -248,6 +250,7 @@ namespace NexusPen
             {
                 float z = s.FontSize > 0 ? s.FontSize : Render.StampSize(s.Width);
                 s.FontSize = Math.Max(10, Math.Min(400, z * f));
+                if (s.Pts.Count > 0) Render.ScaleHoles(s, f, s.Pts[0]);   // een stempel wordt groter rond zijn eigen plek
                 return;
             }
             if (s.Tool == Tool.Image && s.Pts.Count >= 2)
@@ -263,6 +266,7 @@ namespace NexusPen
                 PointF p = s.Pts[i];
                 s.Pts[i] = new PointF(about.X + (p.X - about.X) * f, about.Y + (p.Y - about.Y) * f);
             }
+            Render.ScaleHoles(s, f, about);
         }
 
         public void ToggleOutlineSelected()

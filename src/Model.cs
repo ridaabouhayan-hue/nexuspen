@@ -34,6 +34,7 @@ namespace NexusPen
         public int OutlineColor = 0; // 0 zwart, 1 wit, 2 automatisch
         public int Style;            // 1 = krijtstreep, 2 = kalligrafiepen
         public List<float> Press;    // drukgevoeligheid per punt (0 tot 1), alleen bij een echte pen; anders leeg
+        public List<RectangleF> Holes;  // weggegumde stukjes van een vorm, tekst of stempel (rondjes); leeg = heel
 
         // onthouden vorm van een lijn met wisselende dikte (zie Render.FullVarPath)
         internal System.Drawing.Drawing2D.GraphicsPath VCache;
@@ -70,6 +71,7 @@ namespace NexusPen
             Stroke s = (Stroke)MemberwiseClone();
             s.Pts = new List<PointF>(Pts);
             if (Press != null) s.Press = new List<float>(Press);
+            if (Holes != null) s.Holes = new List<RectangleF>(Holes);
             s.VCache = null; s.vNode = null;   // de kopie maakt een eigen vorm (anders ruimt de een de vorm van de ander op)
             return s;
         }

@@ -302,7 +302,33 @@ static class Tests {
         Check(ImageStore.Get("../../geheim") == null && ImageStore.Get("bestaatniet123") == null, "Rare afbeeldingsnamen geven niets terug (geen bestanden buiten de map)");
       }
     }
-    // drukgevoeligheid en kalligrafie blijven bewaard (en oude bestanden zonder druk laden gewoon)
+    // gum die alleen wegveegt wat hij raakt: een lijn doorknippen, en gaatjes in vormen (bewaard, meeverplaatst, niet getekend)
+    {
+      var ln = new Stroke{Tool=Tool.Pen, Color=Color.Black, Width=4};
+      ln.Pts.Add(new PointF(0, 100)); ln.Pts.Add(new PointF(300, 100));
+      var parts = Render.CutStroke(ln, new PointF(150, 100), 20);
+      bool cutOk = parts.Count == 2 && parts[0].Pts[parts[0].Pts.Count - 1].X < 130 && parts[1].Pts[0].X > 170 && parts[0].Pts[0].X == 0 && parts[1].Pts[parts[1].Pts.Count - 1].X == 300;
+      Check(cutOk, "Gum knipt een lijn in twee stukken, het midden is weg (" + parts.Count + " stukken)");
+      Check(Render.CutStroke(ln, new PointF(300, 100), 20).Count == 1 && Render.CutStroke(ln, new PointF(150, 400), 20).Count == 1, "Gum aan het eind laat een stuk over, ernaast blijft de lijn heel");
+      var lp = new Stroke{Tool=Tool.Pen, Color=Color.Black, Width=4, Press=new List<float>{0.2f, 0.9f}};
+      lp.Pts.Add(new PointF(0, 0)); lp.Pts.Add(new PointF(200, 0));
+      var pp = Render.CutStroke(lp, new PointF(100, 0), 10);
+      Check(pp.Count == 2 && pp[0].Press != null && pp[0].Press.Count == pp[0].Pts.Count && pp[1].Press.Count == pp[1].Pts.Count, "Doorgeknipte lijn houdt zijn drukgevoeligheid per punt");
+      var bar = new Stroke{Tool=Tool.Line, Color=Color.FromArgb(255, 200, 0, 0), Width=20};
+      bar.Pts.Add(new PointF(10, 50)); bar.Pts.Add(new PointF(190, 50));
+      bar.Holes = new List<RectangleF>{ new RectangleF(85, 25, 30, 50) };
+      Check(!Render.Hit(bar, new PointF(100, 50), 1) && Render.Hit(bar, new PointF(40, 50), 1), "Een weggegumd stukje telt niet meer mee bij aanklikken");
+      using (var bb = new Bitmap(200, 100, PixelFormat.Format32bppArgb)) {
+        using (var g = Graphics.FromImage(bb)) { Render.Setup(g); Render.Draw(g, bar, 1f); }
+        Check(bb.GetPixel(100, 50).A == 0 && bb.GetPixel(40, 50).A > 200, "Een weggegumd stukje wordt niet getekend, de rest wel");
+      }
+      var bcl = bar.Clone(); Render.Move(bcl, 10, 0);
+      Check(bcl.Holes[0].X == 95 && bar.Holes[0].X == 85, "Gaatje schuift mee met de vorm, en een kopie is los van het origineel");
+      string hPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_gaatjes.dat");
+      StrokeStore.Save(new List<Stroke>{bar}, hPath); var hl = StrokeStore.Load(hPath);
+      Check(hl.Count == 1 && hl[0].Holes != null && hl[0].Holes.Count == 1 && Math.Abs(hl[0].Holes[0].Width - 30) < 0.2f, "Weggegumde stukjes blijven bewaard");
+    }
+        // drukgevoeligheid en kalligrafie blijven bewaard (en oude bestanden zonder druk laden gewoon)
     {
       var ps = new Stroke{Tool=Tool.Pen, Color=Color.Black, Width=4, Style=Stroke.Callig, Press=new List<float>{0.2f, 0.9f, 0.55f}};
       ps.Pts.Add(new PointF(1, 2)); ps.Pts.Add(new PointF(30, 40)); ps.Pts.Add(new PointF(60, 10));

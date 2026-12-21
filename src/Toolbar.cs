@@ -957,6 +957,9 @@ namespace NexusPen
                     return true;
                 case "gum":
                 {
+                    m.AddCheck(L.T("Hele lijn"), c.EraserMode == 0, delegate { o.SetEraserMode(0); });
+                    m.AddCheck(L.T("Stukje"), c.EraserMode == 1, delegate { o.SetEraserMode(1); });
+                    m.AddSeparator();
                     string[] names = { L.T("Klein"), L.T("Normaal"), L.T("Groot"), L.T("Extra groot") };
                     for (int i = 0; i < EraserPopup.Widths.Length; i++)
                     {

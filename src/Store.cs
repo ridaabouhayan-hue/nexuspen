@@ -101,6 +101,15 @@ namespace NexusPen
                 sb.Append('|');
                 if (st.Press != null && st.Press.Count == st.Pts.Count)
                     for (int i = 0; i < st.Press.Count; i++) { if (i > 0) sb.Append(' '); sb.Append(st.Press[i].ToString("0.##", C)); }
+                // weggegumde stukjes (rondjes): x,y,breedte,hoogte;...
+                sb.Append('|');
+                if (st.Holes != null)
+                    for (int i = 0; i < st.Holes.Count && i < 5000; i++)
+                    {
+                        RectangleF h = st.Holes[i];
+                        if (i > 0) sb.Append(';');
+                        sb.Append(h.X.ToString("0.#", C)).Append(',').Append(h.Y.ToString("0.#", C)).Append(',').Append(h.Width.ToString("0.#", C)).Append(',').Append(h.Height.ToString("0.#", C));
+                    }
                 sb.AppendLine();
             }
             string tmp = path + ".tmp";
@@ -162,6 +171,20 @@ namespace NexusPen
                         List<float> pr = new List<float>();
                         foreach (string v in f[11].Split(' ')) { float pv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, C, out pv) && Ok(pv)) pr.Add(Math.Max(0, Math.Min(1, pv))); }
                         if (pr.Count == st.Pts.Count) st.Press = pr;
+                    }
+                    if (f.Length > 12 && f[12].Length > 0)
+                    {
+                        List<RectangleF> hs = new List<RectangleF>();
+                        foreach (string hv in f[12].Split(';'))
+                        {
+                            string[] q = hv.Split(',');
+                            float hx, hy, hw, hh;
+                            if (q.Length == 4 && float.TryParse(q[0], System.Globalization.NumberStyles.Float, C, out hx) && float.TryParse(q[1], System.Globalization.NumberStyles.Float, C, out hy)
+                                && float.TryParse(q[2], System.Globalization.NumberStyles.Float, C, out hw) && float.TryParse(q[3], System.Globalization.NumberStyles.Float, C, out hh)
+                                && Ok(hx) && Ok(hy) && hw > 0 && hh > 0 && hw < 5000 && hh < 5000 && hs.Count < 5000)
+                                hs.Add(new RectangleF(hx, hy, hw, hh));
+                        }
+                        if (hs.Count > 0) st.Holes = hs;
                     }
                     if (st.Pts.Count > 0) list.Add(st);
                 }

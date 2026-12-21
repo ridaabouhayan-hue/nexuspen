@@ -102,6 +102,15 @@ namespace NexusPen
             return true;
         }
 
+        // gum: hele lijn (0) of alleen wat je raakt (1); kiest meteen de gum
+        public void SetEraserMode(int m)
+        {
+            Cfg.EraserMode = m == 1 ? 1 : 0; Cfg.Save();
+            SetTool(Tool.Eraser);
+            if (toolbar != null) toolbar.Refresh2();
+            Usage.Log("instelling", "gum", m == 1 ? "stukje" : "hele lijn");
+        }
+
         public void SelectAll()
         {
             if (!DrawMode || !StrokesVisible) return;
@@ -133,6 +142,7 @@ namespace NexusPen
                 PointF p = s.Pts[i];
                 s.Pts[i] = new PointF(about.X + (p.X - about.X) * f, about.Y + (p.Y - about.Y) * f);
             }
+            Render.ScaleHoles(s, f, about);
             if (s.Tool == Tool.Text) s.FontSize = Math.Max(4, Math.Min(800, s.FontSize * f));
             else if (s.Tool == Tool.Stamp) { float z = s.FontSize > 0 ? s.FontSize : Render.StampSize(s.Width); s.FontSize = Math.Max(6, Math.Min(800, z * f)); }
             else if (s.Tool != Tool.Image) s.Width = Math.Max(1, Math.Min(Settings.MaxWidth * 4, s.Width * f));

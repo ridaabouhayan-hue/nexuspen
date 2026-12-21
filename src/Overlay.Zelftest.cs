@@ -386,6 +386,23 @@ namespace NexusPen
                                         if (!red) { Program.SelfTestErrors++; Console.Error.WriteLine("Klikken laten zien werkt niet"); }
                                         clickRings.Clear(); Cfg.ClickRings = keepRings; RenderFrame();
                                     }
+                                    // gum "Stukje": een lijn wordt twee stukken, een rechthoek krijgt een gaatje, en Ongedaan maken zet alles terug
+                                    {
+                                        int keepMode = Cfg.EraserMode; Cfg.EraserMode = 1;
+                                        List<Stroke> keepE = new List<Stroke>(strokes);
+                                        Stroke el = new Stroke(); el.Tool = Tool.Pen; el.Color = Color.Red; el.Width = 4; el.Pts.Add(new PointF(200, 600)); el.Pts.Add(new PointF(600, 600));
+                                        Stroke er = new Stroke(); er.Tool = Tool.Rect; er.Color = Color.Blue; er.Width = 4; er.Pts.Add(new PointF(200, 650)); er.Pts.Add(new PointF(600, 750));
+                                        strokes.Add(el); strokes.Add(er); int n0 = strokes.Count, u0 = undo.Count;
+                                        erasedThisDrag = false; EraseAt(new PointF(400, 600)); EraseAt(new PointF(400, 650));
+                                        bool two = strokes.Count == n0 + 1 && !strokes.Contains(el);
+                                        Stroke er2 = strokes.Find(delegate(Stroke x) { return x.Tool == Tool.Rect && x.Color == Color.Blue; });
+                                        bool hole = er2 != null && er2.Holes != null && er2.Holes.Count >= 1 && er.Holes == null;
+                                        bool oneStep = undo.Count == u0 + 1;
+                                        Console.WriteLine("Gum stukje: lijn in twee " + two + ", gaatje in de rechthoek " + hole + ", een stap ongedaan " + oneStep);
+                                        if (!(two && hole && oneStep)) { Program.SelfTestErrors++; Console.Error.WriteLine("Gum stukje werkt niet goed"); }
+                                        strokes.Clear(); strokes.AddRange(keepE); StoreActive(); Rebuild();
+                                        Cfg.EraserMode = keepMode;
+                                    }
                                 }
                                 catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas werkt niet: " + ex.Message); }
                             }

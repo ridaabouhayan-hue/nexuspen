@@ -930,6 +930,23 @@ namespace NexusPen
         // 'alpha' maakt pen en markeerstift doorzichtiger (voor lijnen die vervagen), zonder de lijn te kopieren
         public static void Draw(Graphics g, Stroke s, float fade, float alpha)
         {
+            if (s.Holes == null || s.Holes.Count == 0) { DrawCore(g, s, fade, alpha); return; }
+            // weggegumde stukjes: daar niet tekenen
+            GraphicsState st = g.Save();
+            try
+            {
+                using (GraphicsPath gp = new GraphicsPath())
+                {
+                    foreach (RectangleF h in s.Holes) gp.AddEllipse(h);
+                    using (Region rg = new Region(gp)) g.ExcludeClip(rg);
+                }
+                DrawCore(g, s, fade, alpha);
+            }
+            finally { g.Restore(st); }
+        }
+
+        static void DrawCore(Graphics g, Stroke s, float fade, float alpha)
+        {
             if (s.Pts.Count == 0) return;
             PointF a = s.Pts[0], b = s.Pts[s.Pts.Count - 1];
             if (s.Outline && CanOutline(s.Tool)) DrawLineOutline(g, s, alpha);
@@ -1057,6 +1074,7 @@ namespace NexusPen
         public static bool Hit(Stroke s, PointF p, float r)
         {
             if (s.Pts.Count == 0) return false;
+            if (s.Holes != null) foreach (RectangleF h in s.Holes) if (InEllipse(h, p)) return false;   // daar is het weggegumd
             if (s.Tool == Tool.Text || s.Tool == Tool.Stamp || s.Tool == Tool.Image) { RectangleF tb = Bounds(s); tb.Inflate(r, r); return tb.Contains(p); }
             float w = (s.Tool == Tool.Marker ? MarkerWidth(s.Width) : s.Tool == Tool.Pen && IsVarWidth(s) ? PenWidest(s) : s.Width) + r * 2;   // krijt: alleen de zichtbare streep (niet het stofrandje)
             if (s.Pts.Count == 1)
@@ -1101,6 +1119,92 @@ namespace NexusPen
         public static void Move(Stroke s, float dx, float dy)
         {
             for (int i = 0; i < s.Pts.Count; i++) s.Pts[i] = new PointF(s.Pts[i].X + dx, s.Pts[i].Y + dy);
+            if (s.Holes != null) for (int i = 0; i < s.Holes.Count; i++) { RectangleF h = s.Holes[i]; h.Offset(dx, dy); s.Holes[i] = h; }
+        }
+
+        // Weggegumde stukjes mee groter of kleiner maken (rond hetzelfde punt als het ding zelf)
+        public static void ScaleHoles(Stroke s, float f, PointF about)
+        {
+            if (s.Holes == null) return;
+            for (int i = 0; i < s.Holes.Count; i++)
+            {
+                RectangleF h = s.Holes[i];
+                s.Holes[i] = new RectangleF(about.X + (h.X - about.X) * f, about.Y + (h.Y - about.Y) * f, h.Width * f, h.Height * f);
+            }
+        }
+
+        static bool InEllipse(RectangleF e, PointF p)
+        {
+            float rx = e.Width / 2, ry = e.Height / 2;
+            if (rx <= 0 || ry <= 0) return false;
+            float dx = (p.X - (e.X + rx)) / rx, dy = (p.Y - (e.Y + ry)) / ry;
+            return dx * dx + dy * dy <= 1;
+        }
+
+        // Hoe breed is de inkt van een pen- of markeerlijn op het scherm (de helft)
+        public static float InkHalfWidth(Stroke s)
+        {
+            return (s.Tool == Tool.Marker ? MarkerWidth(s.Width) : s.Tool == Tool.Pen ? PenWidest(s) : s.Width) / 2;
+        }
+
+        // ---- gum die alleen wegveegt wat hij raakt: een pen- of markeerlijn doorknippen.
+        // Geeft de stukken die overblijven (leeg = alles weg). Lange stukjes tussen twee punten bij de gum worden eerst fijner gemaakt.
+        public static List<Stroke> CutStroke(Stroke s, PointF c, float r)
+        {
+            float rr = r + InkHalfWidth(s);
+            bool press = HasPress(s);
+            List<PointF> pts = new List<PointF>(); List<float> pr = press ? new List<float>() : null;
+            float step = Math.Max(1.5f, rr / 3);
+            for (int i = 0; i < s.Pts.Count; i++)
+            {
+                if (i > 0)
+                {
+                    PointF a = s.Pts[i - 1], b = s.Pts[i];
+                    float len = Dist(a, b);
+                    if (len > step && SegDist(c, a, b) < rr + step)
+                    {
+                        int n = (int)Math.Ceiling(len / step);
+                        for (int k = 1; k < n; k++)
+                        {
+                            float t = k / (float)n;
+                            pts.Add(new PointF(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t));
+                            if (press) pr.Add(s.Press[i - 1] + (s.Press[i] - s.Press[i - 1]) * t);
+                        }
+                    }
+                }
+                pts.Add(s.Pts[i]);
+                if (press) pr.Add(s.Press[i]);
+            }
+            List<Stroke> parts = new List<Stroke>();
+            int start = -1;
+            for (int i = 0; i <= pts.Count; i++)
+            {
+                bool keep = i < pts.Count && Dist(pts[i], c) > rr;
+                if (keep && start < 0) start = i;
+                if (!keep && start >= 0)
+                {
+                    int count = i - start;
+                    if (count >= 2 || s.Pts.Count == 1)
+                    {
+                        Stroke p = s.Clone();
+                        p.Pts = pts.GetRange(start, count);
+                        p.Press = press ? pr.GetRange(start, count) : null;
+                        p.Holes = null;
+                        parts.Add(p);
+                    }
+                    start = -1;
+                }
+            }
+            return parts;
+        }
+
+        static float Dist(PointF a, PointF b) { float dx = a.X - b.X, dy = a.Y - b.Y; return (float)Math.Sqrt(dx * dx + dy * dy); }
+
+        static float SegDist(PointF p, PointF a, PointF b)
+        {
+            float dx = b.X - a.X, dy = b.Y - a.Y, l2 = dx * dx + dy * dy;
+            float t = l2 <= 0 ? 0 : Math.Max(0, Math.Min(1, ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / l2));
+            return Dist(p, new PointF(a.X + dx * t, a.Y + dy * t));
         }
     }
 }

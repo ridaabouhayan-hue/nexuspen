@@ -1,8 +1,13 @@
-NexusPen 1.7.1 for Windows 10 and 11.
+NexusPen 1.8.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.7.1**
+**New in 1.8.0: erase just a piece**
+- In the eraser window (or right-click the eraser button) choose **Whole line** (as before: everything the eraser touches disappears at once) or **Just a piece** (only what the eraser touches disappears, the rest stays).
+- With **Just a piece**, pen and highlighter lines are really cut: erase through the middle and two separate lines remain, which you can still move on their own. Lines, arrows, rectangles, circles, text and stamps get a gap where you erase; the gap moves and scales along when you move or resize them.
+- Images are never erased, as before. Every stroke of the eraser is one step for Undo, and erased pieces are saved with your drawing.
+
+**Also in 1.7.1**
 - **Show clicks:** right-click the Mouse button in the toolbar and tick "Show clicks (red ring)". From then on every click shows a small ring that grows and fades: red for the left button, blue for the right button. It works everywhere on your screen, also in other programs, so students in Zoom or Teams (and recordings) can see exactly where you click. The click itself goes through as usual.
 - The descriptions of the effects in Settings > Appearance are shorter, so they fit.
 

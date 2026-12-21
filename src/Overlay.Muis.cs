@@ -36,14 +36,44 @@ namespace NexusPen
 
         float EraserRadius { get { return Math.Max(4, Math.Min(ToolCursor.MaxCircle / 2, PenWidth * 2)); } }   // ook een kleine gum voor precies werk
 
+        readonly HashSet<Stroke> erasedCopies = new HashSet<Stroke>();   // al gekopieerd tijdens deze veeg
+
         void EraseAt(PointF p)
         {
             double t0 = Perf.Now;
             bool removed = false;
+            if (!erasedThisDrag) erasedCopies.Clear();
             for (int i = strokes.Count - 1; i >= 0; i--)
             {
                 if (strokes[i].Tool == Tool.Image) continue;   // de gum haalt je inkt weg, niet de afbeelding eronder (die weg: selecteren en Delete)
-                if (Render.Hit(strokes[i], p, EraserRadius))
+                if (Cfg.EraserMode == 1 && Render.Hit(strokes[i], p, EraserRadius))
+                {
+                    // alleen wat de gum raakt: een lijn doorknippen, of een gaatje in een vorm, tekst of stempel
+                    if (!erasedThisDrag) { Checkpoint(); erasedThisDrag = true; }
+                    Stroke s = strokes[i];
+                    if (s == selected) Deselect();
+                    rebuildArea = U(rebuildArea, StrokeBounds(s));
+                    if (s.Tool == Tool.Pen || s.Tool == Tool.Marker)
+                    {
+                        List<Stroke> parts = Render.CutStroke(s, p, EraserRadius);
+                        strokes.RemoveAt(i);
+                        strokes.InsertRange(i, parts);
+                    }
+                    else
+                    {
+                        // eerst een kopie (Ongedaan maken bewaart het oude), daarna mag dezelfde veeg hem gewoon verder aanpassen
+                        if (!erasedCopies.Contains(s)) { s = s.Clone(); strokes[i] = s; erasedCopies.Add(s); }
+                        if (s.Holes == null) s.Holes = new List<RectangleF>();
+                        float r = EraserRadius;
+                        RectangleF hole = new RectangleF(p.X - r, p.Y - r, r * 2, r * 2);
+                        RectangleF last = s.Holes.Count > 0 ? s.Holes[s.Holes.Count - 1] : RectangleF.Empty;
+                        bool same = !last.IsEmpty && Math.Abs(last.X - hole.X) < r * 0.3f && Math.Abs(last.Y - hole.Y) < r * 0.3f && Math.Abs(last.Width - hole.Width) < 1;
+                        if (!same && s.Holes.Count < 5000) s.Holes.Add(hole);   // niet bij elk muisstapje een nieuw rondje
+                    }
+                    removed = true;
+                    continue;
+                }
+                if (Cfg.EraserMode != 1 && Render.Hit(strokes[i], p, EraserRadius))
                 {
                     if (!erasedThisDrag) { Checkpoint(); erasedThisDrag = true; }
                     if (strokes[i] == selected) Deselect();

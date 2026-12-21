@@ -53,6 +53,7 @@ namespace NexusPen
         public int GlassMode = 0;               // effect van de balk: 0 dicht, 1 mat glas, 2 helder glas, 3 mica
         public bool FadeBar;                    // werkbalk en logo vervagen als je muis weggaat
         public bool ClickRings;                 // bij elke klik een kringetje (rechtermuisknop op de knop Muis)
+        public int EraserMode = 0;              // gum: 0 hele lijn, 1 alleen wat de gum raakt
         public bool ImageButtonAdded;           // eenmalig: de knop Afbeelding in je balk (vanaf 1.4.0)
         public bool ChalkChecked;               // eenmalige controle bij het bijwerken naar 1.2.6
         // tekst
@@ -204,6 +205,7 @@ namespace NexusPen
             SizeIndex = Math.Max(0, Math.Min(2, SizeIndex));
             OpacityIndex = Math.Max(0, Math.Min(2, OpacityIndex));
             GlassMode = Math.Max(0, Math.Min(3, GlassMode));
+            EraserMode = EraserMode == 1 ? 1 : 0;
             PaletteIndex = Math.Max(0, Math.Min(Palette.Sets.Length - 1, PaletteIndex));
             ColorIndex = Math.Max(0, Math.Min(Palette.MaxColors - 1, ColorIndex));
             if (ShotFolder == null) ShotFolder = "";

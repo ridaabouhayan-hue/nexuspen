@@ -11,6 +11,9 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.8.0", "21 December 2026",
+                I("gum", "The eraser can now remove just a piece: lines are cut, shapes, text and stamps get a gap where you erase"),
+                I("gum", "Choose Whole line or Just a piece in the eraser window, or right-click the eraser")),
             V("1.7.1", "21 December 2026",
                 I("muis", "Show clicks: a red ring wherever you click (blue for the right button). Right-click the Mouse button to switch it on")),
             V("1.7.0", "21 December 2026",
