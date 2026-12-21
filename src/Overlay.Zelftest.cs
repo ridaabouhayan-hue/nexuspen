@@ -770,6 +770,17 @@ namespace NexusPen
                 if (settingsForm != null && settingsForm.Visible) settingsForm.Hide();
                 Cfg.GlassMode = 2; ApplySettings();
                 for (int wi = 0; wi < 10; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                // van stand wisselen met glas aan: de vorm moet precies zo groot zijn als de balk (anders viel er een stuk weg)
+                for (int round = 0; round < 2; round++)
+                {
+                    Cfg.Vertical = !Cfg.Vertical; ApplySettings();
+                    for (int wi = 0; wi < 8; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                    W.RECT rb; int kind = GetWindowRgnBox(toolbar.Handle, out rb);
+                    Size cs = toolbar.ClientSize;
+                    bool fits = kind <= 1 || (rb.Right - rb.Left >= cs.Width - 2 && rb.Bottom - rb.Top >= cs.Height - 2);
+                    Console.WriteLine("Glas na wisselen (" + (Cfg.Vertical ? "staand" : "liggend") + "): vorm " + (rb.Right - rb.Left) + "x" + (rb.Bottom - rb.Top) + ", balk " + cs.Width + "x" + cs.Height + ", past " + fits);
+                    if (!fits) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas: de vorm volgt de balk niet na wisselen van stand"); }
+                }
                 Rectangle tb = toolbar.Bounds;
                 DupShot(new Rectangle(tb.X - 6, tb.Y - 6, Math.Min(tb.Width + 12, 220), tb.Height + 12), Path.Combine(shots, "32-glas-balk-x4.png"));
                 CollapseAll();
@@ -782,6 +793,8 @@ namespace NexusPen
             catch (Exception ex) { Console.WriteLine("Glas foto's: " + ex.Message); }
             finally { Cfg.GlassMode = keepMode; ApplySettings(); }
         }
+
+        [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr hwnd, out W.RECT r);
 
         // een stuk scherm via de videokaart (met het waas van Windows erin), vier keer vergroot
         static void DupShot(Rectangle r, string path)

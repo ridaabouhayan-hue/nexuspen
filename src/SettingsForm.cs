@@ -57,7 +57,10 @@ namespace NexusPen
             // past altijd op het scherm, ook op een kleine laptop
             float fit = Math.Min((wa.Width - 40) / 1040f, (wa.Height - 40) / 700f);
             if (fit < S) S = Math.Max(0.75f, fit);
-            ClientSize = new Size((int)(1040 * S), (int)(700 * S));
+            // je eigen maat van de vorige keer (zolang die op dit scherm past)
+            int ww = o.Cfg.SettingsW >= 700 ? o.Cfg.SettingsW : 1040, hh = o.Cfg.SettingsH >= 480 ? o.Cfg.SettingsH : 700;
+            ClientSize = new Size((int)Math.Min(ww * S, wa.Width - 20), (int)Math.Min(hh * S, wa.Height - 20));
+            MinimumSize = new Size((int)(700 * S), (int)(480 * S));
             Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + (wa.Height - Height) / 2);
             try { Theme t = ov.Theme; Icon = Logo.MakeIcon(32, t.Accent, Logo.LetterColor(t.Accent, t.OnAccent)); } catch { }
             using (GraphicsPath gp = Svg.RoundRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), 14 * S)) Region = new Region(gp);
@@ -65,6 +68,39 @@ namespace NexusPen
             L.Changed += LangChanged;
             FormClosed += delegate { L.Changed -= LangChanged; };
         }
+
+        // groter en kleiner maken: aan de randen en hoeken slepen (het venster heeft geen gewone rand van Windows)
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_NCHITTEST = 0x84;
+            if (m.Msg == WM_NCHITTEST)
+            {
+                base.WndProc(ref m);
+                Point p = PointToClient(new Point(unchecked((short)(long)m.LParam), unchecked((short)((long)m.LParam >> 16))));
+                int g = (int)Math.Max(4, 5 * S);   // smal: het schuifbalkje rechts blijft gewoon te pakken
+                bool l = p.X < g, r = p.X >= ClientSize.Width - g, t = p.Y < g, b = p.Y >= ClientSize.Height - g;
+                if (t && l) m.Result = (IntPtr)13; else if (t && r) m.Result = (IntPtr)14;
+                else if (b && l) m.Result = (IntPtr)16; else if (b && r) m.Result = (IntPtr)17;
+                else if (l) m.Result = (IntPtr)10; else if (r) m.Result = (IntPtr)11;
+                else if (t) m.Result = (IntPtr)12; else if (b) m.Result = (IntPtr)15;
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (!IsHandleCreated) return;
+            if (!dwmCorners) using (GraphicsPath gp = Svg.RoundRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), 14 * S)) Region = new Region(gp);
+            BuildItems(); Invalidate();
+            // onthouden (bij 100%), even later bewaren
+            ov.Cfg.SettingsW = (int)(ClientSize.Width / S); ov.Cfg.SettingsH = (int)(ClientSize.Height / S);
+            sizeSaveAt = DateTime.Now;
+            if (sizeSave == null) { sizeSave = new System.Windows.Forms.Timer(); sizeSave.Interval = 600; sizeSave.Tick += delegate { if ((DateTime.Now - sizeSaveAt).TotalMilliseconds > 500) { sizeSave.Stop(); ov.Cfg.Save(); } }; }
+            sizeSave.Start();
+        }
+        System.Windows.Forms.Timer sizeSave; DateTime sizeSaveAt;
 
         void LangChanged() { if (IsDisposed) return; Text = L.T("NexusPen instellingen"); BuildItems(); Invalidate(); }
 
@@ -737,7 +773,8 @@ namespace NexusPen
             {
                 float len = q[3] + q[5] + q[6];
                 foreach (string k in layout) len += k == "|" ? q[6] : ((vert ? q[1] : q[0]) + q[2]) * (k == "snel" ? quickCells : 1);
-                return len + (moreAtAll ? q[6] + (vert ? q[1] : q[0]) + q[2] : 0) + 12 * (q[0] / bw0) + q[3];
+                bool mid = layout.Contains("weg") || layout.Contains("afsluiten") || layout.Contains("instellingen");
+                return len + (moreAtAll ? q[6] * (mid ? 2 : 1) + (vert ? q[1] : q[0]) + q[2] : 0) + 12 * (q[0] / bw0) + q[3];
             };
             float L0 = lengthOf(mm);
             if (!vert && L0 > contentW - 24 * S) { ts *= (contentW - 24 * S) / L0; mm = metrics(ts); }
@@ -759,17 +796,27 @@ namespace NexusPen
             List<RectangleF> slots = new List<RectangleF>();
             bool[] cut = new bool[layout.Count];
             int placedK = 0, firstCut = -1;
+            RectangleF moreSep = RectangleF.Empty, moreSep2 = RectangleF.Empty, moreR = RectangleF.Empty;
             for (int i = 0; i < layout.Count; i++)
             {
                 string k = layout[i];
                 if (k == "|") { slots.Add(along(pos0, sepLenP)); pos0 += sepLenP; continue; }
                 if (placedK >= limit && k != "instellingen") { cut[i] = true; if (firstCut < 0) firstCut = i; }
-                else placedK++;
+                else
+                {
+                    // de drie puntjes staan, net als in de echte balk, voor Wegschuiven, Afsluiten en Instellingen
+                    if (moreAtAll && moreR.IsEmpty && (k == "weg" || k == "afsluiten" || k == "instellingen"))
+                    {
+                        moreSep = along(pos0, sepLenP); pos0 += sepLenP;
+                        moreR = along(pos0, vert ? bhP : bwP); pos0 += (vert ? bhP : bwP) + gapP;
+                        moreSep2 = along(pos0, sepLenP); pos0 += sepLenP;
+                    }
+                    placedK++;
+                }
                 float len = (vert ? bhP : bwP) * (k == "snel" ? quickCells : 1) + (k == "snel" ? gapP * (quickCells - 1) : 0);
                 slots.Add(along(pos0, len)); pos0 += len + gapP;
             }
-            RectangleF moreSep = along(pos0, sepLenP), moreR = RectangleF.Empty;
-            if (moreAtAll) { pos0 += sepLenP; moreR = along(pos0, vert ? bhP : bwP); pos0 += (vert ? bhP : bwP) + gapP; }
+            if (moreAtAll && moreR.IsEmpty) { moreSep = along(pos0, sepLenP); pos0 += sepLenP; moreR = along(pos0, vert ? bhP : bwP); pos0 += (vert ? bhP : bwP) + gapP; }
             RectangleF handleR = along(pos0, 12 * (bwP / bw0));
             barArea = RectangleF.Inflate(strip, vert ? 30 * S : 10 * S, vert ? 10 * S : 30 * S);
             barSlots = slots;
@@ -786,7 +833,12 @@ namespace NexusPen
                 float ls = (float)Math.Round(bwP * 26f / 38f);
                 Logo.Draw(g, new RectangleF(logoR.X + (logoR.Width - ls) / 2, logoR.Y + (logoR.Height - ls) / 2, ls, ls), t.Accent, Logo.LetterColor(t.Accent, t.OnAccent));
                 PaintBarSep(g, firstSep, vert, bwP / bw0);
-                if (moreShown) { PaintBarSep(g, moreSep, vert, bwP / bw0); Icons.Draw(g, vert ? "puntjesstaand" : "puntjes", moreR, iconP, t.Icon, t.Thick ? 2.4f : 2f); }
+                if (moreShown && !moreR.IsEmpty)
+                {
+                    PaintBarSep(g, moreSep, vert, bwP / bw0);
+                    if (!moreSep2.IsEmpty) PaintBarSep(g, moreSep2, vert, bwP / bw0);
+                    Icons.Draw(g, vert ? "puntjesstaand" : "puntjes", moreR, iconP, t.Icon, t.Thick ? 2.4f : 2f);
+                }
                 RectangleF hr = handleR;
                 using (SolidBrush b = new SolidBrush(firstCut >= 0 ? t.Accent : t.Muted))
                 {

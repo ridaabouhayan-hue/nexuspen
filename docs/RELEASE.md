@@ -1,8 +1,15 @@
-NexusPen 1.14.0 for Windows 10 and 11.
+NexusPen 1.15.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.14.0**
+**New in 1.15.0**
+- **Fixed: part of the toolbar disappeared with a glass effect.** After switching between standing and lying, only the logo was left, and a longer toolbar lost its bottom. The glass shape now always follows the size of the toolbar.
+- **The three dots (More)** now sit in their own little group above Slide away, Quit and Settings. One click uses a button; the little plusses are gone (adding buttons to your bar is done in Settings > Toolbar). Right-click a button in More to see its options, just like in the bar.
+- **Icons in the right-click menus:** choices like Regular pen, Calligraphy pen and Chalk, Blocks and Blurred, Flat tip and Round tip, Whole line and Just a piece, or the board backgrounds now have a small icon in front. The current choice has a tick on the right.
+- **The Settings window can be resized:** drag an edge or a corner. NexusPen remembers the size.
+- **Glass looks clean:** the line through the middle of the clear-glass shine is gone (the shine now fades out softly), the haze no longer shows around the toolbar and the logo, and the outer edge is one crisp, even line. With a glass effect the corners are slightly tighter (6 pixels): Windows can only cut the blur in whole pixels, and with a small curve you see no steps.
+
+**Also in 1.14.0**
 - **Customise the toolbar on the real thing:** Settings > Toolbar now shows your actual toolbar, at its real size and standing or lying the way you use it, with the logo, separators, colour button, the three dots and the drag edge. Drag a button within the bar to move it (an orange line shows where it goes), drag it out of the bar onto Not in your bar to remove it (or use its little cross), or drag one in from there. While you drag, the page scrolls along when you come near the top or bottom. Hover a button to see its name. When the toolbar is horizontal and longer than the window, the preview is shown slightly smaller.
 
 **Also in 1.13.0**

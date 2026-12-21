@@ -351,12 +351,24 @@ namespace NexusPen
             int limit = shortening ? Math.Max(1, Math.Min(total, shortenPreview)) : ov.Cfg.ShortenAt <= 0 || ov.Cfg.ShortenAt >= total ? total : ov.Cfg.ShortenAt;
             extras = Extras(layout);
             overflow.Clear();
+            // eerst weten wat er achter Meer gaat: dan kan Meer op een logische plek, voor Wegschuiven, Afsluiten en Instellingen
+            int pc = 0; bool anyOver = false;
+            foreach (string k in layout) { if (k == "|") continue; if (pc >= limit && k != "instellingen") anyOver = true; else pc++; }
+            bool wantMore = anyOver || extras.Count > 0, morePlaced = false;
             int placed = 0;
             bool needSep = true;
             foreach (string k in layout)
             {
                 if (k == "|") { needSep = true; continue; }
                 if (placed >= limit && k != "instellingen") { overflow.Add(k); continue; }   // Instellingen blijft altijd staan
+                if (wantMore && !morePlaced && (k == "weg" || k == "afsluiten" || k == "instellingen"))
+                {
+                    // Meer, in zijn eigen groepje, net voor de knoppen om weg te gaan
+                    AddSep(ref pos, cross, thick); needSep = false;
+                    AddMore(ref pos, cross, bw, bh, gap);
+                    morePlaced = true;
+                    AddSep(ref pos, cross, thick);
+                }
                 if (needSep) { AddSep(ref pos, cross, thick); needSep = false; }
                 if (k == "snel")
                 {
@@ -371,15 +383,10 @@ namespace NexusPen
                 pos += Long(bw, bh) + gap;
                 placed++;
             }
-            if (overflow.Count > 0 || extras.Count > 0)
+            if (wantMore && !morePlaced)
             {
-                // Meer: de knoppen achter het randje en alle knoppen die niet in je balk staan (een klik en je gebruikt ze)
                 AddSep(ref pos, cross, thick);
-                float ow = vertical ? bh : bw;
-                Item more = Add(Rect(pos, cross, ow, Cross(bw, bh)), L.T("Meer knoppen"), delegate { ToggleOverflow(); });
-                more.Paint = PaintOverflow;
-                byKey["meer"] = more;
-                pos += ow + gap;
+                AddMore(ref pos, cross, bw, bh, gap);
             }
             // sleeprandje om de balk in te korten
             float hl = 12 * S;
@@ -389,6 +396,16 @@ namespace NexusPen
 
             float tot = thick + padCross * 2;
             ClientSize = vertical ? new Size((int)Math.Ceiling(tot), (int)Math.Ceiling(pos)) : new Size((int)Math.Ceiling(pos), (int)Math.Ceiling(tot));
+        }
+
+        // Meer: de knoppen achter het randje en alle knoppen die niet in je balk staan (een klik en je gebruikt ze)
+        void AddMore(ref float pos, float cross, float bw, float bh, float gap)
+        {
+            float ow = vertical ? bh : bw;
+            Item more = Add(Rect(pos, cross, ow, Cross(bw, bh)), L.T("Meer knoppen"), delegate { ToggleOverflow(); });
+            more.Paint = PaintOverflow;
+            byKey["meer"] = more;
+            pos += ow + gap;
         }
 
         void AddSep(ref float pos, float cross, float thick)
@@ -828,17 +845,27 @@ namespace NexusPen
             float bw = BW, bh = vertical ? bw - 6 * S : bw, gap = 2 * S;
             float m = (vertical ? 4 : 5) * S, sepW = m * 2 + 1 * S;
             float pos = PadMain + LogoLen;
-            int placed = 0, rest = 0;
+            List<string> lay = Layout(ov.Cfg);
+            // dezelfde rekensom als Build: Meer staat voor Wegschuiven, Afsluiten of Instellingen (met een streepje ervoor en erna)
+            int pc = 0; bool anyOver = false;
+            foreach (string k in lay) { if (k == "|") continue; if (pc >= n && k != "instellingen") anyOver = true; else pc++; }
+            bool wantMore = anyOver || Extras(lay).Count > 0, morePlaced = false;
+            int placed = 0;
             bool needSep = true;
-            foreach (string k in Layout(ov.Cfg))
+            foreach (string k in lay)
             {
                 if (k == "|") { needSep = true; continue; }
-                if (placed >= n && k != "instellingen") { rest++; continue; }
+                if (placed >= n && k != "instellingen") continue;
+                if (wantMore && !morePlaced && (k == "weg" || k == "afsluiten" || k == "instellingen"))
+                {
+                    pos += sepW + (vertical ? bh : bw) + gap + sepW;
+                    needSep = false; morePlaced = true;
+                }
                 if (needSep) { pos += sepW; needSep = false; }
                 pos += (k == "snel" ? QuickLen(bw, bh, gap) : Long(bw, bh)) + gap;
                 placed++;
             }
-            if (rest > 0 || Extras(Layout(ov.Cfg)).Count > 0) pos += sepW + (vertical ? bh : bw) + gap;
+            if (wantMore && !morePlaced) pos += sepW + (vertical ? bh : bw) + gap;
             return pos;
         }
 
@@ -1066,14 +1093,23 @@ namespace NexusPen
         // ---- rechtsklik-menu's
         void ShowButtonMenu(Item it)
         {
+            Rectangle anchor = RectangleToScreen(Rectangle.Round(it.R));
+            Point at = vertical ? PointToScreen(new Point((int)it.R.Right + (int)(4 * S), (int)it.R.Y)) : PointToScreen(new Point((int)it.R.X, (int)(it.R.Bottom + 4 * S)));
+            ShowKeyMenu(it.Key, anchor, at);
+        }
+
+        // Rechtermuisknop op een knop in Meer: hetzelfde menu als in de balk
+        public void ShowKeyMenu(string key, Rectangle anchor, Point at)
+        {
+            Item it = new Item(); it.Key = key;
             StopHoverOpen(); ClosePopups();   // geen venstertje dat nog even openklapt of blijft staan
             hoverKey = it.Key;                // na het menu niet vanzelf openklappen: pas als je de knop opnieuw aanwijst
             MenuPopup m = new MenuPopup(ov);
             m.Title = NameOf(it.Key);   // kopje: bij welke knop dit menu hoort
             if (it.Key == "loep")
             {
-                m.AddCheck(L.T("Rechthoek (om te lezen)"), ov.Cfg.LoupeShape == 0, delegate { ov.SetLoupeShape(0); });
-                m.AddCheck(L.T("Rond"), ov.Cfg.LoupeShape == 1, delegate { ov.SetLoupeShape(1); });
+                m.AddCheck(L.T("Rechthoek (om te lezen)"), "rechthoek", ov.Cfg.LoupeShape == 0, delegate { ov.SetLoupeShape(0); });
+                m.AddCheck(L.T("Rond"), "cirkel", ov.Cfg.LoupeShape == 1, delegate { ov.SetLoupeShape(1); });
                 m.AddSeparator();
                 foreach (float z0 in new float[] { 2f, 3f, 4f, 6f, 10f })
                 {
@@ -1097,16 +1133,16 @@ namespace NexusPen
             }
             if (it.Key == "focus")
             {
-                m.AddCheck(L.T("Rond"), ov.Cfg.FocusShape == 0, delegate { ov.SetFocusShape(0); });
-                m.AddCheck(L.T("Rechthoek (om te lezen)"), ov.Cfg.FocusShape == 1, delegate { ov.SetFocusShape(1); });
-                m.AddCheck(L.T("Vierkant"), ov.Cfg.FocusShape == 2, delegate { ov.SetFocusShape(2); });
+                m.AddCheck(L.T("Rond"), "cirkel", ov.Cfg.FocusShape == 0, delegate { ov.SetFocusShape(0); });
+                m.AddCheck(L.T("Rechthoek (om te lezen)"), "rechthoek", ov.Cfg.FocusShape == 1, delegate { ov.SetFocusShape(1); });
+                m.AddCheck(L.T("Vierkant"), "leeg", ov.Cfg.FocusShape == 2, delegate { ov.SetFocusShape(2); });
                 m.AddSeparator();
             }
             if (AddToolMenu(m, it.Key)) m.AddSeparator();
-            if (it.Key != "instellingen") m.Add(L.T("Verbergen uit de balk"), delegate { HideKey(it.Key); });
-            m.Add(L.T("Werkbalk aanpassen..."), delegate { ov.ShowSettings("Werkbalk"); });
-            m.Anchor = RectangleToScreen(Rectangle.Round(it.R));
-            m.ShowAt(vertical ? PointToScreen(new Point((int)it.R.Right + (int)(4 * S), (int)it.R.Y)) : PointToScreen(new Point((int)it.R.X, (int)(it.R.Bottom + 4 * S))));
+            if (it.Key != "instellingen" && Layout(ov.Cfg).Contains(it.Key)) m.AddIcon(L.T("Verbergen uit de balk"), "oog", delegate { HideKey(it.Key); });
+            m.AddIcon(L.T("Werkbalk aanpassen..."), "instellingen", delegate { ov.ShowSettings("Werkbalk"); });
+            m.Anchor = anchor;
+            m.ShowAt(at);
         }
 
         // Rechtermuisknop op een knop: de keuzes die bij die knop horen, meteen te zetten
@@ -1118,9 +1154,9 @@ namespace NexusPen
             {
                 case "pen": case "krijt": case "kalligrafie":
                     // soort pen: gewoon, kalligrafie (dik en dun zoals een schuine penpunt) of krijt
-                    m.AddCheck(L.T("Gewone pen"), !c.Chalk && c.PenStyle == 0, delegate { c.Chalk = false; c.PenStyle = 0; save(); o.SetTool(Tool.Pen); });
-                    m.AddCheck(L.T("Kalligrafiepen"), !c.Chalk && c.PenStyle == 1, delegate { c.Chalk = false; c.PenStyle = 1; save(); o.SetTool(Tool.Pen); });
-                    m.AddCheck(L.T("Krijt"), c.Chalk, delegate { c.Chalk = true; c.PenStyle = 0; save(); o.SetTool(Tool.Pen); });
+                    m.AddCheck(L.T("Gewone pen"), "pen", !c.Chalk && c.PenStyle == 0, delegate { c.Chalk = false; c.PenStyle = 0; save(); o.SetTool(Tool.Pen); });
+                    m.AddCheck(L.T("Kalligrafiepen"), "kalligrafie", !c.Chalk && c.PenStyle == 1, delegate { c.Chalk = false; c.PenStyle = 1; save(); o.SetTool(Tool.Pen); });
+                    m.AddCheck(L.T("Krijt"), "krijt", c.Chalk, delegate { c.Chalk = true; c.PenStyle = 0; save(); o.SetTool(Tool.Pen); });
                     m.AddSeparator();
                     m.AddCheck(L.T("Vloeiende lijn (rustiger hand)"), c.Smooth, delegate { c.Smooth = !c.Smooth; save(); });
                     m.AddCheck(L.T("Drukgevoeligheid (tabletpen)"), c.Pressure, delegate { c.Pressure = !c.Pressure; save(); });
@@ -1131,21 +1167,21 @@ namespace NexusPen
                     m.AddIcon(L.T("Peninstellingen openen..."), "instellingen", delegate { o.ShowSettings("Pen"); });
                     return true;
                 case "pixel":
-                    m.AddCheck(L.T("Blokjes"), c.PixelStyle == 0, delegate { c.PixelStyle = 0; save(); o.SetTool(Tool.Pixel); });
-                    m.AddCheck(L.T("Wazig"), c.PixelStyle == 1, delegate { c.PixelStyle = 1; save(); o.SetTool(Tool.Pixel); });
+                    m.AddCheck(L.T("Blokjes"), "blokjes", c.PixelStyle == 0, delegate { c.PixelStyle = 0; save(); o.SetTool(Tool.Pixel); });
+                    m.AddCheck(L.T("Wazig"), "wazig", c.PixelStyle == 1, delegate { c.PixelStyle = 1; save(); o.SetTool(Tool.Pixel); });
                     return true;
                 case "snel":
-                    m.AddCheck(L.T("Vierkant"), c.QuickStyle == 0, delegate { c.QuickStyle = 0; save(); });
-                    m.AddCheck(L.T("Op een rij"), c.QuickStyle == 1, delegate { c.QuickStyle = 1; save(); });
+                    m.AddCheck(L.T("Vierkant"), "blokjes", c.QuickStyle == 0, delegate { c.QuickStyle = 0; save(); });
+                    m.AddCheck(L.T("Op een rij"), "puntjes", c.QuickStyle == 1, delegate { c.QuickStyle = 1; save(); });
                     if (c.QuickColors < Settings.MaxQuickColors && c.QuickColors < o.Colors.Length) m.AddIcon(L.T("Een kleur erbij"), "plus", delegate { SetQuickColors(c.QuickColors + 1); });
                     if (c.QuickColors > 1) m.AddIcon(L.T("Een kleur minder"), "min", delegate { SetQuickColors(c.QuickColors - 1); });
-                    m.Add(L.T("Snelle kleuren uit de balk halen"), delegate { ToggleQuickColors(); });
+                    m.AddIcon(L.T("Snelle kleuren uit de balk halen"), "kruis", delegate { ToggleQuickColors(); });
                     m.AddIcon(L.T("Volgorde van je kleuren aanpassen..."), "kleuren", delegate { o.ShowSettings("Pen"); });
                     return true;
                 case "markeer":
                     // de punt: plat (zoals een echte markeerstift) of rond
-                    m.AddCheck(L.T("Platte punt"), c.MarkerFlat, delegate { c.MarkerFlat = true; save(); o.SetTool(Tool.Marker); });
-                    m.AddCheck(L.T("Ronde punt"), !c.MarkerFlat, delegate { c.MarkerFlat = false; save(); o.SetTool(Tool.Marker); });
+                    m.AddCheck(L.T("Platte punt"), "rechthoek", c.MarkerFlat, delegate { c.MarkerFlat = true; save(); o.SetTool(Tool.Marker); });
+                    m.AddCheck(L.T("Ronde punt"), "cirkel", !c.MarkerFlat, delegate { c.MarkerFlat = false; save(); o.SetTool(Tool.Marker); });
                     m.AddSeparator();
                     AddWidths(m, Tool.Marker, new float[] { 3, 6, 10, 16 });
                     return true;
@@ -1189,8 +1225,8 @@ namespace NexusPen
                     return true;
                 case "gum":
                 {
-                    m.AddCheck(L.T("Hele lijn"), c.EraserMode == 0, delegate { o.SetEraserMode(0); });
-                    m.AddCheck(L.T("Stukje"), c.EraserMode == 1, delegate { o.SetEraserMode(1); });
+                    m.AddCheck(L.T("Hele lijn"), "lijn", c.EraserMode == 0, delegate { o.SetEraserMode(0); });
+                    m.AddCheck(L.T("Stukje"), "stuk", c.EraserMode == 1, delegate { o.SetEraserMode(1); });
                     m.AddSeparator();
                     string[] names = { L.T("Klein"), L.T("Normaal"), L.T("Groot"), L.T("Extra groot") };
                     for (int i = 0; i < EraserPopup.Widths.Length; i++)
@@ -1213,16 +1249,16 @@ namespace NexusPen
                     return true;
                 case "bord":
                 {
-                    m.AddCheck(L.T("Scherm"), o.BoardMode == Board.None, delegate { o.SetBoard(Board.None); });
-                    m.AddCheck(L.T("Whiteboard"), o.BoardMode == Board.White, delegate { o.SetBoard(Board.White); });
-                    m.AddCheck(L.T("Krijtbord"), o.BoardMode == Board.Black, delegate { o.SetBoard(Board.Black); });
-                    m.AddCheck(L.T("Zwart bord"), o.BoardMode == Board.Dark, delegate { o.SetBoard(Board.Dark); });
+                    m.AddCheck(L.T("Scherm"), "scherm", o.BoardMode == Board.None, delegate { o.SetBoard(Board.None); });
+                    m.AddCheck(L.T("Whiteboard"), "bord", o.BoardMode == Board.White, delegate { o.SetBoard(Board.White); });
+                    m.AddCheck(L.T("Krijtbord"), "krijt", o.BoardMode == Board.Black, delegate { o.SetBoard(Board.Black); });
+                    m.AddCheck(L.T("Zwart bord"), "bord", o.BoardMode == Board.Dark, delegate { o.SetBoard(Board.Dark); });
                     m.AddSeparator();
                     string[] bgs = { L.T("Leeg"), L.T("Schrijflijnen"), L.T("Ruitjes"), L.T("Lijntjes") };
                     for (int i = 0; i < bgs.Length; i++)
                     {
                         int idx = i;
-                        m.AddCheck(bgs[i], c.BoardBg == idx, delegate { c.BoardBg = idx; c.Save(); if (o.BoardMode == Board.None) o.SetBoard(Board.White); else o.Rebuild(); o.RefreshSettingsWindow(); });
+                        m.AddCheck(bgs[i], new string[] { "leeg", "schrijflijnen", "ruitjes", "lijnen" }[Math.Min(3, idx)], c.BoardBg == idx, delegate { c.BoardBg = idx; c.Save(); if (o.BoardMode == Board.None) o.SetBoard(Board.White); else o.Rebuild(); o.RefreshSettingsWindow(); });
                     }
                     if (Overlay.OrderedMonitors().Count > 1)
                     {
@@ -1240,7 +1276,7 @@ namespace NexusPen
                     m.AddCheck(L.T("Geen geluid"), c.TimerMute, delegate { c.TimerMute = !c.TimerMute; if (c.TimerMute) TimerSound.Stop(); c.Save(); o.RefreshSettingsWindow(); o.RefreshTimer(); });
                     return true;
                 case "foto":
-                    m.Add(L.T("Map openen"), delegate
+                    m.AddIcon(L.T("Map openen"), "mapopen", delegate
                     {
                         try { System.IO.Directory.CreateDirectory(Overlay.ScreenshotDir); System.Diagnostics.Process.Start(SettingsForm.Explorer, "\"" + Overlay.ScreenshotDir + "\""); } catch (Exception ex) { Log.Error("Map openen", ex); }
                     });
@@ -1267,12 +1303,12 @@ namespace NexusPen
             MenuPopup m = new MenuPopup(ov);
             if (logoItem != null && Visible) m.Anchor = RectangleToScreen(Rectangle.Round(logoItem.R));
             else if (collapsed && tile != null && tile.Visible) m.Anchor = tile.Bounds;   // ingeklapt: het logo-tegeltje
-            m.Add(collapsed ? L.T("Uitklappen") : L.T("Inklappen"), delegate { if (collapsed) ov.ExpandAll(); else ov.CollapseAll(); });
-            m.Add(L.T("Instellingen"), delegate { ov.ShowSettings(null); });
-            if (!collapsed) m.Add(L.T("Grootte aanpassen"), delegate { StartSizing(); });
-            if (Overlay.OrderedMonitors().Count > 1) m.Add(L.T("Tekening naar het andere scherm"), delegate { ov.MoveDrawingToOtherScreen(); });
+            m.AddIcon(collapsed ? L.T("Uitklappen") : L.T("Inklappen"), collapsed ? "vol" : "volterug", delegate { if (collapsed) ov.ExpandAll(); else ov.CollapseAll(); });
+            m.AddIcon(L.T("Instellingen"), "instellingen", delegate { ov.ShowSettings(null); });
+            if (!collapsed) m.AddIcon(L.T("Grootte aanpassen"), "groter", delegate { StartSizing(); });
+            if (Overlay.OrderedMonitors().Count > 1) m.AddIcon(L.T("Tekening naar het andere scherm"), "naarscherm", delegate { ov.MoveDrawingToOtherScreen(); });
             m.AddSeparator();
-            m.Add(L.T("NexusPen afsluiten"), delegate { ov.AskQuit(); });
+            m.AddIcon(L.T("NexusPen afsluiten"), "afsluiten", delegate { ov.AskQuit(); });
             m.ShowAt(at);
         }
 

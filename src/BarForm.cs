@@ -300,6 +300,9 @@ namespace NexusPen
                 w = want.Width; h = want.Height;
                 if (w <= 0 || h <= 0) return;
             }
+            // op glas knipt Windows het venster in de vorm: die moet altijd de maat van nu hebben
+            // (anders bleef na staand/liggend of een langere balk de oude vorm staan, en viel een stuk weg)
+            if (glassOn) UpdateRegion();
             try
             {
                 Bitmap big = RenderReuse();

@@ -503,17 +503,9 @@ namespace NexusPen
                     else Icons.Draw(g, Toolbar.IconOf(k), b, 20 * S, T.Icon, 2f);
                     Label(g, Toolbar.NameOf(k), new RectangleF(item.R.X, b.Bottom + 2 * S, item.R.Width, 18 * S), T.Muted, 11, false, StringAlignment.Center);
                 };
-                if (canAdd)
-                {
-                    // het plusje rechtsboven: in je balk zetten
-                    RectangleF pr = new RectangleF(r.X + r.Width / 2 + 11 * S, r.Y - 5 * S, 20 * S, 20 * S);
-                    Item plus = Add(pr, L.T("In je balk zetten"), delegate { if (o.Bar != null) o.Bar.AddToBar(k); });
-                    plus.Paint = delegate(Graphics g, Item item, bool hv)
-                    {
-                        using (SolidBrush br = new SolidBrush(hv ? T.Accent : (T.IsLight ? ColorTranslator.FromHtml("#D4D4D8") : ColorTranslator.FromHtml("#52525B")))) g.FillEllipse(br, item.R);
-                        Icons.Draw(g, "plus", item.R, 12 * S, hv ? T.OnAccent : T.Text, 2.4f);
-                    };
-                }
+                // rechtermuisknop: dezelfde keuzes als op de knop in de balk
+                RectangleF rr = r;
+                it.RightClick = delegate { if (o.Bar != null) { Rectangle sr = RectangleToScreen(Rectangle.Round(rr)); o.Bar.ShowKeyMenu(k, sr, new Point(sr.Right + (int)(4 * S), sr.Y)); } };
             }
             return y + ((keys.Count + cols - 1) / cols) * ch + 4 * S;
         }
