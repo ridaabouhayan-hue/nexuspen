@@ -510,7 +510,8 @@ namespace NexusPen
         {
             bool change = Cfg.Vertical || Cfg.ThemeIndex != 0 || Cfg.GlassMode != 0 || Cfg.ShortenAt != 0;
             Cfg.ThemeIndex = 0; Cfg.GlassMode = 0; Cfg.ShortenAt = 0;
-            if (Cfg.Vertical && adBarHome != Point.Empty) { AdDragLogo(adBarHome, 300); }
+            Point now = toolbar != null ? toolbar.ButtonCenterForTest("logo") : Point.Empty;
+            if (adBarHome != Point.Empty && now != Point.Empty && (Math.Abs(now.X - adBarHome.X) > 4 || Math.Abs(now.Y - adBarHome.Y) > 4)) AdDragLogo(adBarHome, 300);
             Cfg.Vertical = false;
             if (change) { ApplySettings(); AdWait(300); }
         }
@@ -555,6 +556,9 @@ namespace NexusPen
         void AdThemesPrep()
         {
             if (toolbar != null && adBarHome == Point.Empty) adBarHome = toolbar.ButtonCenterForTest("logo");
+            // de balk midden op het scherm (boven de kleuren van de achtergrond), dan zie je glas en kleuren goed
+            Rectangle sb = Screen.PrimaryScreen.Bounds;
+            if (adBarHome != Point.Empty) AdDragLogo(new Point(adBarHome.X, sb.Y + sb.Height / 2 - 30), 400);
         }
 
         void AdThemes()
