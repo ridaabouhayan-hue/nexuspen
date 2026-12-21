@@ -53,7 +53,6 @@ namespace NexusPen
 
         void FreeBuffersLocked()
         {
-            if (Program.SelfTest && committed != null) Console.WriteLine("Buffers vrijgegeven:" + Environment.NewLine + Environment.StackTrace);
             bufW = 0; bufH = 0;
             if (frame != null) { frame.Dispose(); frame = null; }
             if (committed != null) { committed.Dispose(); committed = null; }

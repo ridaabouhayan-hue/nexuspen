@@ -67,8 +67,12 @@ namespace NexusPen
             string[] pagesToShow = SettingsForm.PageIds;
             int pageStep = 0;
             t.Interval = 500;
+            bool inStep = false;
             t.Tick += delegate
             {
+                // een stap die zelf even wacht (DoEvents) mag niet al de volgende stap starten
+                if (inStep) return;
+                inStep = true;
                 try
                 {
                     switch (step++)
@@ -601,6 +605,7 @@ namespace NexusPen
                     }
                 }
                 catch (Exception ex) { Program.SelfTestErrors++; Log.Error("Zelftest stap " + step, ex); Console.Error.WriteLine("Zelftest stap " + step + ": " + ex); }
+                finally { inStep = false; }
             };
             Shown += delegate { t.Start(); };
         }
