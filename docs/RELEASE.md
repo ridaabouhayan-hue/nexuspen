@@ -1,8 +1,13 @@
-NexusPen 1.15.2 for Windows 10 and 11.
+NexusPen 1.16.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.15.2**
+**New in 1.16.0**
+- **Glass, made by NexusPen itself:** every glass effect now has round, soft corners (no more square corners), and the glass is much stronger. Strength Little is now what Extra strong used to be, and the other settings go further from there.
+- **Three really different effects:** Frosted glass takes the colours of what is behind the toolbar, very blurred. Clear glass shows more of what is behind it, only slightly blurred, with a soft shine. Mica uses the colours of your desktop background. The colours are always pulled towards your theme, so the buttons stay easy to see. Your drawing and the board count as well.
+- **Good to know:** if the toolbar is hidden when sharing your screen (Settings > Screen sharing), the glass shows exactly what is behind it. If the toolbar is visible when sharing, Windows also sees the toolbar itself, so the glass then uses the colours around the toolbar instead.
+
+**Also in 1.15.2**
 - **Pixelate has its own pointer:** a crosshair to start exactly where you want, with a small tile of blocks next to it, so you see straight away what the tool does.
 - **Smooth magnifier:** the magnifier now follows every mouse movement straight away, and the glass and what it shows move together. Moving slowly over words no longer stutters.
 - **Settings in a small window:** the list of pages on the left now scrolls (with the mouse wheel) when the window is too low for it, and it stays neatly under the header. The window can no longer be made so small that pages break, and buttons that no longer fit next to each other move to a new line, and the font samples on the Text page always fit their cards. The self-test now photographs every Settings page at the smallest size.

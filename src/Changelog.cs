@@ -11,6 +11,9 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.16.0", "21 December 2026",
+                I("kleuren", "Glass made by NexusPen itself: round, soft corners with every effect, and much stronger (Little is the old Extra strong)"),
+                I("kleuren", "Frosted takes the colours behind the toolbar, Clear shows more of what is behind it with a shine, Mica uses your desktop background")),
             V("1.15.2", "21 December 2026",
                 I("instellingen", "Settings: the page list on the left scrolls in a small window, and every page fits at the smallest size"),
                 I("pixel", "Pixelate has its own pointer: a crosshair with a small block tile, so you see what it will do"),
