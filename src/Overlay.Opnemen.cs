@@ -44,6 +44,7 @@ namespace NexusPen
             Usage.Log("opnemen", "kiezen", area == 1 ? "venster" : area == 2 ? "stuk" : "scherm");
             // altijd eerst laten zien wat er wordt opgenomen, met Start (ook bij Dit scherm)
             recordShade = new RecordShade(this, Math.Max(0, Math.Min(2, area)), delegate(Rectangle r) { recordShade = null; StartCountdown(r); }, delegate { recordShade = null; });
+            recordShade.Owner = this;   // eigendom van de tekenlaag: dan houdt Windows hem er altijd boven (ook boven het bord)
             recordShade.Show();
         }
 
@@ -60,6 +61,7 @@ namespace NexusPen
         {
             CloseRecordFrame();
             recordFrame = new RecordFrame(r);
+            recordFrame.Owner = this;
             recordFrame.Show();
         }
 
@@ -73,6 +75,7 @@ namespace NexusPen
             ShowRecordFrame(r);   // je ziet meteen wat er straks in beeld is
             if (secs == 0) { StartRecording(r); return; }
             recordCountdown = new RecordCountdown(this, secs, delegate { recordCountdown = null; StartRecording(r); }, delegate { recordCountdown = null; CloseRecordFrame(); });
+            recordCountdown.Owner = this;
             recordCountdown.ShowAt(new Point(r.X + r.Width / 2, r.Y + r.Height / 2));
         }
 
@@ -104,6 +107,7 @@ namespace NexusPen
             recordPill.S = W.UiScaleAt(new Point(r.X + r.Width / 2, r.Y));
             recordPill.Rebuild();
             recordPill.Location = PillPlace(r, recordPill.Size);
+            recordPill.Owner = this;
             recordPill.Show();
             if (toolbar != null) toolbar.Invalidate();
             Usage.Log("opnemen", "start", rec.Width + "x" + rec.Height + (mic >= 0 ? " met microfoon" : ""));
@@ -178,7 +182,7 @@ namespace NexusPen
                         if (!save) { if (thumb != null) thumb.Dispose(); Usage.Log("opnemen", "weggegooid", ""); return; }
                         if (ok && File.Exists(rec.FilePath))
                         {
-                            if (recordDone == null || recordDone.IsDisposed) recordDone = new RecordDone(this);
+                            if (recordDone == null || recordDone.IsDisposed) { recordDone = new RecordDone(this); recordDone.Owner = this; }
                             recordDone.ShowFor(rec.FilePath, thumb, len, where);
                             Usage.Log("opnemen", "bewaard", ((int)len.TotalSeconds) + " s, " + rec.FramesWritten + " beelden, " + rec.FramesSkipped + " overgeslagen");
                         }

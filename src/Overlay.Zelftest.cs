@@ -439,6 +439,7 @@ namespace NexusPen
                                         Rectangle ps0 = Screen.PrimaryScreen.Bounds;
                                         RecordShade sh = new RecordShade(this, 2, delegate(Rectangle r0) { }, null);
                                         recordShade = sh;   // zoals echt: dan houdt NexusPen hem boven de tekenlaag en het bord
+                                        sh.Owner = this;
                                         sh.Show();
                                         sh.PresetForTest(new Rectangle(ps0.X + 200, ps0.Y + 200, 640, 360));
                                         KeepRecordingOnTop();
