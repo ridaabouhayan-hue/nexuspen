@@ -226,7 +226,7 @@ namespace NexusPen
         // de opnamebalk, het aftellen en het kaartje boven de tekenlaag houden
         public void KeepRecordingOnTop()
         {
-            foreach (Form f in new Form[] { recordFrame, recordPill, recordCountdown, recordDone })
+            foreach (Form f in new Form[] { recordShade, recordFrame, recordPill, recordCountdown, recordDone })
                 if (f != null && !f.IsDisposed && f.Visible && f.IsHandleCreated) W.KeepOnTop(f.Handle);
         }
     }

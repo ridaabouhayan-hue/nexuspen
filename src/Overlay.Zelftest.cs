@@ -423,7 +423,7 @@ namespace NexusPen
                                                     for (int k = 0; k <= 120; k++)
                                                     {
                                                         PointF raw = new PointF(50 + k * 6.5f, yy + (float)Math.Round(Math.Sin(k / 18.0) * 3 + rnd.Next(-1, 2)));
-                                                        if (ms.Style == Stroke.FlatMarker) { float kk = 1f - (float)Math.Exp(-16 / 36.0); sm = new PointF(sm.X + (raw.X - sm.X) * kk, sm.Y + (raw.Y - sm.Y) * kk); raw = sm; }
+                                                        { float kk = 1f - (float)Math.Exp(-16 / 36.0); sm = new PointF(sm.X + (raw.X - sm.X) * kk, sm.Y + (raw.Y - sm.Y) * kk); raw = sm; }
                                                         if (ms.Pts.Count == 0 || Math.Abs(raw.X - ms.Pts[ms.Pts.Count - 1].X) + Math.Abs(raw.Y - ms.Pts[ms.Pts.Count - 1].Y) > 1.5f) ms.Pts.Add(raw);
                                                     }
                                                     Render.Draw(mg, ms, 1f);
@@ -438,15 +438,20 @@ namespace NexusPen
                                     {
                                         Rectangle ps0 = Screen.PrimaryScreen.Bounds;
                                         RecordShade sh = new RecordShade(this, 2, delegate(Rectangle r0) { }, null);
+                                        recordShade = sh;   // zoals echt: dan houdt NexusPen hem boven de tekenlaag en het bord
                                         sh.Show();
                                         sh.PresetForTest(new Rectangle(ps0.X + 200, ps0.Y + 200, 640, 360));
+                                        KeepRecordingOnTop();
                                         for (int wi = 0; wi < 6; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
                                         using (Bitmap sb = new Bitmap(ps0.Width, ps0.Height))
                                         {
                                             using (Graphics sg = Graphics.FromImage(sb)) W.CopyScreen(sg, ps0);
                                             sb.Save(Path.Combine(shots, "29-opnemen-kiezen.png"), ImageFormat.Png);
                                         }
-                                        sh.Close();
+                                        bool shown = sh.Visible && !sh.IsDisposed;
+                                        Console.WriteLine("Opnemen kiezen: in beeld " + shown);
+                                        if (!shown) { Program.SelfTestErrors++; Console.Error.WriteLine("Opnemen kiezen sluit vanzelf"); }
+                                        sh.Close(); recordShade = null;
                                     }
                                     catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Opnemen kiezen werkt niet: " + ex.Message); }
                                     // opnemen: de opnamebalk komt nooit over de werkbalk, en een korte opname geeft een echt filmpje

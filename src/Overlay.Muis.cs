@@ -279,8 +279,8 @@ namespace NexusPen
                     PointF last = current.Pts[n - 1];
                     // vloeiende lijn: elk nieuw punt komt maar een stukje richting de muis (een trillende hand wordt rustig)
                     // (op tijd gebaseerd: even rustig met een snelle of een langzame muis)
-                    // de platte markeerstift altijd een beetje rustig: met een brede punt zie je anders elk trillinkje van je hand
-                    bool flatMarker = current.Tool == Tool.Marker && (current.Style & Stroke.FlatMarker) != 0;
+                    // de markeerstift altijd een beetje rustig: met een brede punt zie je anders elk trillinkje van je hand
+                    bool flatMarker = current.Tool == Tool.Marker;
                     if ((Cfg.Smooth || flatMarker) && current.Tool != Tool.Laser)
                     {
                         int now = Environment.TickCount, dt = Math.Max(1, Math.Min(100, now - smoothTick)); smoothTick = now;
@@ -367,7 +367,7 @@ namespace NexusPen
             }
             if (current == null) return;
             // vloeiende lijn: het laatste stukje tot waar je echt losliet
-            if ((Cfg.Smooth || (current.Tool == Tool.Marker && (current.Style & Stroke.FlatMarker) != 0)) && (current.Tool == Tool.Pen || current.Tool == Tool.Marker) && current.Pts.Count > 1)
+            if ((Cfg.Smooth || current.Tool == Tool.Marker) && (current.Tool == Tool.Pen || current.Tool == Tool.Marker) && current.Pts.Count > 1)
             {
                 PointF endP = drawLoupe != null ? ClampActive(LoupePoint(e.Location)) : ClampActive(e.Location);   // de echte plek waar je losliet
                 PointF last = current.Pts[current.Pts.Count - 1];
