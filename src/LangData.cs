@@ -553,6 +553,8 @@ namespace NexusPen
             new string[] { "Tekenen in het vergrootglas", "Draw in the magnifier", "Dessiner dans la loupe", "Dibujar en la lupa", "Desenhar na lupa", "Büyüteçte çiz", "Рисовать в лупе", "الرسم داخل المكبّر", "在放大镜中绘图" },
             new string[] { "Muisaanwijzer tonen", "Show mouse pointer", "Afficher le pointeur", "Mostrar el puntero", "Mostrar o ponteiro", "Fare işaretçisini göster", "Показывать указатель", "إظهار مؤشر الفأرة", "显示鼠标指针" },
             new string[] { "Peninstellingen openen...", "Open pen settings...", "Ouvrir les réglages du stylo...", "Abrir ajustes del bolígrafo...", "Abrir configurações da caneta...", "Kalem ayarlarını aç...", "Открыть настройки пера...", "فتح إعدادات القلم...", "打开笔设置..." },
+            new string[] { "Platte punt", "Flat tip", "Pointe plate", "Punta plana", "Ponta plana", "Düz uç", "Плоский кончик", "رأس مسطح", "扁头" },
+            new string[] { "Ronde punt", "Round tip", "Pointe ronde", "Punta redonda", "Ponta redonda", "Yuvarlak uç", "Круглый кончик", "رأس دائري", "圆头" },
             new string[] { "1 seconde", "1 second", "1 seconde", "1 segundo", "1 segundo", "1 saniye", "1 секунда", "ثانية واحدة", "1 秒" },
             new string[] { "{0} seconden", "{0} seconds", "{0} secondes", "{0} segundos", "{0} segundos", "{0} saniye", "{0} сек.", "{0} ثوانٍ", "{0} 秒" },
             new string[] { "Blijft staan (tot een nieuwe lijn)", "Stays (until a new line)", "Reste (jusqu'à un nouveau trait)", "Se queda (hasta una línea nueva)", "Fica (até uma nova linha)", "Kalır (yeni bir çizgiye kadar)", "Остаётся (до новой линии)", "تبقى (حتى خط جديد)", "保留（直到画新线）" },

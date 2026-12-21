@@ -403,6 +403,29 @@ namespace NexusPen
                                         strokes.Clear(); strokes.AddRange(keepE); StoreActive(); Rebuild();
                                         Cfg.EraserMode = keepMode;
                                     }
+                                    // markeerstift: een plaatje met een trillende hand (zoals echt), plat en rond, om de randjes te bekijken
+                                    try
+                                    {
+                                        using (Bitmap mb = new Bitmap(900, 300, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                                        {
+                                            using (Graphics mg = Graphics.FromImage(mb))
+                                            {
+                                                mg.Clear(Color.FromArgb(28, 28, 28));
+                                                Render.Setup(mg);
+                                                Random rnd = new Random(7);
+                                                for (int row = 0; row < 4; row++)
+                                                {
+                                                    Stroke ms = new Stroke(); ms.Tool = Tool.Marker; ms.Width = row < 2 ? 10 : 6; ms.Color = row % 2 == 0 ? Color.FromArgb(37, 99, 235) : Color.FromArgb(250, 204, 21);
+                                                    if (row != 3) ms.Style = Stroke.FlatMarker;
+                                                    float yy = 50 + row * 65;
+                                                    for (int k = 0; k <= 60; k++) ms.Pts.Add(new PointF(50 + k * 13, yy + (float)Math.Round(Math.Sin(k / 9.0) * 3 + rnd.Next(-1, 2))));   // hele pixels, zoals de muis
+                                                    Render.Draw(mg, ms, 1f);
+                                                }
+                                            }
+                                            mb.Save(Path.Combine(shots, "28-markeerstift.png"), System.Drawing.Imaging.ImageFormat.Png);
+                                        }
+                                    }
+                                    catch (Exception ex) { Log.Error("Zelftest markeerstift", ex); }
                                     // opnemen: de opnamebalk komt nooit over de werkbalk, en een korte opname geeft een echt filmpje
                                     {
                                         Rectangle full = Screen.PrimaryScreen.Bounds;

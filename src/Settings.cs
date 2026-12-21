@@ -54,6 +54,7 @@ namespace NexusPen
         public bool FadeBar;                    // werkbalk en logo vervagen als je muis weggaat
         public bool ClickRings;                 // bij elke klik een kringetje (rechtermuisknop op de knop Muis)
         public int EraserMode = 0;              // gum: 0 hele lijn, 1 alleen wat de gum raakt
+        public bool MarkerFlat = true;          // markeerstift: platte punt (zoals een echte) of rond
         // opnemen
         public string RecordFolder = "";        // leeg = Video's\NexusPen
         public int RecordQuality = 1;           // 0 720p, 1 1080p, 2 ware grootte

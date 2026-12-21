@@ -118,9 +118,13 @@ namespace NexusPen
             using (g)
             {
                 RectangleF r = new RectangleF((float)Math.Round(c - w / 2), (float)Math.Round(c - h / 2), (float)Math.Round(w), (float)Math.Round(h));
-                if (fill.A > 0) using (SolidBrush br = new SolidBrush(fill)) g.FillRectangle(br, r);
-                using (Pen p = new Pen(Color.FromArgb(230, 255, 255, 255), 2.2f)) g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
-                using (Pen p = new Pen(Color.FromArgb(200, 20, 20, 24), 1f)) g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
+                using (GraphicsPath gp = new GraphicsPath())
+                {
+                    gp.AddEllipse(r);   // de punt: een smal staand ovaaltje, net als de streep
+                    if (fill.A > 0) using (SolidBrush br = new SolidBrush(fill)) g.FillPath(br, gp);
+                    using (Pen p = new Pen(Color.FromArgb(230, 255, 255, 255), 2.2f)) g.DrawPath(p, gp);
+                    using (Pen p = new Pen(Color.FromArgb(200, 20, 20, 24), 1f)) g.DrawPath(p, gp);
+                }
             }
             return b;
         }

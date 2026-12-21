@@ -553,3 +553,5 @@ In beeld | On screen | À l'écran | En pantalla | No ecrã | Ekranda | В ка�
 Werkbalk in de opname | Toolbar in the recording | Barre d'outils dans l'enregistrement | Barra en la grabación | Barra na gravação | Kayıtta araç çubuğu | Панель в записи | الشريط في التسجيل | 录制中的工具栏
 Verbergen | Hide | Masquer | Ocultar | Ocultar | Gizle | Скрыть | إخفاء | 隐藏
 Tonen | Show | Afficher | Mostrar | Mostrar | Göster | Показать | إظهار | 显示
+Platte punt | Flat tip | Pointe plate | Punta plana | Ponta plana | Düz uç | Плоский кончик | رأس مسطح | 扁头
+Ronde punt | Round tip | Pointe ronde | Punta redonda | Ponta redonda | Yuvarlak uç | Круглый кончик | رأس دائري | 圆头

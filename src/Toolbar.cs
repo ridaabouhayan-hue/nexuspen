@@ -960,6 +960,10 @@ namespace NexusPen
                     m.AddIcon(L.T("Peninstellingen openen..."), "instellingen", delegate { o.ShowSettings("Pen"); });
                     return true;
                 case "markeer":
+                    // de punt: plat (zoals een echte markeerstift) of rond
+                    m.AddCheck(L.T("Platte punt"), c.MarkerFlat, delegate { c.MarkerFlat = true; save(); o.SetTool(Tool.Marker); });
+                    m.AddCheck(L.T("Ronde punt"), !c.MarkerFlat, delegate { c.MarkerFlat = false; save(); o.SetTool(Tool.Marker); });
+                    m.AddSeparator();
                     AddWidths(m, Tool.Marker, new float[] { 3, 6, 10, 16 });
                     return true;
                 case "laser":

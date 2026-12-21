@@ -264,7 +264,8 @@ namespace NexusPen
                     case Tool.Marker:
                     {
                         Color col = Color.FromArgb(110, CurrentColor); float w = Render.MarkerWidth(PenWidth);
-                        c = ToolCursor.For("marker|" + w + "|" + col.ToArgb(), delegate { return ToolCursor.Nib(Render.MarkerNib(w), w, col); });   // de platte punt
+                        bool flat = Cfg.MarkerFlat;
+                        c = ToolCursor.For("marker|" + w + "|" + col.ToArgb() + "|" + flat, delegate { return flat ? ToolCursor.Nib(Render.MarkerNib(w), w, col) : ToolCursor.Circle(w, col); });   // platte of ronde punt
                         break;
                     }
                     case Tool.Laser:

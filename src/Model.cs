@@ -41,7 +41,7 @@ namespace NexusPen
         internal int vCount, vStyle; internal PointF vFirst, vLast; internal float vWidth;
         internal LinkedListNode<Stroke> vNode;
 
-        public const int Chalk = 1, Callig = 2;
+        public const int Chalk = 1, Callig = 2, FlatMarker = 4;   // 4: markeerstift met een platte punt
 
         // Onthouden omtrek (zie Render.Bounds). Klopt zolang punten, dikte en tekst niet veranderen.
         internal RectangleF BCache;

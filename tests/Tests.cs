@@ -304,9 +304,9 @@ static class Tests {
     }
     // markeerstift met een platte punt: opzij breed, op en neer dun (alleen op Windows: daar werkt de schuine pen van .NET echt)
     if (Environment.OSVersion.Platform == PlatformID.Win32NT) {
-      var mh = new Stroke{Tool=Tool.Marker, Color=Color.Red, Width=4};   // hoogte 4*3+8 = 20, punt 4.8 breed
+      var mh = new Stroke{Tool=Tool.Marker, Color=Color.Red, Width=4, Style=Stroke.FlatMarker};   // hoogte 4*3+8 = 20, punt 4.8 breed
       mh.Pts.Add(new PointF(20, 50)); mh.Pts.Add(new PointF(180, 50));
-      var mv = new Stroke{Tool=Tool.Marker, Color=Color.Red, Width=4};
+      var mv = new Stroke{Tool=Tool.Marker, Color=Color.Red, Width=4, Style=Stroke.FlatMarker};
       mv.Pts.Add(new PointF(250, 20)); mv.Pts.Add(new PointF(250, 180));
       using (var bm = new Bitmap(300, 200, PixelFormat.Format32bppArgb)) {
         using (var g = Graphics.FromImage(bm)) { Render.Setup(g); Render.Draw(g, mh, 1f); Render.Draw(g, mv, 1f); }

@@ -204,6 +204,7 @@ namespace NexusPen
             if (drawLoupe != null) current.Width = Math.Max(0.6f, PenWidth / Math.Max(1f, drawLoupe.Zoom));   // in het glas even dik als gewoon, dus op het scherm dunner
             if (Cfg.Chalk && CurrentTool == Tool.Pen) current.Style |= Stroke.Chalk;
             else if (Cfg.PenStyle == 1 && CurrentTool == Tool.Pen) current.Style |= Stroke.Callig;
+            if (Cfg.MarkerFlat && CurrentTool == Tool.Marker) current.Style |= Stroke.FlatMarker;
             // drukgevoeligheid: alleen als er net een echte pen op het scherm kwam (met de muis blijft de lijn gewoon even dik)
             if (Cfg.Pressure && CurrentTool == Tool.Pen && PenPressureFresh) current.Press = new List<float> { penPressure };
             smoothAt = p; smoothTick = Environment.TickCount;
