@@ -1654,7 +1654,7 @@ namespace NexusPen
 
         // Dingen die bij deze computer horen (plek van de balk, opstarten): niet meenemen naar een andere computer
         // (en je keuzes over privacy: gebruiksgegevens en de check op een nieuwe versie blijven zoals ze hier staan)
-        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "Vertical", "Usage", "UsageCats", "UpdateCheck" };
+        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "RecordFolder", "RecordMicName", "Vertical", "Usage", "UsageCats", "UpdateCheck" };
 
         void ExportSettings()
         {
@@ -1762,6 +1762,7 @@ namespace NexusPen
             y = Section(y, L.T("In beeld"));
             y = Segments(y, L.T("Werkbalk in de opname"), null, new string[] { L.T("Verbergen"), L.T("Tonen") }, delegate { return c.RecordShowBar ? 1 : 0; }, delegate(int i) { c.RecordShowBar = i == 1; });
             y = Toggle(y, L.T("Klikken laten zien (rode kring)"), null, delegate { return c.ClickRings; }, delegate(bool v) { c.ClickRings = v; ov.ApplyKeyHook(); });
+            y = Toggle(y, L.T("Ik deel ook mijn scherm (Teams, Zoom)"), null, delegate { return c.RecordWhileSharing; }, delegate(bool v) { c.RecordWhileSharing = v; });
         }
 
         void ChooseRecordFolder()

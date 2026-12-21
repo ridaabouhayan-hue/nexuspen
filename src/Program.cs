@@ -138,7 +138,13 @@ namespace NexusPen
                     try { created = m.WaitOne(30000); } catch (AbandonedMutexException) { created = true; }
                     if (!created) return 0;
                 }
-                if (!created) { MessageBox.Show("NexusPen draait al. Kijk rechtsonder bij de klok.", "NexusPen"); return 0; }
+                if (!created)
+                {
+                    if (Overlay.StartCollapsed) return 0;   // bij het opstarten van Windows: stil, hij draait al
+                    try { L.Set(Settings.Load().Language); } catch { }   // in jouw taal
+                    MessageBox.Show(L.T("NexusPen draait al. Kijk rechtsonder bij de klok."), "NexusPen");
+                    return 0;
+                }
                 SetDpiAwareness();
                 StartProfile();
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

@@ -1281,6 +1281,8 @@ namespace NexusPen
             SyncCfg();
             Cfg.Save();
             SaveNow();
+            // "Tekening bewaren: Nooit": dan ook echt niets laten staan (niet bij bijwerken: dan komt je tekening na de update terug)
+            if (Cfg.KeepDrawing == 0 && !File.Exists(Updates.FlagPath)) { try { StrokeStore.WipeDrawings(); } catch (Exception ex) { Log.Error("Tekening wissen bij afsluiten", ex); } }
             Usage.ToolChanged(null);
             Usage.Log("stop", "", "");
             Usage.Flush();

@@ -204,12 +204,14 @@ namespace NexusPen
         void OpenTextInput(Point clientPt) { OpenTextInput(clientPt, null); }
 
         // Nieuwe tekst, of een bestaande tekst wijzigen (editing != null)
+        List<List<Stroke>> typingRedo;
         void OpenTextInput(Point clientPt, Stroke editing)
         {
             CloseTextInput(true);
             if (editing != null)
             {
                 // de oude tekst even uit de tekening halen; Ongedaan maken zet hem terug
+                typingRedo = new List<List<Stroke>>(redo);   // verandert er niets, dan blijft Opnieuw doen gewoon werken
                 Checkpoint();
                 typingUndoCount = undo.Count;
                 typingIndex = strokes.IndexOf(editing);
@@ -321,10 +323,14 @@ namespace NexusPen
                 {
                     strokes.Insert(i, typingOld);
                     // er is niets veranderd: de stap voor Ongedaan maken weer weghalen (alleen als hij nog bovenop ligt)
-                    if (undo.Count > 0 && undo.Count == typingUndoCount) undo.RemoveAt(undo.Count - 1);
+                    if (undo.Count > 0 && undo.Count == typingUndoCount)
+                    {
+                        undo.RemoveAt(undo.Count - 1);
+                        if (typingRedo != null && redo.Count == 0) redo.AddRange(typingRedo);
+                    }
                 }
                 else if (!empty) strokes.Insert(i, t);
-                typingOld = null; typingIndex = -1; typingUndoCount = -1;
+                typingOld = null; typingIndex = -1; typingUndoCount = -1; typingRedo = null;
                 MarkChanged();
                 Rebuild();
                 return;

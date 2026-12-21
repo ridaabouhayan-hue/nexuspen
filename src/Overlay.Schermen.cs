@@ -35,16 +35,30 @@ namespace NexusPen
         {
             FreeBuffersLocked();
             int w = Math.Max(1, vs.Width), h = Math.Max(1, vs.Height);
-            IntPtr screen = W.GetDC(IntPtr.Zero);
-            memDC = W.CreateCompatibleDC(screen);
-            W.ReleaseDC(IntPtr.Zero, screen);
-            W.BITMAPINFOHEADER bi = new W.BITMAPINFOHEADER();
-            bi.biSize = (uint)Marshal.SizeOf(typeof(W.BITMAPINFOHEADER));
-            bi.biWidth = w; bi.biHeight = -h; bi.biPlanes = 1; bi.biBitCount = 32;
-            hBmp = W.CreateDIBSection(memDC, ref bi, 0, out bits, IntPtr.Zero, 0);
-            oldBmp = W.SelectObject(memDC, hBmp);
-            frame = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, bits);
-            committed = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            try
+            {
+                IntPtr screen = W.GetDC(IntPtr.Zero);
+                memDC = W.CreateCompatibleDC(screen);
+                W.ReleaseDC(IntPtr.Zero, screen);
+                if (memDC == IntPtr.Zero) throw new OutOfMemoryException("geen tekenvlak (DC)");
+                W.BITMAPINFOHEADER bi = new W.BITMAPINFOHEADER();
+                bi.biSize = (uint)Marshal.SizeOf(typeof(W.BITMAPINFOHEADER));
+                bi.biWidth = w; bi.biHeight = -h; bi.biPlanes = 1; bi.biBitCount = 32;
+                hBmp = W.CreateDIBSection(memDC, ref bi, 0, out bits, IntPtr.Zero, 0);
+                if (hBmp == IntPtr.Zero || bits == IntPtr.Zero) throw new OutOfMemoryException("geen tekenvlak " + w + "x" + h);
+                oldBmp = W.SelectObject(memDC, hBmp);
+                frame = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, bits);
+                committed = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            }
+            catch (Exception ex)
+            {
+                // Windows gaf even te weinig geheugen (na de slaapstand of een schermwissel): niets tekenen en het straks opnieuw proberen
+                Log.Error("Tekenvlak maken", ex);
+                FreeBuffersLocked();
+                buffersFailedAt = DateTime.Now;
+                return;
+            }
+            buffersFailedAt = DateTime.MinValue;
             bufW = w; bufH = h;
             fullDirty = true;
             lastTransient = Rectangle.Empty;
@@ -60,10 +74,25 @@ namespace NexusPen
             if (committed != null) { committed.Dispose(); committed = null; }
             if (memDC != IntPtr.Zero)
             {
-                W.SelectObject(memDC, oldBmp);
-                W.DeleteObject(hBmp);
+                if (oldBmp != IntPtr.Zero) W.SelectObject(memDC, oldBmp);
                 W.DeleteDC(memDC);
                 memDC = IntPtr.Zero;
+            }
+            if (hBmp != IntPtr.Zero) W.DeleteObject(hBmp);
+            hBmp = IntPtr.Zero; oldBmp = IntPtr.Zero; bits = IntPtr.Zero;
+        }
+
+        DateTime buffersFailedAt = DateTime.MinValue;
+
+        // Het tekenvlak lukte niet: om de 2 seconden opnieuw proberen, en als het lukt alles opnieuw tekenen
+        void RetryBuffersLocked()
+        {
+            if (buffersFailedAt == DateTime.MinValue || (DateTime.Now - buffersFailedAt).TotalSeconds < 2) return;
+            SetupBuffersLocked();
+            if (committed != null)
+            {
+                Log.Info("Tekenvlak is er weer");
+                try { BeginInvoke((MethodInvoker)delegate { Rebuild(); RenderFrame(); }); } catch { }
             }
         }
 
@@ -73,7 +102,20 @@ namespace NexusPen
         // Wordt aangeroepen vanaf de draad van de opname.
         public Rectangle CopyInk(Rectangle screen, IntPtr dst, int dstStride)
         {
-            lock (bufferLock)
+            // is de tekenlaag net aan het tekenen, dan niet wachten (anders wachtten je pen en het filmpje op elkaar):
+            // dan het vorige stuk tekening nog een keer (dat staat nog in dst)
+            if (!System.Threading.Monitor.TryEnter(bufferLock, 3)) return lastInkCopy;
+            try
+            {
+                lastInkCopy = CopyInkLocked(screen, dst, dstStride);
+                return lastInkCopy;
+            }
+            finally { System.Threading.Monitor.Exit(bufferLock); }
+        }
+        Rectangle lastInkCopy;
+
+        Rectangle CopyInkLocked(Rectangle screen, IntPtr dst, int dstStride)
+        {
             {
                 if (!inkShowing || bits == IntPtr.Zero || bufW <= 0 || inkHwnd == IntPtr.Zero || !W.IsWindowVisible(inkHwnd)) return Rectangle.Empty;
                 Rectangle v = vs;
@@ -176,7 +218,7 @@ namespace NexusPen
                 RenderFrame();
                 // alleen bij een echte wissel alles opnieuw passend maken (Windows meldt soms een wissel zonder dat er iets anders is)
                 bool real = sizeChanged || screensDiffer || oldVs.Location != now.Location;
-                if (toolbar != null) { if (real) toolbar.ScreensChanged(); else toolbar.EnsureOnScreen(); toolbar.KeepAllOnTop(); }
+                if (toolbar != null) { if (real) toolbar.ScreensChanged(); else toolbar.EnsureOnScreen(false); toolbar.KeepAllOnTop(); }
                 if (TimerVisible && real) lesTimer.ScreensChanged();
                 foreach (Loupe l in pinnedLoupes) { KeepFormOnScreen(l); if (l.Strip != null && l.Strip.Visible) KeepFormOnScreen(l.Strip); }
                 KeepExtrasOnTop();
@@ -309,6 +351,7 @@ namespace NexusPen
                     float ax = fromVs.X - o.X, ay = fromVs.Y - o.Y;
                     if (k == 1f && ox + ax == 0 && oy + ay == 0) return;   // staat al goed
                     for (int i = 0; i < st.Pts.Count; i++) st.Pts[i] = new PointF(ox + (st.Pts[i].X + ax) * k, oy + (st.Pts[i].Y + ay) * k);
+                    Render.MapHoles(st, ax, ay, k, ox, oy);   // weggegumde stukjes gaan mee
                     if (k != 1f) { st.Width *= k; if (st.FontSize > 0) st.FontSize *= k; }
                     moved++;
                 });
@@ -423,6 +466,7 @@ namespace NexusPen
                     if (!src.Contains(Point.Round(c))) return s0;   // staat niet op dit scherm: laten staan
                     Stroke s = s0.Clone();
                     for (int i = 0; i < s.Pts.Count; i++) s.Pts[i] = new PointF(ox + (s.Pts[i].X - src.X) * k, oy + (s.Pts[i].Y - src.Y) * k);
+                    Render.MapHoles(s, -src.X, -src.Y, k, ox, oy);
                     s.Width *= k; if (s.FontSize > 0) s.FontSize *= k;
                     return s;
                 };

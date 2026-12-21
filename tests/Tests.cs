@@ -532,6 +532,28 @@ static class Tests {
       } finally { Glas.CaptureForTest = null; }
     }
 
+    // Veilig wegschrijven: na stroomuitval (bestand vol nullen) komt de vorige versie terug
+    {
+      string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_veilig_" + Guid.NewGuid().ToString("N"));
+      System.IO.Directory.CreateDirectory(dir);
+      string f = System.IO.Path.Combine(dir, "x.ini");
+      SafeFile.Write(f, "# NexusPen\r\nA=1\r\n", true);
+      SafeFile.Write(f, "# NexusPen\r\nA=2\r\n", true);
+      Check(SafeFile.ReadLines(f)[1] == "A=2", "Veilig bewaren: de nieuwste versie");
+      System.IO.File.WriteAllBytes(f, new byte[64]);   // zoals na stroomuitval
+      Check(SafeFile.ReadLines(f).Length > 1 && SafeFile.ReadLines(f)[1] == "A=1", "Kapot bestand: de vorige versie wordt gelezen");
+      System.IO.File.WriteAllText(f, "");
+      Check(SafeFile.ReadLines(f)[1] == "A=1", "Leeg bestand: de vorige versie wordt gelezen");
+      try { System.IO.Directory.Delete(dir, true); } catch { }
+    }
+
+    // Weggegumde gaatjes gaan mee naar een ander scherm (zoals de punten)
+    {
+      Stroke h = new Stroke(); h.Tool = Tool.Pen; h.Pts.Add(new PointF(100, 100)); h.Holes = new List<RectangleF> { new RectangleF(90, 90, 20, 20) };
+      Render.MapHoles(h, -50, -50, 2f, 10, 20);
+      Check(Math.Abs(h.Holes[0].X - 90) < 0.01 && Math.Abs(h.Holes[0].Y - 100) < 0.01 && Math.Abs(h.Holes[0].Width - 40) < 0.01, "Gaatjes mee bij een ander scherm: " + h.Holes[0]);
+    }
+
     Console.WriteLine(fails == 0 ? "\nALLE TESTS GESLAAGD" : "\n" + fails + " TEST(S) MISLUKT");
     return fails;
   }

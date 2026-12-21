@@ -71,6 +71,7 @@ namespace NexusPen
         public bool RecordMic = true;
         public string RecordMicName = "";       // leeg = de standaardmicrofoon van Windows
         public bool RecordShowBar;              // werkbalk zichtbaar in de opname
+        public bool RecordWhileSharing;         // je deelt ook je scherm (Teams, Zoom): de tekening blijft daar zichtbaar tijdens het opnemen
         public int RecordArea = 0;              // 0 dit scherm, 1 een venster, 2 een stuk
         public bool RecordButtonAdded;          // eenmalig: de knop Opnemen in je balk (vanaf 1.9.0)
         public string HotkeyRecord = "Ctrl+Shift+U";
@@ -187,14 +188,15 @@ namespace NexusPen
         {
             Settings s = new Settings();
             bool isOld = false, hasV2 = false, existed = false, hasLang = false, hasUsageV2 = false;
+            int known = 0;
             try
             {
-                if (File.Exists(path))
+                if (File.Exists(path) || File.Exists(path + ".bak"))
                 {
                     existed = true;
                     Dictionary<string, System.Reflection.FieldInfo> byName = new Dictionary<string, System.Reflection.FieldInfo>();
                     foreach (System.Reflection.FieldInfo f in Fields) byName[f.Name] = f;
-                    foreach (string line in File.ReadAllLines(path))
+                    foreach (string line in SafeFile.ReadLines(path))   // leeg of kapot (stroomuitval): de vorige versie
                     {
                         int i = line.IndexOf('=');
                         if (i < 0) continue;
@@ -205,8 +207,9 @@ namespace NexusPen
                         if (k == "UsageV2") hasUsageV2 = true;
                         if (k == "Language" || k == "taal") hasLang = true;
                         System.Reflection.FieldInfo f;
-                        if (byName.TryGetValue(k, out f)) Read(f, v, s);
+                        if (byName.TryGetValue(k, out f)) { Read(f, v, s); known++; }
                     }
+                    if (known == 0) existed = false;   // leeg of onleesbaar (en geen reservekopie): als een eerste start, in de taal van Windows
                 }
             }
             catch { }
@@ -293,10 +296,9 @@ namespace NexusPen
                 List<string> lines = new List<string>();
                 lines.Add("# NexusPen instellingen");
                 foreach (System.Reflection.FieldInfo f in Fields) lines.Add(f.Name + "=" + Write(f.GetValue(this)));
-                string tmp = path + ".tmp";
-                File.WriteAllLines(tmp, lines.ToArray(), Encoding.UTF8);
-                if (File.Exists(path)) { try { File.Replace(tmp, path, null); } catch { File.Copy(tmp, path, true); File.Delete(tmp); } }
-                else File.Move(tmp, path);
+                // de eigen instellingen met een reservekopie; een export (naar een stick) zonder
+                bool own = string.Equals(Path.GetFullPath(path), Path.GetFullPath(FilePath), StringComparison.OrdinalIgnoreCase);
+                SafeFile.Write(path, string.Join("\r\n", lines.ToArray()) + "\r\n", own);
                 return File.Exists(path);
             }
             catch (Exception ex) { Log.Error("Instellingen bewaren mislukt", ex); return false; }

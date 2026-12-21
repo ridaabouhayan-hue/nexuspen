@@ -652,12 +652,8 @@ namespace NexusPen
 
         void PickColor()
         {
-            using (ColorDialog cd = new ColorDialog())
-            {
-                cd.FullOpen = true;
-                cd.Color = ov.SelectedColor;
-                if (cd.ShowDialog() == DialogResult.OK) ov.RecolorSelected(cd.Color);
-            }
+            Color c;
+            if (ov.PickColor(ov.SelectedColor, out c)) ov.RecolorSelected(c);
         }
 
         protected override void PaintExtra(Graphics g)
@@ -929,7 +925,13 @@ namespace NexusPen
         {
             value = v; min = mn; max = mx; label = lbl;
             Rebuild();
-            Location = new Point(at.X + (int)(22 * S), at.Y - Height / 2);
+            // naast de muis, binnen het scherm (aan de rechterrand: links van de muis)
+            Rectangle wa = Screen.FromPoint(at).WorkingArea;
+            int x = at.X + (int)(22 * S), y = at.Y - Height / 2;
+            if (x + Width > wa.Right) x = at.X - (int)(22 * S) - Width;
+            x = Math.Max(wa.Left, Math.Min(wa.Right - Width, x));
+            y = Math.Max(wa.Top, Math.Min(wa.Bottom - Height, y));
+            Location = new Point(x, y);
             if (!Visible) Show();
             W.KeepOnTop(Handle);
             Invalidate();

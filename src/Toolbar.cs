@@ -233,21 +233,24 @@ namespace NexusPen
 
         byte OpacityValue { get { int i = ov.Cfg.OpacityIndex; return (byte)(i == 1 ? 230 : i == 2 ? 204 : 255); } }
 
-        public void ResetPosition()
+        // expand: ingeklapt weer openklappen (niet bij een schermwissel: dan blijft ingeklapt ingeklapt, alleen op een plek die er nog is)
+        public void ResetPosition() { ResetPosition(true); }
+        public void ResetPosition(bool expand)
         {
             Rectangle wa = Screen.PrimaryScreen.WorkingArea;
             if (vertical) Location = new Point(wa.Left + (int)(12 * S), wa.Top + (wa.Height - Height) / 2);
             else Location = new Point(wa.Left + (wa.Width - Width) / 2, wa.Top + (int)(12 * S));
             if (docked) Undock();
-            if (collapsed) ov.ExpandAll();
+            if (collapsed && expand) ov.ExpandAll();
         }
 
-        public void EnsureOnScreen()
+        public void EnsureOnScreen() { EnsureOnScreen(true); }
+        public void EnsureOnScreen(bool expand)
         {
             Rectangle me = Bounds;
             foreach (Screen sc in Screen.AllScreens)
                 if (sc.WorkingArea.IntersectsWith(new Rectangle(me.X + 10, me.Y + 10, 20, 20))) return;
-            ResetPosition();
+            ResetPosition(expand);
         }
 
         // Thema, grootte, stand, hoeken, volgorde of taal veranderd
@@ -723,7 +726,7 @@ namespace NexusPen
         {
             ClosePopups();
             HideMiniBar();
-            EnsureOnScreen();
+            EnsureOnScreen(false);   // beamer eraf terwijl je ingeklapt bent: ingeklapt blijven (anders ging de tekenmodus vanzelf weer aan)
             if (collapsed || docked)
             {
                 float want = W.UiScaleAt(new Point(Left + 10, Top + 10)) * ov.Cfg.BarZoom;
@@ -1612,7 +1615,7 @@ namespace NexusPen
         {
             if (collapsed) return;
             if (toast == null || toast.IsDisposed) toast = new Toast(ov);
-            toast.S = W.UiScaleAt(Location);
+            toast.S = W.UiScaleAt(Control.MousePosition);   // de melding komt bij je muis: die schaal
             toast.ShowAction(text, "", label, icon, click);
         }
 
@@ -1620,7 +1623,7 @@ namespace NexusPen
         {
             if (collapsed) return;
             if (toast == null || toast.IsDisposed) toast = new Toast(ov);
-            toast.S = W.UiScaleAt(Location);
+            toast.S = W.UiScaleAt(Control.MousePosition);   // de melding komt bij je muis: die schaal
             toast.ShowMessage(text, bold, folder, icon);
         }
 

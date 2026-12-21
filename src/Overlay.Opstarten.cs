@@ -24,14 +24,16 @@ namespace NexusPen
             base.OnHandleCreated(e);
             W.SetProp(Handle, "MicrosoftTabletPenServiceProperty", new IntPtr(W.TABLET_FLAGS));
             int mods, vk;
-            if (!Settings.ParseHotkey(Cfg.HotkeyDraw, out mods, out vk) || !W.RegisterHotKey(Handle, 1, mods | W.MOD_NOREPEAT, vk))
-                Log.Info("Sneltoets " + Cfg.HotkeyDraw + " kon niet worden ingesteld (ongeldig of al in gebruik door een ander programma)");
-            if (!Settings.ParseHotkey(Cfg.HotkeyHide, out mods, out vk) || !W.RegisterHotKey(Handle, 2, mods | W.MOD_NOREPEAT, vk))
-                Log.Info("Sneltoets " + Cfg.HotkeyHide + " kon niet worden ingesteld (ongeldig of al in gebruik door een ander programma)");
-            if (!Settings.ParseHotkey(Cfg.HotkeyRecord, out mods, out vk) || !W.RegisterHotKey(Handle, 3, mods | W.MOD_NOREPEAT, vk))
-                Log.Info("Sneltoets " + Cfg.HotkeyRecord + " kon niet worden ingesteld (ongeldig of al in gebruik door een ander programma)");
+            foreach (KeyValuePair<int, string> hk in new[] { new KeyValuePair<int, string>(1, Cfg.HotkeyDraw), new KeyValuePair<int, string>(2, Cfg.HotkeyHide), new KeyValuePair<int, string>(3, Cfg.HotkeyRecord) })
+                if (!Settings.ParseHotkey(hk.Value, out mods, out vk) || !W.RegisterHotKey(Handle, hk.Key, mods | W.MOD_NOREPEAT, vk))
+                {
+                    Log.Info("Sneltoets " + hk.Value + " kon niet worden ingesteld (ongeldig of al in gebruik door een ander programma)");
+                    hotkeyStartError = L.F("{0} is al in gebruik door een ander programma.", hk.Value);   // straks even laten zien
+                }
             ApplyKeyHook();   // sneltoetsen overal
         }
+
+        string hotkeyStartError;
 
         // Na het wijzigen in Instellingen: de twee sneltoetsen die overal werken opnieuw vastleggen. Geeft een foutmelding terug of null.
         public string RegisterGlobalHotkeys()
@@ -56,6 +58,14 @@ namespace NexusPen
             toolbar = new Toolbar(this);
             toolbar.Owner = this;
             toolbar.Show();
+            if (hotkeyStartError != null && !Program.SelfTest)
+            {
+                // een sneltoets lukte niet (een ander programma gebruikt hem): even zeggen, anders lijkt hij gewoon niet te werken
+                string msg = hotkeyStartError;
+                System.Windows.Forms.Timer later = new System.Windows.Forms.Timer(); later.Interval = 4000;
+                later.Tick += delegate { later.Stop(); later.Dispose(); if (toolbar != null && !toolbar.IsDisposed) toolbar.ShowToast(msg, L.T("Kies een andere in Instellingen > Sneltoetsen"), null, "info"); };
+                later.Start();
+            }
             SetupTray();
             UpdateTrayIcon();
             L.Changed += delegate { SetupTrayMenu(); if (toolbar != null) toolbar.Restyle(); };

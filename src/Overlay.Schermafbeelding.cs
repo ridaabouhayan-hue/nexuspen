@@ -71,7 +71,8 @@ namespace NexusPen
         {
             try
             {
-                Rectangle r = SystemInformation.VirtualScreen;
+                // alleen het scherm waar je muis staat (met een beamer erbij niet ook je eigen laptopscherm)
+                Rectangle r = Screen.FromPoint(Control.MousePosition).Bounds;
                 using (Bitmap bmp = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppArgb))
                 {
                     using (Graphics g = Graphics.FromImage(bmp))
@@ -91,7 +92,8 @@ namespace NexusPen
                         string to = AskSavePath(L.T("Schermafbeelding bewaren"), ScreenshotDir, name, "PNG|*.png");
                         if (to == null) { if (toolbar != null && onClipboard) toolbar.ShowToast(L.T("Niet bewaard"), L.T("wel gekopieerd naar het klembord"), null, "info"); return; }
                         string td = Path.GetDirectoryName(to);
-                        if (!TrySaveShot(bmp, td, Path.GetFileName(to))) { ShotFailed(onClipboard); return; }
+                        // zelf gekozen: Windows vroeg al of overschrijven mag
+                        if (!TrySaveShot(bmp, td, Path.GetFileName(to), false)) { ShotFailed(onClipboard); return; }
                         LastShotPath = to;
                         Usage.Log("foto", "zelf gekozen map", "");
                         if (toolbar != null) toolbar.ShowToast(L.T("Schermafbeelding opgeslagen in"), Path.GetFileName(td.TrimEnd('\\')) + (onClipboard ? " " + L.T("en gekopieerd naar het klembord") : ""), td, "vink");
@@ -103,7 +105,7 @@ namespace NexusPen
                     foreach (string d in new string[] { ScreenshotDir, DefaultScreenshotDir, DownloadsShotDir })
                         if (d != null && TrySaveShot(bmp, d, name)) { dir = d; break; }
                     if (dir == null) { ShotFailed(onClipboard); return; }
-                    LastShotPath = Path.Combine(dir, name);
+                    LastShotPath = lastSavedShot ?? Path.Combine(dir, name);
                     Usage.Log("foto", "", "");
                     string shown = dir == DefaultScreenshotDir ? L.T("Afbeeldingen") + " > NexusPen" : dir == DownloadsShotDir ? "Downloads > NexusPen" : Path.GetFileName(dir.TrimEnd('\\'));
                     string more = onClipboard ? " " + L.T("en gekopieerd naar het klembord") : "";
@@ -118,14 +120,24 @@ namespace NexusPen
         }
 
         public string LastShotPath;
+        static string lastSavedShot;
         static string DownloadsShotDir
         {
             get { try { return Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"), "NexusPen"); } catch { return null; } }
         }
 
-        static bool TrySaveShot(Bitmap bmp, string dir, string name)
+        static bool TrySaveShot(Bitmap bmp, string dir, string name, bool unique = true)
         {
-            try { Directory.CreateDirectory(dir); bmp.Save(Path.Combine(dir, name), ImageFormat.Png); return true; }
+            try
+            {
+                Directory.CreateDirectory(dir);
+                // twee foto's in dezelfde seconde: de tweede krijgt een nummer (nooit een foto overschrijven)
+                string path = Path.Combine(dir, name);
+                for (int i = 2; unique && File.Exists(path) && i < 1000; i++) path = Path.Combine(dir, Path.GetFileNameWithoutExtension(name) + " (" + i + ")" + Path.GetExtension(name));
+                bmp.Save(path, ImageFormat.Png);
+                lastSavedShot = path;
+                return true;
+            }
             catch (Exception ex) { Log.Error("Schermafbeelding opslaan in " + dir, ex); return false; }
         }
 

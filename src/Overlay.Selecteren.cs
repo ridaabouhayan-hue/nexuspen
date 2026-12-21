@@ -220,7 +220,8 @@ namespace NexusPen
             Bitmap b = ImageStore.Get(selected.Text);
             float w = Render.Bounds(selected).Width;
             if (b == null || b.Width < 1 || w < 1) return;
-            float now = w * 100f / b.Width;
+            int bw = b.Width;   // b kan tijdens het opnieuw tekenen uit het geheugen gaan (veel afbeeldingen): de maat nu onthouden
+            float now = w * 100f / bw;
             int target = 100;
             if (dir > 0) { target = ImageSteps[ImageSteps.Length - 1]; foreach (int st in ImageSteps) if (st > now + 0.5f) { target = st; break; } }
             else if (dir < 0) { target = ImageSteps[0]; for (int i = ImageSteps.Length - 1; i >= 0; i--) if (ImageSteps[i] < now - 0.5f) { target = ImageSteps[i]; break; } }
@@ -228,7 +229,7 @@ namespace NexusPen
             ScaleSelected(target / now);
             // precies op het getal uitkomen (de grootte heeft een onder- en bovengrens, en hoekpunten worden afgerond)
             if (selected == null) return;
-            float want = b.Width * target / 100f, got = Render.Bounds(selected).Width;
+            float want = bw * target / 100f, got = Render.Bounds(selected).Width;
             if (got >= 1 && Math.Abs(got - want) >= 0.5f && Math.Abs(got - want) < want * 0.05f) ScaleSelected(want / got, true);
         }
 
@@ -376,6 +377,36 @@ namespace NexusPen
                 using (bmp) AddImage(bmp, "plakken");
             }
             catch (Exception ex) { Log.Error("Afbeelding plakken", ex); if (toolbar != null) toolbar.ShowToast(L.T("Plakken lukte niet"), "", null, "info"); }
+        }
+
+        // Kleur kiezen met het venster van Windows, altijd bovenop (ook boven het bord). false = niet gekozen.
+        public bool PickColor(Color start, out Color picked)
+        {
+            picked = start;
+            if (ChoosingImage) return false;
+            ChoosingImage = true;   // de Esc in het venster is niet voor de tekenlaag, en de tekenlaag duwt het venster niet weg
+            Form owner = null;
+            try
+            {
+                owner = new Form();
+                owner.FormBorderStyle = FormBorderStyle.None; owner.ShowInTaskbar = false; owner.TopMost = true;
+                owner.StartPosition = FormStartPosition.Manual; owner.Size = new Size(1, 1); owner.Opacity = 0;
+                Point m = Control.MousePosition; owner.Location = new Point(m.X, m.Y);
+                owner.Show();
+                using (ColorDialog cd = new ColorDialog())
+                {
+                    cd.FullOpen = true; cd.Color = start;
+                    if (cd.ShowDialog(owner) != DialogResult.OK) return false;
+                    picked = cd.Color;
+                    return true;
+                }
+            }
+            catch (Exception ex) { Log.Error("Kleur kiezen", ex); return false; }
+            finally
+            {
+                ChoosingImage = false;
+                if (owner != null) { try { owner.Close(); owner.Dispose(); } catch { } }
+            }
         }
 
         // De knop Afbeelding: de verkenner, altijd bovenop (ook boven het bord), om een plaatje te kiezen
