@@ -508,8 +508,8 @@ namespace NexusPen
 
         void AdBarReset()
         {
-            bool change = Cfg.Vertical || Cfg.ThemeIndex != 0 || Cfg.GlassMode != 0 || Cfg.ShortenAt != 0;
-            Cfg.ThemeIndex = 0; Cfg.GlassMode = 0; Cfg.ShortenAt = 0;
+            bool change = Cfg.Vertical || Cfg.ThemeIndex != 0 || Cfg.GlassMode != 0 || Cfg.ShortenAt != 0 || Cfg.ActiveStyle != 0;
+            Cfg.ThemeIndex = 0; Cfg.GlassMode = 0; Cfg.ShortenAt = 0; Cfg.ActiveStyle = 0;
             Point now = toolbar != null ? toolbar.ButtonCenterForTest("logo") : Point.Empty;
             if (adBarHome != Point.Empty && now != Point.Empty && (Math.Abs(now.X - adBarHome.X) > 4 || Math.Abs(now.Y - adBarHome.Y) > 4)) AdDragLogo(adBarHome, 300);
             Cfg.Vertical = false;
@@ -572,7 +572,9 @@ namespace NexusPen
         void AdThemes()
         {
             AdWait(500);
-            foreach (int th in new int[] { 2, 3, 4, 5, 6, 1, 8, 11, 0 }) { Cfg.ThemeIndex = th; ApplySettings(); AdWait(520); }
+            // gekozen knop in de accentkleur (een echte keuze), dan zie je elk thema aan zijn kleur
+            Cfg.ActiveStyle = 1; SetTool(Tool.Pen); ApplySettings(); AdWait(400);
+            foreach (int th in new int[] { 3, 5, 2, 6, 7, 1, 8, 4, 0 }) { Cfg.ThemeIndex = th; ApplySettings(); AdWait(560); }
             foreach (int g in new int[] { 1, 2, 3, 0 }) { Cfg.GlassMode = g; ApplySettings(); AdWait(700); }
             foreach (int n in new int[] { 12, 8, 5, 8, 12, 0 }) { Cfg.ShortenAt = n; ApplySettings(); AdWait(420); }
             AdWait(500);
