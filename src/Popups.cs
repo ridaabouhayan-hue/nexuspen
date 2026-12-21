@@ -441,22 +441,56 @@ namespace NexusPen
         }
     }
 
-    // ------------------------------------------------------------------ Menu met het getal: de knoppen achter het sleeprandje
+    // ------------------------------------------------------------------ Meer: de knoppen achter het sleeprandje, en alle knoppen die niet in je balk staan
+    // Een klik = de knop meteen gebruiken. Het plusje = de knop in je balk zetten.
     class OverflowPopup : BarForm
     {
-        public List<string> Keys = new List<string>();
+        public List<string> Keys = new List<string>();    // achter het sleeprandje
+        public List<string> Extra = new List<string>();   // niet in je balk
         public OverflowPopup(Overlay o) : base(o) { Text = "NexusPen meer"; }
 
         protected override void Build()
         {
             Overlay o = ov;
-            float pad = 14 * S, cw = 70 * S, ch = 62 * S;
-            int cols = Math.Min(5, Math.Max(3, Keys.Count));
+            float pad = 14 * S, cw = 70 * S, ch = 62 * S, head = 26 * S;
+            int cols = Math.Min(5, Math.Max(3, Math.Max(Keys.Count, Extra.Count)));
             float w = pad * 2 + cols * cw;
-            float y = pad + 22 * S;
-            for (int i = 0; i < Keys.Count; i++)
+            float y = pad;
+            if (Keys.Count > 0)
             {
-                string k = Keys[i];
+                y = Heading(L.T("Achter het randje"), pad, y, w, head);
+                y = Tiles(Keys, false, pad, y, cols, cw, ch);
+                Item all = Add(new RectangleF(pad, y, w - pad * 2, 32 * S), L.T("Het sleeprandje gaat weer naar het einde"), delegate { if (o.Bar != null) o.Bar.ShowAllButtons(); });
+                all.Paint = delegate(Graphics g, Item item, bool hv)
+                {
+                    using (SolidBrush br = new SolidBrush(hv ? T.Hover : T.Chip)) using (GraphicsPath gp = Svg.RoundRect(item.R, 9 * S)) g.FillPath(br, gp);
+                    Label(g, L.T("Alles weer tonen"), item.R, T.Text, 13, true, StringAlignment.Center);
+                };
+                y += 32 * S + 10 * S;
+            }
+            if (Extra.Count > 0)
+            {
+                y = Heading(L.T("Niet in je balk"), pad, y, w, head);
+                y = Tiles(Extra, true, pad, y, cols, cw, ch);
+            }
+            y += pad - 6 * S;
+            ClientSize = new Size((int)Math.Ceiling(w), (int)Math.Ceiling(y));
+        }
+
+        float Heading(string text, float pad, float y, float w, float h)
+        {
+            Item t = Add(new RectangleF(pad, y, w - pad * 2, h), null, null);
+            t.Inert = true;
+            t.Paint = delegate(Graphics g, Item item, bool hv) { Label(g, text, item.R, T.Muted, 12, true, StringAlignment.Near); };
+            return y + h;
+        }
+
+        float Tiles(List<string> keys, bool canAdd, float pad, float y, int cols, float cw, float ch)
+        {
+            Overlay o = ov;
+            for (int i = 0; i < keys.Count; i++)
+            {
+                string k = keys[i];
                 RectangleF r = new RectangleF(pad + (i % cols) * cw, y + (i / cols) * ch, cw, ch);
                 Item it = Add(r, Toolbar.NameOf(k), delegate { if (o.Bar != null) o.Bar.PressFromOverflow(k); });
                 it.Paint = delegate(Graphics g, Item item, bool hv)
@@ -469,21 +503,19 @@ namespace NexusPen
                     else Icons.Draw(g, Toolbar.IconOf(k), b, 20 * S, T.Icon, 2f);
                     Label(g, Toolbar.NameOf(k), new RectangleF(item.R.X, b.Bottom + 2 * S, item.R.Width, 18 * S), T.Muted, 11, false, StringAlignment.Center);
                 };
+                if (canAdd)
+                {
+                    // het plusje rechtsboven: in je balk zetten
+                    RectangleF pr = new RectangleF(r.X + r.Width / 2 + 11 * S, r.Y - 5 * S, 20 * S, 20 * S);
+                    Item plus = Add(pr, L.T("In je balk zetten"), delegate { if (o.Bar != null) o.Bar.AddToBar(k); });
+                    plus.Paint = delegate(Graphics g, Item item, bool hv)
+                    {
+                        using (SolidBrush br = new SolidBrush(hv ? T.Accent : (T.IsLight ? ColorTranslator.FromHtml("#D4D4D8") : ColorTranslator.FromHtml("#52525B")))) g.FillEllipse(br, item.R);
+                        Icons.Draw(g, "plus", item.R, 12 * S, hv ? T.OnAccent : T.Text, 2.4f);
+                    };
+                }
             }
-            y += ((Keys.Count + cols - 1) / cols) * ch + 6 * S;
-            Item all = Add(new RectangleF(pad, y, w - pad * 2, 34 * S), L.T("Het sleeprandje gaat weer naar het einde"), delegate { if (o.Bar != null) o.Bar.ShowAllButtons(); });
-            all.Paint = delegate(Graphics g, Item item, bool hv)
-            {
-                using (SolidBrush br = new SolidBrush(T.Accent)) using (GraphicsPath gp = Svg.RoundRect(item.R, 9 * S)) g.FillPath(br, gp);
-                Label(g, L.T("Alles weer tonen"), item.R, T.OnAccent, 13, true, StringAlignment.Center);
-            };
-            y += 34 * S + pad;
-            ClientSize = new Size((int)Math.Ceiling(w), (int)Math.Ceiling(y));
-        }
-
-        protected override void PaintExtra(Graphics g)
-        {
-            Label(g, L.T("Verborgen knoppen"), new RectangleF(14 * S, 10 * S, ClientSize.Width - 28 * S, 20 * S), T.Text, 13, true, StringAlignment.Near);
+            return y + ((keys.Count + cols - 1) / cols) * ch + 4 * S;
         }
     }
 
@@ -998,21 +1030,19 @@ namespace NexusPen
             }
             // foto (schermafbeelding) in de accentkleur; een gewone melding rustig in de kleur van de tekst
             else Icons.Draw(g, icon, new RectangleF(14 * S, 0, 20 * S, ClientSize.Height), 18 * S, icon == "foto" ? t.Accent : t.Muted, 2f);
-            using (Font f = Fonts.Make(UiFont.Name, 13 * S, FontStyle.Regular))
-            using (Font fb = UiFont.Make(13 * S, true))
-            using (SolidBrush b = new SolidBrush(t.Text))
             {
-                float x = 44 * S, y = (ClientSize.Height - f.GetHeight(g)) / 2;
+                float x = 44 * S;
+                float right = ClientSize.Width - 8 * S - (folder != null ? TextWidth(L.T("Map openen"), 13) + 46 * S : action != null ? TextWidth(actionLabel, 13) + 46 * S : 0);
                 if (L.RightToLeft)
                 {
                     // Arabisch: één zin, van rechts naar links (anders komt het tweede deel eerst)
-                    using (StringFormat sf = new StringFormat(StringFormatFlags.DirectionRightToLeft | StringFormatFlags.NoWrap))
-                        g.DrawString((text + " " + bold).Trim(), f, b, new RectangleF(x, 0, ClientSize.Width - x - 8 * S - (folder != null ? TextWidth(L.T("Map openen"), 13) + 46 * S : action != null ? TextWidth(actionLabel, 13) + 46 * S : 0), ClientSize.Height), sf);
+                    Letters.Draw(g, (text + " " + bold).Trim(), new RectangleF(x, 0, right - x, ClientSize.Height), t.Text, 13 * S, false, StringAlignment.Far);
                     return;
                 }
-                g.DrawString(text, f, b, x, y);
-                x += g.MeasureString(text + " ", f).Width - 4 * S;
-                g.DrawString(bold, fb, b, x, y);
+                float tw = Letters.Width(text + " ", 13 * S, false);
+                Letters.Draw(g, text, new RectangleF(x, 0, Math.Max(0, right - x), ClientSize.Height), t.Text, 13 * S, false, StringAlignment.Near);
+                if (!string.IsNullOrEmpty(bold) && x + tw < right)
+                    Letters.Draw(g, bold, new RectangleF(x + tw, 0, right - x - tw, ClientSize.Height), t.Text, 13 * S, true, StringAlignment.Near);
             }
         }
     }

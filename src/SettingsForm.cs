@@ -705,17 +705,45 @@ namespace NexusPen
             }
             barArea = new RectangleF(contentX, y, contentW, rows * rowH + 14 * S);
             barSlots = slots;
+            // de balk is ingekort (het oranje randje): wat daarna komt staat achter de knop Meer. Laten zien waar dat is.
+            int total = 0; foreach (string k in layout) if (k != "|") total++;
+            int limit = Cfg.ShortenAt <= 0 || Cfg.ShortenAt >= total ? total : Cfg.ShortenAt;
+            bool[] cut = new bool[layout.Count];
+            int placedK = 0, firstCut = -1;
             for (int i = 0; i < layout.Count; i++)
             {
-                int idx = i; string k = layout[i];
+                if (layout[i] == "|") continue;
+                if (placedK >= limit && layout[i] != "instellingen") { cut[i] = true; if (firstCut < 0) firstCut = i; }
+                else placedK++;
+            }
+            for (int i = 0; i < layout.Count; i++)
+            {
+                int idx = i; string k = layout[i]; bool hidden = cut[i];
                 Item it = Add(slots[i], Toolbar.NameOf(k), null, delegate(Graphics g, Item item, bool hv)
                 {
                     PaintKey(g, item.R, k, hv, dragActive && dragFrom == idx);
+                    if (hidden) using (SolidBrush b = new SolidBrush(Color.FromArgb(170, Card))) g.FillRectangle(b, RectangleF.Inflate(item.R, 8 * S, 2 * S));   // achter Meer: lichter
                     if (hv && !dragActive && k != "instellingen" && k != "|") PaintBadge(g, item.R, "kruis");
                 });
                 it.Key = "bar:" + idx + ":" + k;
             }
-            y += barArea.Height + 18 * S;
+            if (firstCut >= 0)
+            {
+                // het oranje randje, op de plek waar de balk stopt
+                RectangleF fc = slots[firstCut];
+                Item edge = Add(new RectangleF(fc.X - 13 * S, fc.Y - 2 * S, 6 * S, fc.Height + 4 * S), null, null, delegate(Graphics g, Item item, bool hv)
+                {
+                    using (SolidBrush b = new SolidBrush(T.Accent)) using (GraphicsPath gp = Svg.RoundRect(item.R, 3 * S)) g.FillPath(b, gp);
+                });
+                edge.Inert = true;
+            }
+            y += barArea.Height + 6 * S;
+            if (firstCut >= 0)
+            {
+                float bw2 = Button(contentX, y, L.T("Alles weer tonen"), "oogopen", delegate { if (ov.Bar != null) ov.Bar.ShowAllButtons(); BuildItems(); Invalidate(); }, false);
+                y += 48 * S;
+            }
+            y += 12 * S;
             y = Section(y, L.T("Niet in je balk"));
             List<string> tray = new List<string>();
             foreach (string k in Toolbar.Catalog) if (!layout.Contains(k)) tray.Add(k);

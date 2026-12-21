@@ -609,6 +609,27 @@ namespace NexusPen
                                 break;
                             }
                             TestSharedBoard(screen);
+                            // Meer: de knoppen die niet in je balk staan, met scherpe letters (foto om te bekijken)
+                            try
+                            {
+                                if (settingsForm != null && settingsForm.Visible) settingsForm.Hide();
+                                Rectangle mr = toolbar.OpenMoreForTest();
+                                for (int wi = 0; wi < 6; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                                Console.WriteLine("Meer: open " + (mr.Width > 0) + " " + mr);
+                                if (mr.Width <= 0) { Program.SelfTestErrors++; Console.Error.WriteLine("De knop Meer opent niet"); }
+                                else
+                                {
+                                    Rectangle both = Rectangle.Union(Rectangle.Inflate(mr, 10, 10), toolbar.Bounds);
+                                    both.Intersect(SystemInformation.VirtualScreen);
+                                    using (Bitmap mb = new Bitmap(both.Width, both.Height))
+                                    {
+                                        using (Graphics mg = Graphics.FromImage(mb)) mg.CopyFromScreen(both.Location, Point.Empty, both.Size);
+                                        mb.Save(Path.Combine(shots, "31-meer.png"), ImageFormat.Png);
+                                    }
+                                }
+                                toolbar.ClosePopups();
+                            }
+                            catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Meer: " + ex); }
                             TestClicksAfterShot();
                             t.Stop(); Close(); break;
                     }

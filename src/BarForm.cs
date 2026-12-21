@@ -624,17 +624,10 @@ namespace NexusPen
                 using (Pen p = new Pen(t.IsLight ? Color.FromArgb(70, 0, 0, 0) : Color.FromArgb(90, 255, 255, 255), 1)) g.DrawEllipse(p, cx - d / 2, cy - d / 2, d, d);
         }
 
+        // scherpe letters (zoals Windows ze tekent), ook op glas: zie Letters
         protected void Label(Graphics g, string text, RectangleF r, Color c, float px, bool bold, StringAlignment align)
         {
-            using (Font f = UiFont.Make(px * S, bold))
-            using (SolidBrush b = new SolidBrush(c))
-            using (StringFormat sf = new StringFormat())
-            {
-                sf.Alignment = align; sf.LineAlignment = StringAlignment.Center; sf.Trimming = StringTrimming.EllipsisCharacter;
-                sf.FormatFlags = StringFormatFlags.NoWrap;
-                if (L.RightToLeft) sf.FormatFlags |= StringFormatFlags.DirectionRightToLeft;   // Arabisch
-                g.DrawString(text, f, b, r, sf);
-            }
+            Letters.Draw(g, text, r, c, px * S, bold, align);
         }
 
         // Knopje met tekst (en eventueel een icoon), aan of uit
@@ -661,8 +654,7 @@ namespace NexusPen
 
         protected float TextWidth(string text, float px)
         {
-            using (Font f = UiFont.Make(px * S, true))
-            using (Graphics g = CreateGraphics()) return g.MeasureString(text, f).Width;
+            return Letters.Width(text, px * S, true) + 2 * S;
         }
 
         // Klein venster naast de werkbalk plaatsen, binnen het scherm

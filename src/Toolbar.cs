@@ -153,8 +153,8 @@ namespace NexusPen
                 if (!string.IsNullOrEmpty(ov.Cfg.BarLayout))
                 {
                     List<string> keys = Layout(ov.Cfg);
-                    if (!keys.Contains("loep")) { int fi = keys.IndexOf("focus"); keys.Insert(fi >= 0 ? fi + 1 : keys.Count, "loep"); }
-                    if (!keys.Contains("timer")) { int bi = keys.IndexOf("bord"); keys.Insert(bi >= 0 ? bi + 1 : keys.Count, "timer"); }
+                    if (!keys.Contains("loep")) { int fi = keys.IndexOf("focus"); keys.Insert(fi >= 0 ? fi + 1 : BeforeEnd(keys), "loep"); }
+                    if (!keys.Contains("timer")) { int bi = keys.IndexOf("bord"); keys.Insert(bi >= 0 ? bi + 1 : BeforeEnd(keys), "timer"); }
                     ov.Cfg.BarLayout = LayoutString(keys);
                 }
                 ov.Cfg.Save();
@@ -169,7 +169,7 @@ namespace NexusPen
                     if (!keys.Contains("afbeelding"))
                     {
                         int fi = keys.IndexOf("foto"); if (fi < 0) fi = keys.IndexOf("timer"); if (fi < 0) fi = keys.IndexOf("bord");
-                        keys.Insert(fi >= 0 ? fi + 1 : keys.Count, "afbeelding");
+                        keys.Insert(fi >= 0 ? fi + 1 : BeforeEnd(keys), "afbeelding");
                         ov.Cfg.BarLayout = LayoutString(keys);
                     }
                 }
@@ -185,7 +185,7 @@ namespace NexusPen
                     if (!keys.Contains("pixel"))
                     {
                         int fi = keys.IndexOf("loep"); if (fi < 0) fi = keys.IndexOf("focus"); if (fi < 0) fi = keys.IndexOf("stempel");
-                        keys.Insert(fi >= 0 ? fi + 1 : keys.Count, "pixel");
+                        keys.Insert(fi >= 0 ? fi + 1 : BeforeEnd(keys), "pixel");
                         ov.Cfg.BarLayout = LayoutString(keys);
                     }
                 }
@@ -201,7 +201,7 @@ namespace NexusPen
                     if (!keys.Contains("opnemen"))
                     {
                         int fi = keys.IndexOf("foto"); if (fi < 0) fi = keys.IndexOf("afbeelding"); if (fi < 0) fi = keys.IndexOf("timer");
-                        keys.Insert(fi >= 0 ? fi + 1 : keys.Count, "opnemen");
+                        keys.Insert(fi >= 0 ? fi + 1 : BeforeEnd(keys), "opnemen");
                         ov.Cfg.BarLayout = LayoutString(keys);
                     }
                 }
@@ -349,6 +349,9 @@ namespace NexusPen
             int total = 0;
             foreach (string k in layout) if (k != "|") total++;
             int limit = shortening ? Math.Max(1, Math.Min(total, shortenPreview)) : ov.Cfg.ShortenAt <= 0 || ov.Cfg.ShortenAt >= total ? total : ov.Cfg.ShortenAt;
+            // vangnet: past de balk niet op je scherm (kleine laptop, beamer), dan gaan de laatste knoppen achter de knop Meer
+            limit = Math.Min(limit, FitOnScreen(limit));
+            extras = Extras(layout);
             overflow.Clear();
             int placed = 0;
             bool needSep = true;
@@ -370,11 +373,12 @@ namespace NexusPen
                 pos += Long(bw, bh) + gap;
                 placed++;
             }
-            if (overflow.Count > 0)
+            if (overflow.Count > 0 || extras.Count > 0)
             {
+                // Meer: de knoppen achter het randje en alle knoppen die niet in je balk staan (een klik en je gebruikt ze)
                 AddSep(ref pos, cross, thick);
                 float ow = vertical ? bh : bw;
-                Item more = Add(Rect(pos, cross, ow, Cross(bw, bh)), L.F("Nog {0} knoppen", overflow.Count), delegate { ToggleOverflow(); });
+                Item more = Add(Rect(pos, cross, ow, Cross(bw, bh)), L.T("Meer knoppen"), delegate { ToggleOverflow(); });
                 more.Paint = PaintOverflow;
                 byKey["meer"] = more;
                 pos += ow + gap;
@@ -836,8 +840,63 @@ namespace NexusPen
                 pos += (k == "snel" ? QuickLen(bw, bh, gap) : Long(bw, bh)) + gap;
                 placed++;
             }
-            if (rest > 0) pos += sepW + (vertical ? bh : bw) + gap;
+            if (rest > 0 || Extras(Layout(ov.Cfg)).Count > 0) pos += sepW + (vertical ? bh : bw) + gap;
             return pos;
+        }
+
+        // Een nieuwe knop zonder vaste buurman: voor Afsluiten, Wegschuiven en Instellingen (niet helemaal achteraan)
+        static int BeforeEnd(List<string> keys)
+        {
+            for (int i = 0; i < keys.Count; i++) if (keys[i] == "afsluiten" || keys[i] == "weg" || keys[i] == "instellingen") return i;
+            return keys.Count;
+        }
+
+        // De knoppen uit de catalogus die niet in je balk staan
+        List<string> extras = new List<string>();
+        static List<string> Extras(List<string> layout)
+        {
+            List<string> l = new List<string>();
+            foreach (string k in Catalog) if (k != "|" && !layout.Contains(k)) l.Add(k);
+            return l;
+        }
+
+        // Hoeveel knoppen passen er op het scherm waar de balk staat? (met het randje en de knop Meer erbij)
+        int FitOnScreen(int want)
+        {
+            try
+            {
+                Rectangle wa = Screen.FromPoint(new Point(Left + 10, Top + 10)).WorkingArea;
+                float room = (vertical ? wa.Height : wa.Width) - 16;
+                float tail = 12 * S + PadMain;   // het sleeprandje
+                int n = want;
+                while (n > 1 && HandleStart(n) + tail > room) n--;
+                return n;
+            }
+            catch { return want; }
+        }
+
+        // Een knop uit Meer in je balk zetten: achteraan het zichtbare deel (dus meteen te zien), voor Afsluiten en Instellingen
+        public void AddToBar(string key)
+        {
+            List<string> keys = Layout(ov.Cfg);
+            if (keys.Contains(key)) return;
+            int total = 0; foreach (string k in keys) if (k != "|") total++;
+            int limit = ov.Cfg.ShortenAt <= 0 || ov.Cfg.ShortenAt >= total ? total : ov.Cfg.ShortenAt;
+            int at = keys.Count, placed = 0;
+            for (int i = 0; i < keys.Count; i++)
+            {
+                if (keys[i] == "|") continue;
+                if (placed == limit || keys[i] == "afsluiten" || keys[i] == "instellingen" || keys[i] == "weg") { at = i; break; }
+                placed++;
+            }
+            keys.Insert(at, key);
+            if (ov.Cfg.ShortenAt > 0) ov.Cfg.ShortenAt++;
+            ov.Cfg.BarLayout = LayoutString(keys);
+            ov.Cfg.Save();
+            ClosePopups();
+            Point loc = Location; Rebuild(); Location = loc;
+            ov.RefreshSettingsWindow();
+            Usage.Log("werkbalk", "erbij vanuit meer", key);
         }
 
         bool logoDown;
@@ -1287,11 +1346,15 @@ namespace NexusPen
             if (open) return;
             if (overflowPopup == null || overflowPopup.IsDisposed) { overflowPopup = new OverflowPopup(ov); overflowPopup.Owner = this; }
             overflowPopup.Keys = new List<string>(overflow);
+            overflowPopup.Extra = new List<string>(extras);
             overflowPopup.S = S; overflowPopup.SetVertical(vertical); overflowPopup.Rebuild();
             overflowPopup.PlaceNear(ScreenRect("meer"), true);
             overflowPopup.Show();
             Invalidate();
         }
+
+        // voor de zelftest: Meer openen en zeggen hoe groot het is
+        public Rectangle OpenMoreForTest() { if (!IsOpen(overflowPopup)) ToggleOverflow(); return IsOpen(overflowPopup) ? overflowPopup.Bounds : Rectangle.Empty; }
 
         // Knop uit het menu met het getal: doen alsof hij in de balk zat
         public void PressFromOverflow(string key)

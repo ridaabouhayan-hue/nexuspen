@@ -585,3 +585,6 @@ Je tekening blijft staan als het bord aan of uit gaat | Your drawing stays when 
 Venster kiezen | Choose a window | Choisir une fenêtre | Elegir una ventana | Escolher uma janela | Pencere seç | Выбрать окно | اختر نافذة | 选择窗口
 Stuk kiezen | Choose a part | Choisir une zone | Elegir una parte | Escolher uma parte | Bir bölüm seç | Выбрать область | اختر جزءًا | 选择区域
 Scherm kiezen | Choose the screen | Choisir l'écran | Elegir la pantalla | Escolher a tela | Ekranı seç | Выбрать экран | اختر الشاشة | 选择屏幕
+Achter het randje | Behind the edge | Derrière le bord | Detrás del borde | Atrás da borda | Kenarın arkasında | За краем | خلف الحافة | 边缘之后
+In je balk zetten | Add to your bar | Ajouter à votre barre | Añadir a tu barra | Adicionar à sua barra | Çubuğuna ekle | Добавить на панель | أضف إلى شريطك | 添加到工具栏
+Meer knoppen | More buttons | Plus de boutons | Más botones | Mais botões | Daha fazla düğme | Другие кнопки | أزرار أخرى | 更多按钮

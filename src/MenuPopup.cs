@@ -87,13 +87,7 @@ namespace NexusPen
                     else if (e.Icon != null) Icons.Draw(g, e.Icon, ir, cs, t.Muted, 1.9f);
                     if (e.Font != null)
                     {
-                        using (Font f = Fonts.Make(e.Font, 15 * S, FontStyle.Regular))
-                        using (SolidBrush b = new SolidBrush(t.Text))
-                        using (StringFormat sf = new StringFormat(StringFormatFlags.NoWrap))
-                        {
-                            sf.LineAlignment = StringAlignment.Center; sf.Trimming = StringTrimming.EllipsisCharacter;
-                            g.DrawString(e.Text, f, b, new RectangleF(tx, item.R.Y, item.R.Right - tx - TextPad * S, item.R.Height), sf);
-                        }
+                        Letters.Draw(g, e.Text, new RectangleF(tx, item.R.Y, item.R.Right - tx - TextPad * S, item.R.Height), t.Text, e.Font, 15 * S, 400, StringAlignment.Near);
                     }
                     else Label(g, e.Text, new RectangleF(tx, item.R.Y, item.R.Right - tx - TextPad * S, item.R.Height), e.Click != null ? t.Text : t.Muted, 15, false, StringAlignment.Near);
                     if (e.Hint != null) PaintHint(g, e.Hint, new RectangleF(tx, item.R.Y, item.R.Right - tx - TextPad * S, item.R.Height), t.Muted);
@@ -115,31 +109,22 @@ namespace NexusPen
 
         void PaintHint(Graphics g, string hint, RectangleF r, Color c)
         {
-            using (Font f = Fonts.Make(HintFont, 12.5f * S, FontStyle.Regular))
-            using (SolidBrush b = new SolidBrush(c))
-            using (StringFormat sf = new StringFormat(StringFormatFlags.NoWrap))
-            {
-                sf.Alignment = StringAlignment.Far; sf.LineAlignment = StringAlignment.Center;
-                g.DrawString(hint, f, b, r, sf);
-            }
+            Letters.Draw(g, hint, r, c, HintFont, 12.5f * S, 400, StringAlignment.Far);
         }
 
         float TextWidthHint(string text)
         {
-            using (Font f = Fonts.Make(HintFont, 12.5f * S, FontStyle.Regular))
-            using (Graphics g = CreateGraphics()) return g.MeasureString(text ?? "", f).Width;
+            return Letters.Width(text ?? "", HintFont, 12.5f * S, 400) + 2 * S;
         }
 
         float TextWidthFont(string text, string font, float px)
         {
-            using (Font f = Fonts.Make(font, px * S, FontStyle.Regular))
-            using (Graphics g = CreateGraphics()) return g.MeasureString(text ?? "", f).Width + 4 * S;
+            return Letters.Width(text ?? "", font, px * S, 400) + 6 * S;
         }
 
         float TextWidthPlain(string text, float px)
         {
-            using (Font f = UiFont.Make(px * S, false))
-            using (Graphics g = CreateGraphics()) return g.MeasureString(text ?? "", f).Width;
+            return Letters.Width(text ?? "", px * S, false) + 2 * S;
         }
 
         void Choose(Entry e)
