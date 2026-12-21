@@ -112,6 +112,7 @@ namespace NexusPen
             AdClip("08b-timer-full", "2-article", AdTimerFull);
             AdClip("09-stamps", "2-article", AdStamps);
             AdClip("10-hide", "1-chart", AdHidePrep, AdHide);
+            try { AdStills(); } catch (Exception ex) { Console.Error.WriteLine("Reclame beelden: " + ex); }
         }
 
         // een filmpje: dia klaarzetten, opnemen, de handeling, stoppen, en alles weer leeg
@@ -618,6 +619,84 @@ namespace NexusPen
             AdWait(2000);
             Console.WriteLine("Reclame: opname in de app " + (recordDone != null && recordDone.Visible ? "bewaard" : "geen kaartje"));
             if (recordDone != null && !recordDone.IsDisposed) recordDone.Hide();
+        }
+
+        // ---------- losse, scherpe beelden van de echte werkbalk (voor de grote plaat bovenaan en "Make it yours")
+        void AdStills()
+        {
+            AdSlide("0-wallpaper");
+            SetTool(Tool.Pen);
+            // de gewone balk, liggend en staand (staand ingekort, zoals in het filmpje)
+            AdStill("still-bar-horizontal", 0, false, "", 0, 0, 2f);
+            AdStill("still-bar-vertical", 0, true, "", 14, 0, 2f);
+            // voorbeelden: elk een eigen thema, lengte, stand en knoppen (alles echte instellingen)
+            AdStill("still-maths", 5, true, "muis|pen,markeer,vormen,tekst,gum|kleur,stempel|bord,timer|undo,wis", 0, 1, 2f);
+            AdStill("still-sales", 7, false, "muis,selecteer|pen,markeer,laser|vormen,tekst|kleur,focus,loep|undo,opnemen|opslaan,instellingen", 0, 1, 2f);
+            AdStill("still-language", 6, false, "pen,markeer|tekst,gum|kleur,stempel|bord,timer|weg", 0, 1, 2f);
+            AdStill("still-presenter", 8, false, "laser,focus,loep|undo|weg", 0, 1, 2f);
+            AdStill("still-coach", 3, true, "laser,focus,loep|kleur|undo,timer|weg", 0, 1, 2f);
+            // met glas: dat kun je alleen zien op het scherm zelf (het glas laat zien wat erachter staat)
+            AdGlassStill("still-designer", 0, 1, "pen,vormen,tekst|kleur|undo");
+            AdGlassStill("still-streamer", 2, 2, "pen,markeer,gum|kleur|undo,opnemen,foto");
+            // de timer
+            try
+            {
+                Cfg.TimerZoom = 1.6f;
+                if (!TimerVisible) ToggleTimer();
+                if (lesTimer != null)
+                {
+                    lesTimer.StartForMarketing(5 * 60); AdWait(1300);
+                    using (Bitmap b = lesTimer.RenderBitmap()) b.Save(Path.Combine(adOut, "still-timer.png"), ImageFormat.Png);
+                    lesTimer.StopForMarketing(); lesTimer.Hide();
+                }
+                Cfg.TimerZoom = 1f;
+            }
+            catch (Exception ex) { Console.WriteLine("Reclame timer-beeld: " + ex.Message); }
+            Cfg.BarLayout = ""; Cfg.ThemeIndex = 0; Cfg.Vertical = false; Cfg.ShortenAt = 0; Cfg.ActiveStyle = 0; Cfg.GlassMode = 0; Cfg.BarZoom = 1f;
+            ApplySettings();
+        }
+
+        void AdStill(string name, int theme, bool vertical, string layout, int shorten, int activeStyle, float scale)
+        {
+            try
+            {
+                Cfg.ThemeIndex = theme; Cfg.Vertical = vertical; Cfg.BarLayout = layout; Cfg.ShortenAt = shorten; Cfg.ActiveStyle = activeStyle; Cfg.GlassMode = 0;
+                ApplySettings(); AdWait(250);
+                using (Bitmap b = toolbar.RenderAtForTest(scale)) b.Save(Path.Combine(adOut, name + ".png"), ImageFormat.Png);
+                Console.WriteLine("Reclame beeld " + name + " gemaakt");
+            }
+            catch (Exception ex) { Console.WriteLine("Reclame beeld " + name + ": " + ex.Message); }
+        }
+
+        void AdGlassStill(string name, int theme, int glass, string layout)
+        {
+            try
+            {
+                Cfg.ThemeIndex = theme; Cfg.Vertical = false; Cfg.BarLayout = layout; Cfg.ShortenAt = 0; Cfg.ActiveStyle = 1; Cfg.GlassMode = glass; Cfg.GlassStrength = 2;
+                Cfg.BarZoom = 2f;
+                ApplySettings(); AdWait(300);
+                Rectangle sb = Screen.PrimaryScreen.Bounds;
+                // midden boven de kleuren van de achtergrond, en even wachten tot het glas klaar is
+                toolbar.Location = new Point(sb.X + (int)(sb.Width * 0.30), sb.Y + (int)(sb.Height * 0.42));
+                AdWait(900);
+                Rectangle r = toolbar.Bounds;
+                using (Bitmap b = new Bitmap(r.Width, r.Height))
+                {
+                    using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+                    b.Save(Path.Combine(adOut, name + ".png"), ImageFormat.Png);
+                }
+                // en dezelfde plek van de achtergrond zonder balk, zodat de hoekjes straks precies kloppen
+                toolbar.Visible = false; AdWait(300);
+                using (Bitmap b = new Bitmap(r.Width, r.Height))
+                {
+                    using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+                    b.Save(Path.Combine(adOut, name + "-bg.png"), ImageFormat.Png);
+                }
+                toolbar.Visible = true; AdWait(200);
+                Cfg.BarZoom = 1f;
+                Console.WriteLine("Reclame beeld " + name + " gemaakt (" + r.Size + ")");
+            }
+            catch (Exception ex) { Console.WriteLine("Reclame beeld " + name + ": " + ex.Message); }
         }
     }
 }

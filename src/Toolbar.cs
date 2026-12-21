@@ -1528,6 +1528,16 @@ namespace NexusPen
             catch (Exception ex) { Log.Error("Vensters klaarzetten", ex); }
         }
 
+        // Voor de beelden op GitHub (--reclame): de balk scherp tekenen op een eigen schaal (los van het scherm)
+        public Bitmap RenderAtForTest(float scale)
+        {
+            float keep = S; Point k = Location;
+            S = scale; Rebuild();
+            Bitmap b = RenderBitmap();
+            S = keep; Rebuild(); Location = k;
+            return b;
+        }
+
         // Voor de filmpjes op GitHub (--reclame): het midden van een knop op het scherm, of leeg als hij er niet is
         public Point ButtonCenterForTest(string key)
         {
