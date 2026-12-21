@@ -20,6 +20,12 @@ namespace NexusPen
     // is het bestand toch leeg of kapot, dan lezen we die.
     static class SafeFile
     {
+        // Een bestand weghalen, met zijn reservekopie en een halve tijdelijke kopie
+        public static void Delete(string path)
+        {
+            foreach (string p in new[] { path, path + ".bak", path + ".tmp" }) if (File.Exists(p)) File.Delete(p);
+        }
+
         public static void Write(string path, string text, bool backup)
         {
             string tmp = path + ".tmp";
@@ -28,7 +34,7 @@ namespace NexusPen
             {
                 fs.Write(pre, 0, pre.Length);
                 fs.Write(data, 0, data.Length);
-                fs.Flush(true);   // echt op de schijf, niet alleen in het geheugen van Windows
+                fs.Flush();   // (niet wachten tot het op de schijf staat: dat kan op een schoolnetwerk lang duren; de .bak vangt een stroomuitval op)
             }
             if (File.Exists(path))
             {
@@ -45,10 +51,12 @@ namespace NexusPen
             File.Move(tmp, path);
         }
 
-        // De regels van een bestand; is het leeg of vol nullen (stroomuitval), dan die van de vorige versie (.bak)
+        // De regels van een bestand; is het leeg of vol nullen (stroomuitval), dan die van de vorige versie (.bak).
+        // Is het bestand er niet (bewust weggehaald), dan ook geen .bak: dan was het echt weg.
         public static string[] ReadLines(string path)
         {
-            string[] lines = File.Exists(path) ? File.ReadAllLines(path, Encoding.UTF8) : new string[0];
+            if (!File.Exists(path)) return new string[0];
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
             if (!Broken(lines)) return lines;
             string bak = path + ".bak";
             if (File.Exists(bak))
@@ -88,7 +96,7 @@ namespace NexusPen
             {
                 string p = BoardPath(i);
                 if (!File.Exists(p)) break;
-                File.Delete(p);
+                SafeFile.Delete(p);
             }
         }
 
@@ -117,7 +125,7 @@ namespace NexusPen
             {
                 string p = PreviousBoardPath(i);
                 if (!File.Exists(p)) break;
-                File.Delete(p);
+                SafeFile.Delete(p);
             }
         }
 
@@ -193,8 +201,8 @@ namespace NexusPen
         {
             List<Stroke> list = new List<Stroke>();
             if (!File.Exists(path) && File.Exists(path + ".tmp")) path += ".tmp";   // halverwege bewaren gestopt: dan de nieuwe kopie
-            if (!File.Exists(path) && !File.Exists(path + ".bak")) return list;
-            if (File.Exists(path) && new FileInfo(path).Length > 64L * 1024 * 1024) { Log.Info("Tekening te groot, niet geladen: " + Path.GetFileName(path)); return list; }
+            if (!File.Exists(path)) return list;
+            if (new FileInfo(path).Length > 64L * 1024 * 1024) { Log.Info("Tekening te groot, niet geladen: " + Path.GetFileName(path)); return list; }
             string[] lines = SafeFile.ReadLines(path);
             for (int n = 1; n < lines.Length; n++)
             {

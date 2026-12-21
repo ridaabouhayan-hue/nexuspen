@@ -358,7 +358,7 @@ namespace NexusPen
             recorder = null;
             RestoreInkCapture();
             BarForm.RecordingHides = false;
-            try { rec.Stop(); } catch (Exception ex) { Log.Error("Opnemen afronden bij sluiten", ex); }
+            try { rec.Stop(30000); } catch (Exception ex) { Log.Error("Opnemen afronden bij sluiten", ex); }   // bij afsluiten niet eindeloos wachten (het filmpje is in stukjes al bewaard)
         }
 
         // Schermen veranderd (beamer los, andere resolutie): wat er is opgenomen bewaren

@@ -191,7 +191,7 @@ namespace NexusPen
             int known = 0;
             try
             {
-                if (File.Exists(path) || File.Exists(path + ".bak"))
+                if (File.Exists(path))
                 {
                     existed = true;
                     Dictionary<string, System.Reflection.FieldInfo> byName = new Dictionary<string, System.Reflection.FieldInfo>();

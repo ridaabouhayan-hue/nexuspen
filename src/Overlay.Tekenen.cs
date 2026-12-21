@@ -179,6 +179,7 @@ namespace NexusPen
 
         void CommitToLayer(Stroke s)
         {
+            if (committed == null) { dirty = true; return; }   // geen tekenvlak (zie RetryBuffersLocked): de lijn staat in de lijst en komt straks gewoon in beeld
             using (Graphics g = Graphics.FromImage(committed)) { Render.Setup(g); ClipActive(g); SafeDraw(g, s, 1f); }
             committedExtent = U(committedExtent, StrokeBounds(s));
             pendingDirty = U(pendingDirty, StrokeBounds(s));
@@ -386,7 +387,9 @@ namespace NexusPen
 
             // Automatisch bewaren, 1,5 seconde na de laatste wijziging
             // (niet midden in een lijn of terwijl je iets versleept: dan geen hapering in je pen)
-            if (needSave && (DateTime.Now - changedAt).TotalMilliseconds > 1500 && current == null && Control.MouseButtons == MouseButtons.None) SaveNow();
+            if (current != saveWaitFor) { saveWaitFor = current; saveWaitSince = DateTime.Now; }
+            bool drawingNow = current != null && (DateTime.Now - saveWaitSince).TotalSeconds < 20;   // een lijn die nooit losgelaten werd houdt bewaren niet tegen
+            if (needSave && (DateTime.Now - changedAt).TotalMilliseconds > 1500 && !drawingNow && Control.MouseButtons == MouseButtons.None) SaveNow();
 
             CheckHold();
             // knipperend streepje tijdens het typen
@@ -483,6 +486,7 @@ namespace NexusPen
             return true;
         }
 
+        Stroke saveWaitFor; DateTime saveWaitSince;
         bool nudgeRebuild;   // een ding met de pijltjes verschoven: in de volgende tik een keer opnieuw tekenen
         DateTime autoSavedAt = DateTime.MinValue;
 
@@ -557,7 +561,7 @@ namespace NexusPen
                     if (File.Exists(StrokeStore.CurrentPath))
                     {
                         File.Copy(StrokeStore.CurrentPath, StrokeStore.PreviousPath, true);
-                        File.Delete(StrokeStore.CurrentPath);
+                        SafeFile.Delete(StrokeStore.CurrentPath);   // ook de reservekopie: die mag later niet als "na een crash" terugkomen
                     }
                     try { StrokeStore.ArchiveBoard(); } catch (Exception ex) { Log.Error("Vorig bord bewaren", ex); }
                     StrokeStore.SaveBoard(new List<List<Stroke>>());

@@ -112,6 +112,7 @@ namespace NexusPen
                 outV.SetUINT64(MF.MF_MT_FRAME_SIZE, ((long)Width << 32) | (uint)Height);
                 outV.SetUINT64(MF.MF_MT_FRAME_RATE, ((long)Fps << 32) | 1);
                 outV.SetUINT64(MF.MF_MT_PIXEL_ASPECT_RATIO, (1L << 32) | 1);
+                outV.SetUINT32(MF.MF_MT_MAX_KEYFRAME_SPACING, Fps * 2);   // om de 2 seconden een heel beeld: dan is een afgebroken filmpje tot vlak voor het einde te zien
                 MF.Check(writer.AddStream(outV, out videoStream));
                 MF.MFCreateMediaType(out inV);
                 inV.SetGUID(MF.MF_MT_MAJOR_TYPE, MF.MFMediaType_Video);
@@ -193,9 +194,8 @@ namespace NexusPen
                 MF.MFShutdown();
             }
             if (FramesWritten == 0 || discard) DeleteFile();   // niets opgenomen of weggegooid: geen bestand laten staan
-            finished = true;
         }
-        volatile bool finished, finalized, discard;
+        volatile bool finalized, discard;
 
         void DeleteFile()
         {
@@ -216,10 +216,11 @@ namespace NexusPen
 
         // Klaar: stoppen en wachten tot de beelddraad het bestand heeft afgemaakt. Geeft false als er iets misging.
         // Het filmpje is goed als het afgemaakt is, ook als er onderweg iets misging (dan is het tot dat moment bewaard).
-        public bool Stop()
+        public bool Stop() { return Stop(300000); }
+        public bool Stop(int waitMs)
         {
             running = false;
-            if (videoThread != null) videoThread.Join(60000);   // een lange opname afmaken kan even duren
+            if (videoThread != null) videoThread.Join(waitMs);   // een lange opname afmaken kan even duren (dit gebeurt naast NexusPen)
             return finalized && FramesWritten > 0;
         }
 
@@ -488,16 +489,16 @@ namespace NexusPen
                 {
                     byte[] chunk = mic.Read(200);
                     if (chunk == null) continue;
+                    // hoe hard: voor het metertje (ook op pauze)
+                    int peak = 0;
+                    for (int i = 0; i + 1 < chunk.Length; i += 2) { int v = Math.Abs((short)(chunk[i] | (chunk[i + 1] << 8))); if (v > peak) peak = v; }
+                    MicLevel = Math.Min(1f, peak / 22000f);
+                    if (paused) continue;   // eerst: op pauze loopt de klok van het filmpje niet mee, dan ook niet gelijkzetten
                     long now = Now, len = (chunk.Length / 2) * 10000000L / Mic.Rate;
                     if (startAt < 0) startAt = Math.Max(0, now - len);   // dit stukje begon net (het is net klaar)
                     // stukjes kwijt (de computer had het even te druk) of de klok van de microfoon loopt anders: weer gelijk zetten
                     long end = startAt + (samples * 10000000L / Mic.Rate) + len;
                     if (now - end > 7000000L) samples = Math.Max(0, (now - len - startAt) * Mic.Rate / 10000000L);
-                    // hoe hard: voor het metertje
-                    int peak = 0;
-                    for (int i = 0; i + 1 < chunk.Length; i += 2) { int v = Math.Abs((short)(chunk[i] | (chunk[i + 1] << 8))); if (v > peak) peak = v; }
-                    MicLevel = Math.Min(1f, peak / 22000f);
-                    if (paused) continue;
                     long t = startAt + samples * 10000000L / Mic.Rate;
                     long d = (chunk.Length / 2) * 10000000L / Mic.Rate;
                     samples += chunk.Length / 2;
@@ -644,6 +645,7 @@ namespace NexusPen
         public static readonly Guid MF_MT_AUDIO_BITS_PER_SAMPLE = new Guid("f2deb57f-40fa-4764-aa33-ed4f2d1ff669");
         public static readonly Guid MF_MT_AUDIO_AVG_BYTES_PER_SECOND = new Guid("1aab75c8-cfef-451c-ab95-ac034b8e1731");
         public static readonly Guid MF_MT_AUDIO_BLOCK_ALIGNMENT = new Guid("322de230-9eeb-43bd-ab7a-ff412251541d");
+        public static readonly Guid MF_MT_MAX_KEYFRAME_SPACING = new Guid("c16eb52b-73a1-476f-8d62-839d6a020652");
         public static readonly Guid MF_TRANSCODE_CONTAINERTYPE = new Guid("150ff23f-4abc-478b-ac4f-e1916fba1cca");
         public static readonly Guid MFTranscodeContainerType_FMPEG4 = new Guid("9ba876f1-419f-4b77-a1e0-35959d9d4004");
         public static readonly Guid MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS = new Guid("a634a91c-822b-41b9-a494-4de4643612b0");
