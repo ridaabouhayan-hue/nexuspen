@@ -319,6 +319,9 @@ namespace NexusPen
 
         // voor de zelftest: alvast een stuk gekozen
         public void PresetForTest(Rectangle r) { sel = r; Redraw(true); }
+        // voor de filmpjes op GitHub (--reclame): waar Start staat (scherm), en Start indrukken
+        public Point StartButtonForTest { get { return startBtn.Width > 0 ? PointToScreen(new Point(startBtn.X + startBtn.Width / 2, startBtn.Y + startBtn.Height / 2)) : Point.Empty; } }
+        public void PickForTest() { Pick(); }
 
         Rectangle WindowUnderMouse() { return WindowAt(Control.MousePosition); }
 
@@ -401,7 +404,7 @@ namespace NexusPen
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            W.HideFromCapture(Handle, true);
+            if (!BarForm.ShowEverything) W.HideFromCapture(Handle, true);
             Paint2(Color.FromArgb(239, 68, 68));
         }
 

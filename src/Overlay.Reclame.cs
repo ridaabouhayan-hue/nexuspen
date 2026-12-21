@@ -31,6 +31,9 @@ namespace NexusPen
         }
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string dev, int mode, ref DEVMODE dm);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettings(ref DEVMODE dm, int flags);
+        [DllImport("user32.dll")] static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
+        public static void MouseDown() { mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); }
+        public static void MouseUp() { mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); }
 
         // Het scherm van de testcomputer zo groot mogelijk zetten (tot 1920 x 1080), dan worden de filmpjes scherper
         public static void BiggerScreen()
@@ -67,6 +70,9 @@ namespace NexusPen
         public void RunMarketing(string slidesDir)
         {
             Cfg.Language = "en"; L.Set("en");
+            Cfg.SizeIndex = 2;            // werkbalk Groot: beter te zien in de filmpjes
+            Cfg.RecordMic = false;        // de testcomputer heeft geen microfoon
+            BarForm.ShowEverything = true;   // ook de opnamebalk en het rode kader in beeld
             adSlides = slidesDir;
             adOut = Path.Combine(Environment.CurrentDirectory, Path.Combine("out", "marketing"));
             try { Directory.CreateDirectory(adOut); } catch { }
@@ -92,6 +98,9 @@ namespace NexusPen
             Cfg.LaserSeconds = 1.2f; Cfg.LoupeZoom = 2.5f; Cfg.TextSize = 40;
             Cfg.RecordShowBar = true;   // werkbalk in het filmpje (zoals de keuze in het opnamevenster)
             Cfg.OutlineColor = 2;       // rand om tekst: automatisch
+            AdClip("00-bars", "0-wallpaper", AdBars);
+            AdClip("12-themes", "0-wallpaper", AdThemesPrep, AdThemes);
+            AdClip("11-record", "1-chart", AdRecord);
             AdClip("01-pen", "1-chart", AdPen);
             AdClip("02-highlighter", "2-article", AdMarker);
             AdClip("03-text", "3-diagram", AdText);
@@ -121,7 +130,11 @@ namespace NexusPen
                 AdRecStop(name);
             }
             catch (Exception ex) { Console.Error.WriteLine("Reclame " + name + ": " + ex); try { if (adRec != null) AdRecStop(name); } catch { } }
-            finally { try { SetTool(Tool.Mouse); SetBoard(Board.None); ClearNow(); if (TimerVisible) lesTimer.Hide(); } catch { } }
+            finally
+            {
+                try { SetTool(Tool.Mouse); SetBoard(Board.None); ClearNow(); if (TimerVisible) lesTimer.Hide(); } catch { }
+                try { AdBarReset(); } catch { }
+            }
         }
 
         void ClearNow() { strokes.Clear(); lasers.Clear(); undo.Clear(); redo.Clear(); Rebuild(); fullDirty = true; RenderFrame(); }
@@ -488,6 +501,99 @@ namespace NexusPen
             AdWait(1100);
             ExpandAll();
             AdWait(1200);
+        }
+
+        // ---------- de werkbalk zelf: liggend en staand, kleuren, glas en lengte (alles echte instellingen)
+        Point adBarHome = Point.Empty;   // waar het logo staat als de balk gewoon bovenaan ligt
+
+        void AdBarReset()
+        {
+            bool change = Cfg.Vertical || Cfg.ThemeIndex != 0 || Cfg.GlassMode != 0 || Cfg.ShortenAt != 0;
+            Cfg.ThemeIndex = 0; Cfg.GlassMode = 0; Cfg.ShortenAt = 0;
+            if (Cfg.Vertical && adBarHome != Point.Empty) { AdDragLogo(adBarHome, 300); }
+            Cfg.Vertical = false;
+            if (change) { ApplySettings(); AdWait(300); }
+        }
+
+        // het logo echt vastpakken en slepen (zoals met de muis): tegen de zijkant wordt de balk vanzelf staand
+        void AdDragLogo(Point to, int ms)
+        {
+            Point from = toolbar != null ? toolbar.ButtonCenterForTest("logo") : Point.Empty;
+            if (from == Point.Empty) { Console.WriteLine("Reclame: logo niet gevonden"); return; }
+            System.Windows.Forms.Cursor.Position = from; AdWait(120);
+            Reclame.MouseDown(); AdWait(120);
+            Stopwatch sw = Stopwatch.StartNew();
+            int frames = Math.Max(2, ms / 16);
+            for (int f = 1; f <= frames; f++)
+            {
+                double due = f * (double)ms / frames;
+                while (sw.Elapsed.TotalMilliseconds < due) { Application.DoEvents(); Thread.Sleep(1); }
+                double t = Ease(f / (double)frames);
+                System.Windows.Forms.Cursor.Position = new Point((int)Math.Round(from.X + (to.X - from.X) * t), (int)Math.Round(from.Y + (to.Y - from.Y) * t));
+            }
+            AdWait(80);
+            Reclame.MouseUp();
+            AdWait(250);
+        }
+
+        void AdBars()
+        {
+            Rectangle sb = Screen.PrimaryScreen.Bounds;
+            if (toolbar != null) adBarHome = toolbar.ButtonCenterForTest("logo");
+            AdWait(700);
+            AdDragLogo(new Point(sb.X + 14, sb.Y + sb.Height / 2 - 120), 900);   // links: staand
+            AdWait(1000);
+            if (adBarHome != Point.Empty) AdDragLogo(adBarHome, 900);             // terug bovenaan: liggend
+            AdWait(700);
+            AdDragLogo(new Point(sb.Right - 14, sb.Y + sb.Height / 2 - 120), 900); // rechts: staand
+            AdWait(1000);
+            if (adBarHome != Point.Empty) AdDragLogo(adBarHome, 900);
+            AdWait(800);
+            Console.WriteLine("Reclame: balk staand " + Cfg.Vertical + ", plek " + (toolbar != null ? toolbar.Bounds.ToString() : ""));
+        }
+
+        void AdThemesPrep()
+        {
+            if (toolbar != null && adBarHome == Point.Empty) adBarHome = toolbar.ButtonCenterForTest("logo");
+        }
+
+        void AdThemes()
+        {
+            AdWait(500);
+            foreach (int th in new int[] { 2, 3, 4, 5, 6, 1, 8, 11, 0 }) { Cfg.ThemeIndex = th; ApplySettings(); AdWait(520); }
+            foreach (int g in new int[] { 1, 2, 3, 0 }) { Cfg.GlassMode = g; ApplySettings(); AdWait(700); }
+            foreach (int n in new int[] { 12, 8, 5, 8, 12, 0 }) { Cfg.ShortenAt = n; ApplySettings(); AdWait(420); }
+            AdWait(500);
+        }
+
+        // opnemen zoals echt: de knop, Dit scherm, Start, aftellen, tekenen terwijl de opname loopt, stoppen, bewaard
+        void AdRecord()
+        {
+            AdButton("opnemen", delegate { });
+            AdWait(900);
+            BeginRecording(0);
+            AdWait(1000);
+            RecordShade sh = recordShade;
+            if (sh != null)
+            {
+                Point st = sh.StartButtonForTest;
+                if (st != Point.Empty) { AdGlide(new PointF(st.X - vs.X, st.Y - vs.Y), 500); AdWait(250); }
+                sh.PickForTest();
+            }
+            AdWait(3600);   // aftellen 3, 2, 1
+            SetColor(2);
+            AdButton("pen", delegate { SetTool(Tool.Pen); });
+            SetWidth(5 * AdScale);
+            AdDraw(AdEllipse(681, 485, 122, 60), 800);
+            AdDraw(AdCurve(new PointF(720, 552), new PointF(780, 760), new PointF(1150, 760), 40), 550);
+            AdWait(900);
+            AdButton("opnemen", delegate { });
+            if (Recording) StopRecording(true);
+            // de opname van de filmpjes legt de tekening weer zelf over elk beeld
+            if (adRec != null && W.ExcludeFromCapture(Handle, true)) { inkExcluded = true; inkHwnd = Handle; recorderForInk = adRec; }
+            AdWait(2000);
+            Console.WriteLine("Reclame: opname in de app " + (recordDone != null && recordDone.Visible ? "bewaard" : "geen kaartje"));
+            if (recordDone != null && !recordDone.IsDisposed) recordDone.Hide();
         }
     }
 }

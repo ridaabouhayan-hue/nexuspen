@@ -138,7 +138,9 @@ namespace NexusPen
         public static bool RecordingHides;
         // Nooit in een opname of bij schermdelen (de opnamebalk zelf)
         protected virtual bool NeverShared { get { return false; } }
-        bool HiddenFromCapture { get { return NeverShared || ((ov.Cfg.HideFromCapture || RecordingHides) && !AlwaysShared); } }
+        bool HiddenFromCapture { get { return !ShowEverything && (NeverShared || ((ov.Cfg.HideFromCapture || RecordingHides) && !AlwaysShared)); } }
+        // alleen voor de filmpjes op GitHub (--reclame): ook de opnamebalk en zijn venstertjes in beeld
+        public static bool ShowEverything;
 
         // ---- glas (Uiterlijk > Effect): 0 dicht, 1 mat glas, 2 helder glas, 3 mica
         // NexusPen maakt het glas zelf: wat erachter staat (bij mica: je bureaubladachtergrond) wazig in het venster,
