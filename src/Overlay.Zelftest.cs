@@ -554,8 +554,10 @@ namespace NexusPen
                                             {
                                                 // eerst zonder opname tekenen (om te vergelijken), dan hetzelfde tijdens de opname
                                                 string calm = MeasureDrawing("zonder opname");
+                                                Console.WriteLine("Buffers na meten: " + (committed != null ? "in orde" : "KWIJT") + ", dicht " + IsDisposed + ", zichtbaar " + Visible);
                                                 tr.Start();
                                                 for (int wi = 0; wi < 6; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+                                                Console.WriteLine("Buffers na start opname: " + (committed != null ? "in orde" : "KWIJT") + ", dicht " + IsDisposed + ", zichtbaar " + Visible);
                                                 int u0 = tr.ScreenUpdates; double t0r = Perf.Now;
                                                 string busy = MeasureDrawing("tijdens opname");
                                                 double secs = (Perf.Now - t0r) / 1000.0;
@@ -564,7 +566,7 @@ namespace NexusPen
                                                 recOk = tr.Stop();
                                                 size = File.Exists(vp) ? new FileInfo(vp).Length : 0;
                                             }
-                                            catch (Exception ex) { Console.WriteLine("Opnemen: " + ex); }
+                                            catch (Exception ex) { Console.WriteLine("Opnemen: " + ex + " (dicht " + IsDisposed + ", zichtbaar " + Visible + ")"); }
                                             Bitmap th = tr.TakeThumbnail(); if (th != null) th.Dispose();
                                             bool good = recOk && size > 2000 && tr.FramesWritten >= 40 && tr.Width == 640 && tr.Height == 360;
                                             Console.WriteLine("Opnemen: filmpje " + good + " (" + size + " bytes, " + tr.FramesWritten + " beelden, " + tr.FramesSkipped + " overgeslagen, " + tr.Width + "x" + tr.Height + ", via " + tr.Method + (tr.Error != null ? ", fout: " + tr.Error : "") + ")");
