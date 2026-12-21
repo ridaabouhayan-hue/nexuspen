@@ -26,6 +26,7 @@ namespace NexusPen
 
         // De opname van een venster leest de tekenlaag van een andere draad: nooit terwijl de buffers wisselen
         readonly object bufferLock = new object();
+        volatile bool inkShowing = true;   // staat er iets op de tekenlaag? (zo niet, dan hoeft de opname niets over het venster te leggen)
         int bufW, bufH;
         IntPtr inkHwnd;
 
@@ -72,7 +73,7 @@ namespace NexusPen
         {
             lock (bufferLock)
             {
-                if (bits == IntPtr.Zero || bufW <= 0 || inkHwnd == IntPtr.Zero || !W.IsWindowVisible(inkHwnd)) return false;
+                if (!inkShowing || bits == IntPtr.Zero || bufW <= 0 || inkHwnd == IntPtr.Zero || !W.IsWindowVisible(inkHwnd)) return false;
                 Rectangle v = vs;
                 int ox = screen.X - v.X, oy = screen.Y - v.Y, w = screen.Width, h = screen.Height;
                 for (int y = 0; y < h; y++)

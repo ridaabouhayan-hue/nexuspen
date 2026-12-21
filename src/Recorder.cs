@@ -16,6 +16,7 @@ namespace NexusPen
     {
         public readonly Rectangle Region;     // wat er wordt opgenomen (schermpixels)
         public IntPtr Window;                  // Een venster: alleen dit venster opnemen (Windows Graphics Capture)
+        public Point WindowOffset = new Point(int.MinValue, 0);   // waar het stuk binnen het venster begint (bij het kiezen bepaald)
         public Func<Rectangle, IntPtr, int, bool> InkSource;   // je tekening op een stuk scherm (van de tekenlaag), voor over het venster
         Rectangle current;                     // waar het opgenomen stuk nu op het scherm staat (een venster kan verschuiven)
         public Rectangle CurrentRect { get { lock (thumbLock) return current; } }
@@ -255,7 +256,9 @@ namespace NexusPen
                     if (wc != null)
                     {
                         Rectangle wf = W.WindowFrame(Window);
-                        if (!wf.IsEmpty) winOff = new Point(Region.X - wf.X, Region.Y - wf.Y);
+                        if (WindowOffset.X != int.MinValue) winOff = WindowOffset;   // het venster kan tijdens het aftellen verschoven zijn
+                        else if (!wf.IsEmpty) winOff = new Point(Region.X - wf.X, Region.Y - wf.Y);
+                        if (!wf.IsEmpty) lock (thumbLock) current = new Rectangle(wf.X + winOff.X, wf.Y + winOff.Y, Region.Width, Region.Height);
                         if (InkSource != null)
                         {
                             inkMem = W.CreateCompatibleDC(screen);

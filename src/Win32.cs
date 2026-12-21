@@ -216,7 +216,7 @@ namespace NexusPen
         {
             Rectangle found = Rectangle.Empty;
             IntPtr hit = IntPtr.Zero;
-            System.Text.StringBuilder cls = new System.Text.StringBuilder(64);
+            System.Text.StringBuilder cls = new System.Text.StringBuilder(64), title = new System.Text.StringBuilder(8);
             EnumWindows(delegate(IntPtr h, IntPtr l)
             {
                 if (!IsWindowVisible(h) || IsIconic(h)) return true;
@@ -232,14 +232,15 @@ namespace NexusPen
                     byte alpha; int flags; uint key;
                     if (GetLayeredWindowAttributes(h, out key, out alpha, out flags) && (flags & 2) != 0 && alpha < 30) return true;   // (bijna) onzichtbaar
                 }
-                cls.Length = 0; GetClassName(h, cls, 64);
-                string c = cls.ToString();
-                if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || c == "NotifyIconOverflowWindow") return true;   // bureaublad en taakbalk
-                if (GetWindowTextLength(h) == 0) return true;   // echte vensters hebben een naam (in de taakbalk en bij Alt+Tab)
                 RECT r;
                 if (DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0 && !GetWindowRect(h, out r)) return true;   // 9: de zichtbare rand, zonder schaduw
                 Rectangle rr = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
                 if (rr.Width < 40 || rr.Height < 40 || !rr.Contains(p)) return true;
+                cls.Length = 0; GetClassName(h, cls, 64);
+                string c = cls.ToString();
+                if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || c == "NotifyIconOverflowWindow") return true;   // bureaublad en taakbalk
+                title.Length = 0;
+                if (InternalGetWindowText(h, title, 4) == 0) return true;   // echte vensters hebben een naam (in de taakbalk en bij Alt+Tab); dit vraagt niets aan het venster zelf
                 found = rr; hit = h; return false;
             }, IntPtr.Zero);
             hwnd = hit;
@@ -254,7 +255,7 @@ namespace NexusPen
             return Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
         }
         [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr hwnd, out uint key, out byte alpha, out int flags);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextLength(IntPtr hWnd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int InternalGetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int max);
         delegate bool MonitorEnumProc(IntPtr hMon, IntPtr hdc, ref RECT r, IntPtr data);
         [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc cb, IntPtr data);
 

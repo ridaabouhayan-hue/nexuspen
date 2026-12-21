@@ -32,6 +32,7 @@ namespace NexusPen
         const int ClosableClose = 6;
         const int DeviceCreateTexture2D = 5, ContextMap = 14, ContextUnmap = 15, ContextCopySubresourceRegion = 46;
         const int PixelFormatBgra8 = 87;
+        const int TextureGetDesc = 10;   // ID3D11Texture2D: IUnknown (3), DeviceChild (4), Resource (3), dan GetDesc
 
         static readonly Guid IID_Interop = new Guid("3628e81b-3cac-4c60-b7f4-23ce0e0c3356");
         static readonly Guid IID_Item = new Guid("79c3f95b-31f7-4ec2-a464-632ef5d30760");
@@ -41,6 +42,7 @@ namespace NexusPen
         static readonly Guid IID_Closable = new Guid("30d5a829-7fa4-4026-83bb-d75bae4ea99e");
         static readonly Guid IID_Access = new Guid("a9b3d012-3df2-4ee3-b8d1-8695f457d3c1");
         static readonly Guid IID_Texture2D = new Guid("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
+        static readonly Guid IID_Direct3DDevice = new Guid("a37624ab-8d5f-4650-9d3e-9eae3d9bc670");
         static readonly Guid IID_DXGIDevice = new Guid("54ec77fa-1377-44e6-8c32-88fd5f44c84c");
 
         [DllImport("d3d11.dll")] static extern int D3D11CreateDevice(IntPtr adapter, int driverType, IntPtr software, int flags, IntPtr levels, int nLevels, int sdk, out IntPtr device, out int level, out IntPtr context);
@@ -70,6 +72,7 @@ namespace NexusPen
         delegate int CreateTexFn(IntPtr self, ref TexDesc desc, IntPtr init, out IntPtr tex);
         delegate int MapFn(IntPtr self, IntPtr res, int sub, int type, int flags, out Mapped mapped);
         delegate void UnmapFn(IntPtr self, IntPtr res, int sub);
+        delegate void GetDescFn(IntPtr self, out TexDesc desc);
         delegate void CopyRegionFn(IntPtr self, IntPtr dst, int dstSub, int x, int y, int z, IntPtr src, int srcSub, ref Box box);
 
         static T Fn<T>(IntPtr obj, int slot) where T : class
@@ -116,8 +119,12 @@ namespace NexusPen
             if (D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out device, out level, out context) < 0) return false;
             IntPtr dxgi = Query(device, IID_DXGIDevice);
             if (dxgi == IntPtr.Zero) return false;
-            try { if (CreateDirect3D11DeviceFromDXGIDevice(dxgi, out winrtDevice) < 0) return false; }
+            IntPtr insp = IntPtr.Zero;
+            try { if (CreateDirect3D11DeviceFromDXGIDevice(dxgi, out insp) < 0) return false; }
             finally { Release(ref dxgi); }
+            winrtDevice = Query(insp, IID_Direct3DDevice);
+            Release(ref insp);
+            if (winrtDevice == IntPtr.Zero) return false;
 
             IntPtr interop = Factory("Windows.Graphics.Capture.GraphicsCaptureItem", IID_Interop);
             if (interop == IntPtr.Zero) return false;
@@ -155,13 +162,14 @@ namespace NexusPen
         // Het nieuwste beeld van het venster ophalen (hooguit 'waitMs' wachten). false = kan niet meer (venster dicht).
         public bool Grab(int waitMs)
         {
-            if (!IsWindow(hwnd)) { Closed = true; return false; }
-            int waited = 0;
+            if (!IsWindow(hwnd)) { Closed = true; if (waitMs > 0) Thread.Sleep(waitMs); return false; }
+            long until = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency * waitMs / 1000;
             while (true)
             {
                 IntPtr frame = IntPtr.Zero, newest = IntPtr.Zero;
                 // alles wat er klaarstaat: alleen het laatste beeld telt
-                while (Fn<OutFn>(pool, PoolTryGetNextFrame)(pool, out frame) >= 0 && frame != IntPtr.Zero)
+                if (tryNext == null) tryNext = Fn<OutFn>(pool, PoolTryGetNextFrame);
+                while (tryNext(pool, out frame) >= 0 && frame != IntPtr.Zero)
                 {
                     if (newest != IntPtr.Zero) { Close(newest); Release(ref newest); }
                     newest = frame; frame = IntPtr.Zero;
@@ -172,8 +180,8 @@ namespace NexusPen
                     finally { Close(newest); Release(ref newest); }
                     return true;
                 }
-                if (waited >= waitMs) return true;   // niets nieuws: het vorige beeld blijft staan
-                Thread.Sleep(1); waited += 1;
+                if (System.Diagnostics.Stopwatch.GetTimestamp() >= until) return true;   // niets nieuws: het vorige beeld blijft staan
+                Thread.Sleep(1);   // (Windows slaapt soms langer dan 1 ms: daarom op de klok kijken)
             }
         }
 
@@ -190,7 +198,15 @@ namespace NexusPen
                 if (access == IntPtr.Zero) return;
                 Guid g = IID_Texture2D;
                 if (Fn<GetInterfaceFn>(access, AccessGetInterface)(access, ref g, out tex) < 0) return;
-                int w = Math.Min(cs.Width, stagingSize.Width), h = Math.Min(cs.Height, stagingSize.Height);
+                TexDesc src; Fn<GetDescFn>(tex, TextureGetDesc)(tex, out src);
+                // het venster is groter geworden: eerst een groter vlak om in te kopieren
+                if (cs.Width > stagingSize.Width || cs.Height > stagingSize.Height || staging == IntPtr.Zero)
+                {
+                    hasFrame = false;
+                    MakeStaging(new Size(Math.Max(cs.Width, stagingSize.Width), Math.Max(cs.Height, stagingSize.Height)));
+                }
+                if (staging == IntPtr.Zero) return;   // lukte niet (videokaart weg): dit beeld overslaan
+                int w = Math.Min(Math.Min(cs.Width, stagingSize.Width), src.Width), h = Math.Min(Math.Min(cs.Height, stagingSize.Height), src.Height);
                 if (w > 0 && h > 0)
                 {
                     Box b = new Box(); b.Right = w; b.Bottom = h; b.Back = 1;
@@ -206,9 +222,10 @@ namespace NexusPen
             {
                 SizeInt32 ns; ns.Width = cs.Width; ns.Height = cs.Height;
                 if (Fn<RecreateFn>(pool, PoolRecreate)(pool, winrtDevice, PixelFormatBgra8, 2, ns) >= 0) poolSize = new Size(cs.Width, cs.Height);
-                if (cs.Width > stagingSize.Width || cs.Height > stagingSize.Height) MakeStaging(new Size(Math.Max(cs.Width, stagingSize.Width), Math.Max(cs.Height, stagingSize.Height)));
             }
         }
+
+        OutFn tryNext;   // TryGetNextFrame: een keer opgezocht (wordt heel vaak aangeroepen)
 
         public bool HasFrame { get { return hasFrame; } }
 

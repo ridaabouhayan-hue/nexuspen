@@ -60,6 +60,8 @@ namespace NexusPen
         }
 
         // Kiezen wat er wordt opgenomen: dit scherm meteen, een venster of een stuk eerst aanwijzen
+        Point recordWindowOffset;
+
         public void BeginRecording(int area)
         {
             if (recorder != null || recordStopping) return;
@@ -72,7 +74,7 @@ namespace NexusPen
             if (toolbar != null) toolbar.ClosePopups();
             Usage.Log("opnemen", "kiezen", area == 1 ? "venster" : area == 2 ? "stuk" : "scherm");
             // altijd eerst laten zien wat er wordt opgenomen, met Start (ook bij Dit scherm)
-            recordShade = new RecordShade(this, Math.Max(0, Math.Min(2, area)), delegate(Rectangle r) { IntPtr hw = recordShade != null ? recordShade.PickedWindow : IntPtr.Zero; recordShade = null; StartCountdown(r, hw); }, delegate { recordShade = null; });
+            recordShade = new RecordShade(this, Math.Max(0, Math.Min(2, area)), delegate(Rectangle r) { IntPtr hw = recordShade != null ? recordShade.PickedWindow : IntPtr.Zero; if (recordShade != null) recordWindowOffset = recordShade.PickedOffset; recordShade = null; StartCountdown(r, hw); }, delegate { recordShade = null; });
             recordShade.Owner = this;   // eigendom van de tekenlaag: dan houdt Windows hem er altijd boven (ook boven het bord)
             recordShade.Show();
         }
@@ -123,6 +125,7 @@ namespace NexusPen
             {
                 // Een venster: alleen dat venster in het filmpje, met je tekening erover (die geeft de tekenlaag zelf)
                 rec.Window = window;
+                rec.WindowOffset = recordWindowOffset;
                 inkHwnd = Handle;
                 rec.InkSource = CopyInk;
             }

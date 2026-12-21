@@ -51,10 +51,10 @@ namespace NexusPen
         public float LaserSeconds = 1.5f;       // hoe lang een laserlijn te zien is
         public int ActiveStyle = 0;             // gekozen knop: 0 rustig (ingedrukt), 1 in de accentkleur
         public int GlassMode = 0;               // effect van de balk: 0 dicht, 1 mat glas, 2 helder glas, 3 mica
-        public int GlassStrength = 2;
+        public int GlassStrength = 2;           // hoe sterk het glas is: 0 weinig, 1 normaal, 2 sterk, 3 extra sterk
         public int QuickColors = 4;             // snelle kleuren in de werkbalk: hoeveel (1 tot 8)
         public int QuickStyle = 0;              // snelle kleuren: 0 in vierkantjes van vier, 1 op een rij
-        public const int MaxQuickColors = 8;           // hoe sterk het glas is: 0 zacht, 1 normaal, 2 sterk, 3 extra sterk
+        public const int MaxQuickColors = 8;
         public bool FadeBar;                    // werkbalk en logo vervagen als je muis weggaat
         public bool ClickRings;                 // bij elke klik een kringetje (rechtermuisknop op de knop Muis)
         public int EraserMode = 0;              // gum: 0 hele lijn, 1 alleen wat de gum raakt

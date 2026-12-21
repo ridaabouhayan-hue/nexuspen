@@ -331,7 +331,18 @@ namespace NexusPen
         }
 
         bool done;
-        void Pick() { if (done || sel.Width <= 0) return; done = true; Rectangle r = sel; Close(); picked(r); }
+        void Pick()
+        {
+            if (done || sel.Width <= 0) return;
+            if (mode == 1 && PickedWindow == IntPtr.Zero) PickedWindow = hoverWindow;   // Enter zonder klikken: het oplichtende venster
+            if (mode == 1 && PickedWindow != IntPtr.Zero)
+            {
+                Rectangle wf = W.WindowFrame(PickedWindow);
+                if (!wf.IsEmpty) PickedOffset = new Point(sel.X - wf.X, sel.Y - wf.Y);   // waar het stuk binnen het venster begint
+            }
+            done = true; Rectangle r = sel; Close(); picked(r);
+        }
+        public Point PickedOffset;
         void Cancel() { if (done) return; done = true; Close(); if (cancelled != null) cancelled(); }
 
         // Esc en Enter werken altijd, ook als Windows dit venster niet vooraan zette (dan krijgt het geen toetsen)
@@ -363,9 +374,8 @@ namespace NexusPen
         public void MoveTo(Rectangle r)
         {
             if (IsDisposed || r == area || r.Size != area.Size) return;
-            area = r;
             Rectangle b = Rectangle.Inflate(r, 4, 4); b.Intersect(SystemInformation.VirtualScreen);
-            if (b.Size == Size) Location = b.Location;
+            if (b.Size == Size) { Location = b.Location; area = r; }
         }
 
         public RecordFrame(Rectangle r)

@@ -11,6 +11,11 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.11.0", "21 December 2026",
+                I("venster", "Recording A window now records only that window: no taskbar, notifications or other windows, with your drawing on top"),
+                I("gum", "Eraser Just a piece: pen, highlighter, lines, rectangles and circles are cut cleanly; text, arrows and stamps go in one go"),
+                I("kleuren", "Quick colours are small circles, in a square or in a row, 1 to 8 colours (Settings > Pen and colours)"),
+                I("pixel", "Glass effects have a Strength choice and no stray line above the logo; Pixelate has a mask icon")),
             V("1.10.1", "21 December 2026",
                 I("pixel", "Pixelate uses bigger blocks and a stronger blur, so text is really unreadable")),
             V("1.10.0", "21 December 2026",

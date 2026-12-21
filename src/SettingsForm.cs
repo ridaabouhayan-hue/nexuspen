@@ -919,12 +919,13 @@ namespace NexusPen
                 {
                     Color col = cols[i];
                     RectangleF r = new RectangleF(sx + i * cell, y + 6 * S, 34 * S, 34 * S);
-                    Add(r, Palette.NameOf(ov.PaletteIndex, col), delegate { if (ov.Bar != null) ov.Bar.SetQuickColors(qn - 1); BuildItems(); Invalidate(); }, delegate(Graphics g, Item it, bool h)
+                    bool last = i == qn - 1;   // de snelle kleuren zijn je eerste kleuren: alleen de laatste kan eraf
+                    Add(r, Palette.NameOf(ov.PaletteIndex, col), last ? (Action)delegate { if (ov.Bar != null) ov.Bar.SetQuickColors(qn - 1); BuildItems(); Invalidate(); } : null, delegate(Graphics g, Item it, bool h)
                     {
                         RectangleF c0 = RectangleF.Inflate(it.R, -7 * S, -7 * S);
                         using (SolidBrush b = new SolidBrush(col)) g.FillEllipse(b, c0);
                         using (Pen p = new Pen(Color.FromArgb(90, 128, 128, 128), 1)) g.DrawEllipse(p, c0);
-                        if (h)
+                        if (h && last)
                         {
                             RectangleF x = ColorBadge(it.R);
                             using (SolidBrush b = new SolidBrush(T.IsLight ? Color.FromArgb(240, 60, 60, 66) : Color.FromArgb(240, 228, 228, 231))) g.FillEllipse(b, x);

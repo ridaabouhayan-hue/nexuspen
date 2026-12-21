@@ -1,8 +1,15 @@
-NexusPen 1.10.1 for Windows 10 and 11.
+NexusPen 1.11.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.10.1**
+**New in 1.11.0**
+- **Record A window, and only that window:** NexusPen now uses the recording technique of Windows itself. Only what is inside the window you pick ends up in the video: no taskbar, no notifications, and no other window that slides in front of it. Your drawing is put on top. Moving the window is fine, the red frame moves along. Choosing a window is also better: the desktop, the taskbar and invisible helper windows of other programs can no longer be picked.
+- **Eraser Just a piece, done properly:** pen and highlighter lines are cut where you erase, and a line, rectangle or circle turns into a normal line that is cut as well. Text, arrows and stamps disappear in one go (half a letter never looked right).
+- **Quick colours, smaller:** small circles in a square of four, or in a row. Choose 1 to 8 colours with the plus in Settings > Pen and colours (click a circle there to remove one), or right-click a circle on the toolbar.
+- **Glass:** the stray line above the logo is gone, and a new **Strength** choice (Little, Normal, Strong, Extra strong) under Effect makes glass and mica clearly see-through. The default is now Strong.
+- **Pixelate** has a new icon: a mask.
+
+**Also in 1.10.1**
 - **Pixelate is stronger:** bigger blocks and a stronger blur, so names, emails and passwords are really unreadable.
 
 **Also in 1.10.0**
