@@ -7,9 +7,12 @@ De spec staat in `docs/SPEC-verkoopversie.md`.
 
 ## Bouwen (Claude Code)
 
-Nog niet begonnen. Wacht op "begin met bouwen" van Rida.
+Review gedaan; herstellen wacht op "begin met bouwen" van Rida.
 
 - [ ] Code review afronden en de ernstige punten herstellen
+  - [x] 21-12-2026: review van het hele programma gedaan, 6 ernstige, 10 middel en 13 kleine punten, plus 3 beslissingen voor Rida. Zie `docs/REVIEW-verkoopversie.md`
+  - [ ] Beslissingen B1 tot B3 van Rida
+  - [ ] Herstellen (eerst ernstig, dan middel)
 - [ ] Spec punt 3: gebruiksstatistieken standaard uit, echt anoniem
 - [ ] Spec punt 4: updates via de Store (GitHub-controle uit in de Store-versie)
 - [ ] Spec punt 2: akkoordscherm bij de eerste start
