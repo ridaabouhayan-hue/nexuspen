@@ -142,6 +142,7 @@ namespace NexusPen
                     Fn<CopyRegionFn>(context, ContextCopySubresourceRegion)(context, staging, 0, 0, 0, 0, tex, 0, ref b);
                     Release(ref tex);
                     hasFrame = true;
+                    Updates++;
                 }
             }
             finally
@@ -152,6 +153,7 @@ namespace NexusPen
             return true;
         }
 
+        public int Updates;   // hoe vaak Windows een nieuw beeld gaf (om te meten hoe soepel het is)
         public bool HasFrame { get { return hasFrame; } }
 
         // Het beeld naar ons eigen geheugen (van boven naar onder, 4 bytes per pixel)

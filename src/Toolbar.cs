@@ -19,7 +19,7 @@ namespace NexusPen
 
         // alle knoppen die in de balk kunnen; de losse vormen, Krijt en Opnieuw staan standaard in de bak
         public static readonly string[] Catalog = { "muis", "selecteer", "pen", "krijt", "kalligrafie", "markeer", "laser", "vormen", "lijn", "pijl", "rechthoek", "cirkel",
-            "tekst", "gum", "kleur", "kleur1", "kleur2", "kleur3", "kleur4", "stempel", "focus", "loep", "pixel", "timer", "undo", "redo", "wis", "bord", "foto", "opnemen", "afbeelding", "opslaan", "instellingen", "afsluiten", "weg" };
+            "tekst", "gum", "kleur", "snel", "stempel", "focus", "loep", "pixel", "timer", "undo", "redo", "wis", "bord", "foto", "opnemen", "afbeelding", "opslaan", "instellingen", "afsluiten", "weg" };
 
         public static string NameOf(string key)
         {
@@ -52,7 +52,7 @@ namespace NexusPen
                 case "afbeelding": return L.T("Afbeelding");
                 case "opnemen": return L.T("Opnemen");
                 case "pixel": return L.T("Verpixelen");
-                case "kleur1": case "kleur2": case "kleur3": case "kleur4": return L.T("Snelle kleur");
+                case "snel": return L.T("Snelle kleuren");
                 case "opslaan": return L.T("Opslaan");
                 case "instellingen": return L.T("Instellingen");
                 case "afsluiten": return L.T("NexusPen afsluiten");
@@ -62,14 +62,16 @@ namespace NexusPen
             return key;
         }
 
-        public static bool IsQuickColor(string k) { return k != null && k.Length == 6 && k.StartsWith("kleur") && k[5] >= '1' && k[5] <= '4'; }
+        public static bool IsQuickColor(string k) { return k == "snel"; }
+        // oude namen (1.10): kleur1 tot en met kleur4 waren vier losse knoppen, nu een blokje "snel"
+        static bool OldQuick(string k) { return k.Length == 6 && k.StartsWith("kleur") && k[5] >= '1' && k[5] <= '4'; }
 
         public static string IconOf(string key)
         {
             switch (key)
             {
                 case "weg": return "op";
-                case "kleur": case "kleur1": case "kleur2": case "kleur3": case "kleur4": return "kleuren";
+                case "kleur": case "snel": return "kleuren";
                 case "wis": return "prullenbak";
                 case "loep": return "zoom";
                 default: return key;
@@ -83,8 +85,12 @@ namespace NexusPen
             foreach (string group in src.Split('|'))
             {
                 if (list.Count > 0) list.Add("|");
-                foreach (string k in group.Split(','))
-                    if (Array.IndexOf(Catalog, k.Trim()) >= 0 && !list.Contains(k.Trim())) list.Add(k.Trim());
+                foreach (string k0 in group.Split(','))
+                {
+                    string k = k0.Trim();
+                    if (OldQuick(k)) k = "snel";
+                    if (Array.IndexOf(Catalog, k) >= 0 && !list.Contains(k)) list.Add(k);
+                }
             }
             // Instellingen kan nooit verdwijnen: anders kom je er niet meer bij
             if (!list.Contains("instellingen")) { if (list.Count > 0) list.Add("|"); list.Add("instellingen"); }
@@ -283,22 +289,24 @@ namespace NexusPen
         }
 
         // Snelle kleuren in de balk aan of uit (vier rondjes met je eerste vier kleuren, achter de kleurknop)
-        public bool HasQuickColors { get { return Layout(ov.Cfg).Contains("kleur1"); } }
-        public void ToggleQuickColors()
+        public bool HasQuickColors { get { return Layout(ov.Cfg).Contains("snel"); } }
+        public void ToggleQuickColors() { SetQuickColors(HasQuickColors ? 0 : Math.Max(1, ov.Cfg.QuickColors)); }
+        // hoeveel snelle kleuren in de balk (0 = geen); ze komen achter de kleurknop
+        public void SetQuickColors(int n)
         {
+            n = Math.Max(0, Math.Min(Settings.MaxQuickColors, n));
             List<string> keys = Layout(ov.Cfg);
-            bool had = keys.Contains("kleur1");
-            foreach (string k in new string[] { "kleur1", "kleur2", "kleur3", "kleur4" }) keys.Remove(k);
-            if (!had)
+            if (n == 0) keys.Remove("snel");
+            else
             {
-                int at = keys.IndexOf("kleur"); at = at >= 0 ? at + 1 : keys.Count;
-                keys.InsertRange(at, new string[] { "kleur1", "kleur2", "kleur3", "kleur4" });
+                ov.Cfg.QuickColors = n;
+                if (!keys.Contains("snel")) { int at = keys.IndexOf("kleur"); keys.Insert(at >= 0 ? at + 1 : keys.Count, "snel"); }
             }
             ov.Cfg.BarLayout = LayoutString(keys);
             ov.Cfg.Save();
             ov.ApplySettings();
             ov.RefreshSettingsWindow();
-            Usage.Log("instelling", "snelle kleuren", had ? "uit" : "aan");
+            Usage.Log("instelling", "snelle kleuren", n.ToString());
         }
 
         public void KeepAllOnTop()
@@ -349,6 +357,14 @@ namespace NexusPen
                 if (k == "|") { needSep = true; continue; }
                 if (placed >= limit && k != "instellingen") { overflow.Add(k); continue; }   // Instellingen blijft altijd staan
                 if (needSep) { AddSep(ref pos, cross, thick); needSep = false; }
+                if (k == "snel")
+                {
+                    float ql = QuickLen(bw, bh, gap);
+                    buttonOrder.Add(AddQuickColors(pos, cross, Cross(bw, bh), Long(bw, bh), gap, ql));
+                    pos += ql + gap;
+                    placed++;
+                    continue;
+                }
                 Item it = AddButton(k, Rect(pos, cross, Long(bw, bh), Cross(bw, bh)));
                 buttonOrder.Add(it);
                 pos += Long(bw, bh) + gap;
@@ -381,6 +397,69 @@ namespace NexusPen
             sep.R = vertical ? new RectangleF(Px(cross + thick / 2 - 11 * S), Px(pos + m), Px(22 * S), one) : new RectangleF(Px(pos + m), Px(cross + thick / 2 - 11 * S), one, Px(22 * S));
             seps.Add(sep);
             pos += m * 2 + 1 * S;
+        }
+
+        // ---- snelle kleuren: kleine rondjes met je eerste kleuren, in vierkantjes van vier of op een rij
+        int QuickCount { get { return Math.Max(1, Math.Min(Math.Min(Settings.MaxQuickColors, ov.Cfg.QuickColors), Math.Max(1, ov.Colors.Length))); } }
+
+        float QuickLen(float bw, float bh, float gap)
+        {
+            int n = QuickCount; float cell = Long(bw, bh);
+            if (ov.Cfg.QuickStyle == 0) { int slots = (n + 3) / 4; return slots * cell + (slots - 1) * gap; }
+            float d = Math.Min(cell, Cross(bw, bh)) * 0.44f;
+            return Math.Max(cell * 0.75f, n * d * 1.32f + d * 0.5f);
+        }
+
+        Item AddQuickColors(float pos, float cross, float thick, float cell, float gap, float len)
+        {
+            Overlay o = ov;
+            int n = QuickCount;
+            bool square = o.Cfg.QuickStyle == 0;
+            float small = Math.Min(cell, thick);
+            float d = small * (square ? 0.33f : 0.44f);
+            Item first = null;
+            for (int i = 0; i < n; i++)
+            {
+                int ci = i;
+                float along, across, hl, hc;   // middelpunt langs en dwars op de balk, en de klikruimte
+                if (square)
+                {
+                    int slot = i / 4, q = i % 4;
+                    float off = d * 0.66f;
+                    // vierkantje: linksboven, rechtsboven, linksonder, rechtsonder (ook in een staande balk)
+                    float qx = (q % 2 == 0 ? -off : off), qy = (q < 2 ? -off : off);
+                    along = pos + slot * (cell + gap) + cell / 2 + (vertical ? qy : qx);
+                    across = cross + thick / 2 + (vertical ? qx : qy);
+                    hl = cell / 2; hc = thick / 2;
+                }
+                else
+                {
+                    float step = d * 1.32f, total = n * step;
+                    along = pos + (len - total) / 2 + step * i + step / 2;
+                    across = cross + thick / 2;
+                    hl = step; hc = thick;
+                }
+                RectangleF hit = vertical ? new RectangleF(across - hc / 2, along - hl / 2, hc, hl) : new RectangleF(along - hl / 2, across - hc / 2, hl, hc);
+                PointF mid = vertical ? new PointF(across, along) : new PointF(along, across);
+                Item it = Add(hit, null, delegate { Use("snel"); ClosePopups(); if (ci >= o.Colors.Length) return; o.UseColorTool(); o.SetColor(ci); Invalidate(); });
+                it.Paint = delegate(Graphics g, Item item, bool hv)
+                {
+                    Color[] cols = o.Colors;
+                    if (ci >= cols.Length) return;
+                    Color col = cols[ci];
+                    bool on = o.ColorIndex == ci && o.DrawMode;
+                    float dd = d * (hv ? 1.12f : 1f);
+                    if (on) using (Pen p = new Pen(T.IsLight ? Color.Black : Color.White, 1.4f * S)) g.DrawEllipse(p, mid.X - dd / 2 - 2.5f * S, mid.Y - dd / 2 - 2.5f * S, dd + 5 * S, dd + 5 * S);
+                    using (SolidBrush b = new SolidBrush(col)) g.FillEllipse(b, mid.X - dd / 2, mid.Y - dd / 2, dd, dd);
+                    if (Theme.Luma(col) > 0.9 || Theme.Luma(col) < 0.12) using (Pen p = new Pen(T.IsLight ? Color.FromArgb(70, 0, 0, 0) : Color.FromArgb(90, 255, 255, 255), 1)) g.DrawEllipse(p, mid.X - dd / 2, mid.Y - dd / 2, dd, dd);
+                };
+                it.Tip = ci < o.Colors.Length ? Palette.NameOf(o.PaletteIndex, o.Colors[ci]) : null;
+                it.Key = "snel";
+                Item me = it;
+                it.RightClick = delegate { ShowButtonMenu(me); };
+                if (first == null) { first = it; byKey["snel"] = it; }
+            }
+            return first;
         }
 
         // Eén knop uit de catalogus maken
@@ -473,26 +552,10 @@ namespace NexusPen
                 case "pixel":
                     it = ToolBtn(r, "pixel", L.T("Verpixelen: sleep over wat niemand mag zien"), Tool.Pixel);
                     break;
-                case "kleur1": case "kleur2": case "kleur3": case "kleur4":
-                {
-                    // snelle kleur: een van je eerste vier kleuren, met een klik
-                    int ci = key[5] - '1';
-                    it = Add(r, null, delegate { Use(key); ClosePopups(); if (ci >= o.Colors.Length) return; o.UseColorTool(); o.SetColor(ci); Invalidate(); });
-                    it.Paint = delegate(Graphics g, Item item, bool hv)
-                    {
-                        Color[] cols = o.Colors;
-                        if (ci >= cols.Length) return;
-                        Color col = cols[ci];
-                        bool on = o.ColorIndex == ci && o.DrawMode;
-                        float d = IconSize * (hv ? 0.92f : 0.84f);
-                        float cx = item.R.X + item.R.Width / 2, cy = item.R.Y + item.R.Height / 2;
-                        if (on) using (Pen p = new Pen(T.IsLight ? Color.Black : Color.White, 1.6f * S)) g.DrawEllipse(p, cx - d / 2 - 3 * S, cy - d / 2 - 3 * S, d + 6 * S, d + 6 * S);
-                        using (SolidBrush b = new SolidBrush(col)) g.FillEllipse(b, cx - d / 2, cy - d / 2, d, d);
-                        if (Theme.Luma(col) > 0.9 || Theme.Luma(col) < 0.12) using (Pen p = new Pen(T.IsLight ? Color.FromArgb(70, 0, 0, 0) : Color.FromArgb(90, 255, 255, 255), 1)) g.DrawEllipse(p, cx - d / 2, cy - d / 2, d, d);
-                    };
-                    it.Tip = ci < o.Colors.Length ? Palette.NameOf(o.PaletteIndex, o.Colors[ci]) : null;
+                case "snel":
+                    // vanuit het menu met verborgen knoppen: het kleurvenster
+                    it = Add(r, L.T("Snelle kleuren"), delegate { Use(key); if (!IsOpen(colorPopup)) o.UseColorTool(); TogglePopup(ref colorPopup, "kleur"); });
                     break;
-                }
                 case "opnemen":
                     // opnemen: een venstertje met de keuzes; tijdens het opnemen is dit de rode stopknop
                     it = Button(r, "opnemen", L.T("Opnemen") + "  (" + o.Cfg.HotkeyRecord + ")",
@@ -770,7 +833,7 @@ namespace NexusPen
                 if (k == "|") { needSep = true; continue; }
                 if (placed >= n && k != "instellingen") { rest++; continue; }
                 if (needSep) { pos += sepW; needSep = false; }
-                pos += Long(bw, bh) + gap;
+                pos += (k == "snel" ? QuickLen(bw, bh, gap) : Long(bw, bh)) + gap;
                 placed++;
             }
             if (rest > 0) pos += sepW + (vertical ? bh : bw) + gap;
@@ -1025,7 +1088,11 @@ namespace NexusPen
                     m.AddCheck(L.T("Blokjes"), c.PixelStyle == 0, delegate { c.PixelStyle = 0; save(); o.SetTool(Tool.Pixel); });
                     m.AddCheck(L.T("Wazig"), c.PixelStyle == 1, delegate { c.PixelStyle = 1; save(); o.SetTool(Tool.Pixel); });
                     return true;
-                case "kleur1": case "kleur2": case "kleur3": case "kleur4":
+                case "snel":
+                    m.AddCheck(L.T("Vierkant"), c.QuickStyle == 0, delegate { c.QuickStyle = 0; save(); });
+                    m.AddCheck(L.T("Op een rij"), c.QuickStyle == 1, delegate { c.QuickStyle = 1; save(); });
+                    if (c.QuickColors < Settings.MaxQuickColors && c.QuickColors < o.Colors.Length) m.AddIcon(L.T("Een kleur erbij"), "plus", delegate { SetQuickColors(c.QuickColors + 1); });
+                    if (c.QuickColors > 1) m.AddIcon(L.T("Een kleur minder"), "min", delegate { SetQuickColors(c.QuickColors - 1); });
                     m.Add(L.T("Snelle kleuren uit de balk halen"), delegate { ToggleQuickColors(); });
                     m.AddIcon(L.T("Volgorde van je kleuren aanpassen..."), "kleuren", delegate { o.ShowSettings("Pen"); });
                     return true;

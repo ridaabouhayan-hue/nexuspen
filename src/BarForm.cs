@@ -176,9 +176,18 @@ namespace NexusPen
             {
                 Color b = T.Bar;
                 if (!glassOn) return b;
-                int a = GlassMode == 1 ? (T.IsLight ? 175 : 150) : GlassMode == 2 ? (T.IsLight ? 125 : 105) : (T.IsLight ? 225 : 218);
-                return Color.FromArgb(a, b);
+                return Color.FromArgb(GlassAlpha(GlassMode, ov.Cfg.GlassStrength, T.IsLight), b);
             }
+        }
+
+        // hoe dicht het vlak over het waas is: per effect, en minder dicht naarmate je het glas sterker zet
+        public static int GlassAlpha(int mode, int strength, bool light)
+        {
+            int[] mat = light ? new int[] { 205, 175, 135, 95 } : new int[] { 185, 150, 110, 70 };
+            int[] clear = light ? new int[] { 155, 125, 90, 55 } : new int[] { 140, 105, 72, 40 };
+            int[] mica = light ? new int[] { 235, 225, 195, 160 } : new int[] { 232, 218, 185, 150 };
+            int i = Math.Max(0, Math.Min(3, strength));
+            return mode == 1 ? mat[i] : mode == 2 ? clear[i] : mica[i];
         }
 
         // het vakje achter een knop met tekst: op glas een licht laagje in plaats van een dicht blokje
@@ -469,12 +478,10 @@ namespace NexusPen
             Size sz = wantSize.IsEmpty ? ClientSize : wantSize;
             if (fill.A < 255)
             {
-                // glas: een zacht licht randje bovenaan (zoals licht dat op glas valt); bij helder glas een glans over de bovenste helft
+                // helder glas: een zachte glans over de bovenste helft (geen los lichtstreepje bovenaan: dat zag eruit als een kras)
                 if (GlassMode == 2)
                     using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, 0, sz.Width, Math.Max(2, sz.Height / 2f)), Color.FromArgb(t.IsLight ? 70 : 46, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
                         g.FillRectangle(lb, 0, 0, sz.Width, sz.Height / 2f);
-                using (Pen p = new Pen(Color.FromArgb(GlassMode == 2 ? 110 : 60, 255, 255, 255), Math.Max(1, Px(S))))
-                    g.DrawLine(p, Radius, bw + 0.5f, sz.Width - Radius, bw + 0.5f);
             }
             Color edge = fill.A < 255 ? (t.IsLight ? Color.FromArgb(60, 0, 0, 0) : Color.FromArgb(GlassMode == 2 ? 90 : 46, 255, 255, 255)) : t.Border;
             using (Pen p = new Pen(edge, bw))

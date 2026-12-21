@@ -1187,6 +1187,46 @@ namespace NexusPen
 
         // ---- gum die alleen wegveegt wat hij raakt: een pen- of markeerlijn doorknippen.
         // Geeft de stukken die overblijven (leeg = alles weg). Lange stukjes tussen twee punten bij de gum worden eerst fijner gemaakt.
+        // Kan de gum "Stukje" hier echt een stukje uit halen? Lijnen wel, tekst, pijlen en stempels niet.
+        public static bool CanCut(Stroke s)
+        {
+            if (s.Holes != null && s.Holes.Count > 0) return false;   // een oude vorm met gaatjes: in een keer weg
+            return s.Tool == Tool.Pen || s.Tool == Tool.Marker || ((s.Tool == Tool.Line || s.Tool == Tool.Rect || s.Tool == Tool.Ellipse) && s.Pts.Count >= 2);
+        }
+
+        // Een lijn, rechthoek of cirkel als gewone penlijn (punten om de paar pixels, dan blijven de hoeken scherp genoeg).
+        // Pen en markeerstift blijven wat ze zijn.
+        public static Stroke AsPenLine(Stroke s)
+        {
+            if (s.Tool == Tool.Pen || s.Tool == Tool.Marker) return s;
+            Stroke p = s.Clone();
+            p.Tool = Tool.Pen; p.Style = 0; p.Press = null; p.Holes = null; p.Text = null;
+            PointF a = s.Pts[0], b = s.Pts[s.Pts.Count - 1];
+            List<PointF> pts = new List<PointF>();
+            if (s.Tool == Tool.Line) { pts.Add(a); pts.Add(b); }
+            else if (s.Tool == Tool.Rect)
+            {
+                RectangleF r = Norm(a, b);
+                PointF[] c = { new PointF(r.Left, r.Top), new PointF(r.Right, r.Top), new PointF(r.Right, r.Bottom), new PointF(r.Left, r.Bottom), new PointF(r.Left, r.Top) };
+                for (int i = 1; i < c.Length; i++) AddDense(pts, c[i - 1], c[i], 3f, i == 1);
+            }
+            else
+            {
+                RectangleF r = Norm(a, b);
+                float rx = r.Width / 2, ry = r.Height / 2, cx = r.X + rx, cy = r.Y + ry;
+                int n = Math.Max(24, Math.Min(2000, (int)(Math.PI * (rx + ry) / 3)));
+                for (int i = 0; i <= n; i++) { double t = i * 2 * Math.PI / n; pts.Add(new PointF(cx + rx * (float)Math.Cos(t), cy + ry * (float)Math.Sin(t))); }
+            }
+            p.Pts = pts;
+            return p;
+        }
+
+        static void AddDense(List<PointF> pts, PointF a, PointF b, float step, bool first)
+        {
+            int n = Math.Max(1, (int)Math.Ceiling(Dist(a, b) / step));
+            for (int k = first ? 0 : 1; k <= n; k++) { float t = k / (float)n; pts.Add(new PointF(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t)); }
+        }
+
         public static List<Stroke> CutStroke(Stroke s, PointF c, float r)
         {
             float rr = r + InkHalfWidth(s);

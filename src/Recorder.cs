@@ -217,6 +217,7 @@ namespace NexusPen
 
         // ---- beeld: op een vaste maat (30 of 60 keer per seconde) het stuk scherm pakken, de muis erop tekenen en aan Windows geven.
         // Het beeld komt het liefst rechtstreeks van de videokaart (snel, de muis knippert niet); lukt dat niet, dan met GDI.
+        public int ScreenUpdates;    // hoe vaak het scherm echt veranderde tijdens de opname (videokaart)
         public string Method = "";   // hoe het scherm werd opgenomen (voor het logboek en de zelftest)
 
         void VideoLoop()
@@ -276,6 +277,7 @@ namespace NexusPen
                         if (scale) W.BitBlt(srcMem, 0, 0, Region.Width, Region.Height, screen, Region.X, Region.Y, 0x00CC0020u | 0x40000000u);
                         else W.BitBlt(mem, 0, 0, Width, Height, screen, Region.X, Region.Y, 0x00CC0020u | 0x40000000u);
                     }
+                    if (dd != null) ScreenUpdates = dd.Updates;
                     if (scale) W.StretchBlt(mem, 0, 0, Width, Height, srcMem, 0, 0, Region.Width, Region.Height, 0x00CC0020u);
                     DrawCursor(mem, scale);
                     W.GdiFlush();

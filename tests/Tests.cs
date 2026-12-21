@@ -167,6 +167,8 @@ static class Tests {
     bc.BarLayout = "pen,bestaatniet,,|,|,gum"; var lay3 = Toolbar.Layout(bc);
     Check(!lay3.Contains("bestaatniet") && lay3.Contains("pen") && lay3.Contains("gum"), "Rare werkbalk-instelling geeft geen crash");
     Check(Toolbar.NameOf("foto") == "Schermafbeelding" && Toolbar.IconOf("foto") != null, "Elke knop heeft een naam en icoontje");
+    bc.BarLayout = "pen,kleur,kleur1,kleur2,kleur3,kleur4,gum"; var lay4 = Toolbar.Layout(bc);
+    Check(lay4.Contains("snel") && !lay4.Contains("kleur1") && lay4.IndexOf("snel") == lay4.IndexOf("kleur") + 1 && lay4.Contains("gum"), "Oude snelle kleuren (vier knoppen) worden een blokje snelle kleuren");
     bool allIcons = true; foreach (string k in Toolbar.Catalog) if (k != "|" && k != "kleur" && !Toolbar.IsQuickColor(k) && !Icons.Has(Toolbar.IconOf(k))) allIcons = false;
     Check(allIcons, "Alle knoppen in de catalogus hebben een Lucide-icoontje");
 
@@ -470,6 +472,21 @@ static class Tests {
       }
       ed.SelectWordAt(2);
       Check(ed.Selected == "Regel", "Dubbelklik selecteert het woord");
+    }
+
+    // gum Stukje: een rechthoek of cirkel wordt een penlijn op dezelfde plek; tekst kan niet doorgeknipt worden
+    {
+      Stroke rr = new Stroke(); rr.Tool = Tool.Rect; rr.Width = 4; rr.Color = System.Drawing.Color.Blue; rr.Pts.Add(new PointF(10, 10)); rr.Pts.Add(new PointF(110, 60));
+      Stroke pl = Render.AsPenLine(rr);
+      bool around = pl.Tool == Tool.Pen && pl.Pts.Count > 40 && pl.Pts[0] == new PointF(10, 10) && pl.Pts[pl.Pts.Count - 1] == new PointF(10, 10) && pl.Pts.Contains(new PointF(110, 60));
+      Check(around && rr.Tool == Tool.Rect, "Gum stukje: een rechthoek wordt een penlijn langs dezelfde rand");
+      Stroke el = new Stroke(); el.Tool = Tool.Ellipse; el.Width = 4; el.Pts.Add(new PointF(0, 0)); el.Pts.Add(new PointF(200, 100));
+      Stroke ep = Render.AsPenLine(el); bool onEdge = true;
+      foreach (PointF q in ep.Pts) { double v = Math.Pow((q.X - 100) / 100.0, 2) + Math.Pow((q.Y - 50) / 50.0, 2); if (Math.Abs(v - 1) > 0.01) onEdge = false; }
+      Check(onEdge && Render.CutStroke(ep, new PointF(200, 50), 6).Count == 1, "Gum stukje: een cirkel wordt een penlijn en is door te knippen");
+      Stroke tx = new Stroke(); tx.Tool = Tool.Text; tx.Text = "a"; tx.Pts.Add(new PointF(0, 0));
+      Stroke arw = new Stroke(); arw.Tool = Tool.Arrow; arw.Pts.Add(new PointF(0, 0)); arw.Pts.Add(new PointF(50, 0));
+      Check(!Render.CanCut(tx) && !Render.CanCut(arw) && Render.CanCut(rr) && Render.CanCut(el), "Gum stukje: tekst en pijlen gaan in een keer weg");
     }
 
     // verpixelen: blokjes zijn binnen een blokje overal dezelfde kleur, wazig is zacht, en de tekst is weg

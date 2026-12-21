@@ -386,20 +386,24 @@ namespace NexusPen
                                         if (!red) { Program.SelfTestErrors++; Console.Error.WriteLine("Klikken laten zien werkt niet"); }
                                         clickRings.Clear(); Cfg.ClickRings = keepRings; RenderFrame();
                                     }
-                                    // gum "Stukje": een lijn wordt twee stukken, een rechthoek krijgt een gaatje, en Ongedaan maken zet alles terug
+                                    // gum "Stukje": een lijn wordt twee stukken, een rechthoek wordt doorgeknipte penlijnen,
+                                    // een tekst gaat in een keer weg, en Ongedaan maken is een stap
                                     {
                                         int keepMode = Cfg.EraserMode; Cfg.EraserMode = 1;
                                         List<Stroke> keepE = new List<Stroke>(strokes);
                                         Stroke el = new Stroke(); el.Tool = Tool.Pen; el.Color = Color.Red; el.Width = 4; el.Pts.Add(new PointF(200, 600)); el.Pts.Add(new PointF(600, 600));
-                                        Stroke er = new Stroke(); er.Tool = Tool.Rect; er.Color = Color.Blue; er.Width = 4; er.Pts.Add(new PointF(200, 650)); er.Pts.Add(new PointF(600, 750));
-                                        strokes.Add(el); strokes.Add(er); int n0 = strokes.Count, u0 = undo.Count;
-                                        erasedThisDrag = false; EraseAt(new PointF(400, 600)); EraseAt(new PointF(400, 650));
-                                        bool two = strokes.Count == n0 + 1 && !strokes.Contains(el);
-                                        Stroke er2 = strokes.Find(delegate(Stroke x) { return x.Tool == Tool.Rect && x.Color == Color.Blue; });
-                                        bool hole = er2 != null && er2.Holes != null && er2.Holes.Count >= 1 && er.Holes == null;
+                                        Stroke er = new Stroke(); er.Tool = Tool.Rect; er.Color = Color.Blue; er.Width = 4; er.Pts.Add(new PointF(200, 680)); er.Pts.Add(new PointF(600, 780));
+                                        Stroke et = new Stroke(); et.Tool = Tool.Text; et.Color = Color.Green; et.Text = "Gum"; et.FontSize = 40; et.Pts.Add(new PointF(800, 600));
+                                        strokes.Add(el); strokes.Add(er); strokes.Add(et); int n0 = strokes.Count, u0 = undo.Count;
+                                        RectangleF tb0 = Render.Bounds(et);
+                                        erasedThisDrag = false; EraseAt(new PointF(400, 600)); EraseAt(new PointF(400, 680)); EraseAt(new PointF(tb0.X + tb0.Width / 2, tb0.Y + tb0.Height / 2));
+                                        bool two = !strokes.Contains(el) && strokes.FindAll(delegate(Stroke x) { return x.Tool == Tool.Pen && x.Color == Color.Red; }).Count == 2;
+                                        int blue = strokes.FindAll(delegate(Stroke x) { return x.Tool == Tool.Pen && x.Color == Color.Blue; }).Count;
+                                        bool rectCut = !strokes.Contains(er) && blue == 2;
+                                        bool textGone = !strokes.Contains(et) && !strokes.Exists(delegate(Stroke x) { return x.Tool == Tool.Text && x.Color == Color.Green; });
                                         bool oneStep = undo.Count == u0 + 1;
-                                        Console.WriteLine("Gum stukje: lijn in twee " + two + ", gaatje in de rechthoek " + hole + ", een stap ongedaan " + oneStep);
-                                        if (!(two && hole && oneStep)) { Program.SelfTestErrors++; Console.Error.WriteLine("Gum stukje werkt niet goed"); }
+                                        Console.WriteLine("Gum stukje: lijn in twee " + two + ", rechthoek doorgeknipt " + rectCut + " (" + blue + "), tekst helemaal weg " + textGone + ", een stap ongedaan " + oneStep);
+                                        if (!(two && rectCut && textGone && oneStep)) { Program.SelfTestErrors++; Console.Error.WriteLine("Gum stukje werkt niet goed"); }
                                         strokes.Clear(); strokes.AddRange(keepE); StoreActive(); Rebuild();
                                         Cfg.EraserMode = keepMode;
                                     }
@@ -456,12 +460,20 @@ namespace NexusPen
                                         bool had = toolbar.HasQuickColors;
                                         if (!had) toolbar.ToggleQuickColors();
                                         for (int wi = 0; wi < 6; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
-                                        Rectangle tb2 = Rectangle.Inflate(toolbar.Bounds, 12, 12);
-                                        using (Bitmap qb = new Bitmap(tb2.Width, tb2.Height))
+                                        int keepStyle = Cfg.QuickStyle, keepN = Cfg.QuickColors;
+                                        for (int qs = 0; qs < 3; qs++)
                                         {
-                                            using (Graphics qg = Graphics.FromImage(qb)) qg.CopyFromScreen(tb2.Location, Point.Empty, tb2.Size);
-                                            qb.Save(Path.Combine(shots, "27-snelle-kleuren.png"), ImageFormat.Png);
+                                            // vierkant met 4, vierkant met 6, en op een rij met 6
+                                            Cfg.QuickStyle = qs == 2 ? 1 : 0; toolbar.SetQuickColors(qs == 0 ? 4 : 6);
+                                            for (int wi = 0; wi < 6; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+                                            Rectangle tb2 = Rectangle.Inflate(toolbar.Bounds, 12, 12);
+                                            using (Bitmap qb = new Bitmap(tb2.Width, tb2.Height))
+                                            {
+                                                using (Graphics qg = Graphics.FromImage(qb)) qg.CopyFromScreen(tb2.Location, Point.Empty, tb2.Size);
+                                                qb.Save(Path.Combine(shots, "27-snelle-kleuren-" + (qs + 1) + ".png"), ImageFormat.Png);
+                                            }
                                         }
+                                        Cfg.QuickStyle = keepStyle; Cfg.QuickColors = keepN;
                                         bool shown = toolbar.HasQuickColors;
                                         Console.WriteLine("Snelle kleuren in de balk: " + shown);
                                         if (!shown) { Program.SelfTestErrors++; Console.Error.WriteLine("Snelle kleuren komen niet in de balk"); }
@@ -539,8 +551,15 @@ namespace NexusPen
                                             bool recOk = false; long size = 0;
                                             try
                                             {
+                                                // eerst zonder opname tekenen (om te vergelijken), dan hetzelfde tijdens de opname
+                                                string calm = MeasureDrawing("zonder opname");
                                                 tr.Start();
-                                                for (int wi = 0; wi < 30; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+                                                for (int wi = 0; wi < 6; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+                                                int u0 = tr.ScreenUpdates; double t0r = Perf.Now;
+                                                string busy = MeasureDrawing("tijdens opname");
+                                                double secs = (Perf.Now - t0r) / 1000.0;
+                                                Console.WriteLine("Meting: " + calm);
+                                                Console.WriteLine("Meting: " + busy + ", scherm veranderde " + (int)Math.Round((tr.ScreenUpdates - u0) / Math.Max(0.1, secs)) + " keer per seconde");
                                                 recOk = tr.Stop();
                                                 size = File.Exists(vp) ? new FileInfo(vp).Length : 0;
                                             }
@@ -616,6 +635,37 @@ namespace NexusPen
             for (int y = 0; y < r.Height; y++)
                 Marshal.Copy(new IntPtr(bits.ToInt64() + ((long)(r.Y + y) * frame.Width + r.X) * 4), px, y * r.Width, r.Width);
             return px;
+        }
+
+        // Een lijn tekenen zoals met de muis (60 bewegingen per seconde) en meten hoe snel elk beeldje op het scherm staat
+        string MeasureDrawing(string label)
+        {
+            List<Stroke> keep = new List<Stroke>(strokes);
+            Tool keepTool = CurrentTool;
+            SetTool(Tool.Pen);
+            Perf.Frame.Clear(); Perf.Ink.Clear();
+            Rectangle pr = Screen.PrimaryScreen.Bounds;
+            PointF a = new PointF(pr.X - vs.X + 80, pr.Y - vs.Y + 120);
+            System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+            SimDown(Mouse(MouseButtons.Left, a));
+            int n = 120, late = 0; double last = 0;
+            for (int i = 1; i <= n; i++)
+            {
+                double due = i * 1000.0 / 60;
+                while (sw.Elapsed.TotalMilliseconds < due) System.Threading.Thread.Sleep(1);
+                double now = sw.Elapsed.TotalMilliseconds;
+                if (now - last > 34) late++;
+                last = now;
+                PointF p = new PointF(a.X + i * 4, a.Y + (float)Math.Sin(i / 9.0) * 60);
+                SimMove(Mouse(MouseButtons.Left, p));
+                Application.DoEvents();
+            }
+            SimUp(Mouse(MouseButtons.Left, new PointF(a.X + n * 4, a.Y)));
+            double total = sw.Elapsed.TotalMilliseconds;
+            string r = label + ": " + n + " bewegingen in " + (int)total + " ms (verwacht " + (n * 1000 / 60) + "), " + late + " keer te laat, beeldje " + Perf.Frame.Percentile(0.5).ToString("0.0") + " ms (95%: " + Perf.Frame.Percentile(0.95).ToString("0.0") + ")";
+            strokes.Clear(); strokes.AddRange(keep); StoreActive(); Rebuild(); RenderFrame();
+            SetTool(keepTool);
+            return r;
         }
 
         void PerfTestDraw()

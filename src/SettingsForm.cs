@@ -552,7 +552,7 @@ namespace NexusPen
                 {
                     int idx = i;
                     RectangleF r = new RectangleF(contentX + i * (ew + 10 * S), y, ew, eh);
-                    Add(r, null, delegate { c.GlassMode = idx; Changed(); Usage.Log("instelling", "effect", names[idx]); }, delegate(Graphics g, Item it, bool h)
+                    Add(r, null, delegate { bool was = c.GlassMode != 0; c.GlassMode = idx; Changed(); Usage.Log("instelling", "effect", names[idx]); if (was != (idx != 0)) { BuildItems(); Invalidate(); } }, delegate(Graphics g, Item it, bool h)
                     {
                         Theme t = T;
                         bool on = c.GlassMode == idx;
@@ -564,6 +564,8 @@ namespace NexusPen
                     });
                 }
                 y += eh + 8 * S;
+                if (c.GlassMode != 0)
+                    y = Segments(y, L.T("Sterkte"), null, new string[] { L.T("Weinig"), L.T("Normaal"), L.T("Sterk"), L.T("Extra sterk") }, delegate { return c.GlassStrength; }, delegate(int i) { c.GlassStrength = i; });
                 y = Toggle(y, L.T("Werkbalk en logo vervagen als je muis weggaat"), L.T("Bijna doorzichtig zolang je uitlegt; kom je er met je muis bij, dan staan ze er meteen weer"), delegate { return c.FadeBar; }, delegate(bool v) { c.FadeBar = v; });
             }
             y = Section(y, L.T("Werkbalk"));
@@ -650,7 +652,7 @@ namespace NexusPen
                             g.Restore(bs);
                         }
                     }
-                    int a = mode == 0 ? 255 : mode == 1 ? (t.IsLight ? 175 : 150) : mode == 2 ? (t.IsLight ? 125 : 105) : (t.IsLight ? 225 : 218);
+                    int a = mode == 0 ? 255 : BarForm.GlassAlpha(mode, Cfg.GlassStrength, t.IsLight);
                     using (SolidBrush b = new SolidBrush(Color.FromArgb(a, t.Bar))) g.FillPath(b, bp);
                     if (mode == 2)
                         using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(bar.X, bar.Y, bar.Width, bar.Height / 2 + 1), Color.FromArgb(60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
@@ -716,7 +718,7 @@ namespace NexusPen
             y += barArea.Height + 18 * S;
             y = Section(y, L.T("Niet in je balk"));
             List<string> tray = new List<string>();
-            foreach (string k in Toolbar.Catalog) if (!layout.Contains(k) && !Toolbar.IsQuickColor(k)) tray.Add(k);   // snelle kleuren: via het kleurvenster (vier tegelijk)
+            foreach (string k in Toolbar.Catalog) if (!layout.Contains(k)) tray.Add(k);
             tray.Add("|");
             float tx = contentX + 12 * S, ty = y + 10 * S;
             int trows = 1;
@@ -811,7 +813,7 @@ namespace NexusPen
             if (ghost) { using (Pen p = new Pen(t.Accent, 1.5f * S) { DashPattern = new float[] { 3, 3 } }) using (GraphicsPath gp = Svg.RoundRect(r, 10 * S)) g.DrawPath(p, gp); return; }
             RoundFill(g, r, hv ? Raised : Field, 10);
             if (k == "kleur") using (SolidBrush b = new SolidBrush(ov.CurrentColor)) g.FillEllipse(b, r.X + r.Width / 2 - 9 * S, r.Y + r.Height / 2 - 9 * S, 18 * S, 18 * S);
-            else if (Toolbar.IsQuickColor(k)) { int ci = k[5] - '1'; if (ci < ov.Colors.Length) using (SolidBrush b = new SolidBrush(ov.Colors[ci])) g.FillEllipse(b, r.X + r.Width / 2 - 9 * S, r.Y + r.Height / 2 - 9 * S, 18 * S, 18 * S); }
+            else if (Toolbar.IsQuickColor(k)) QuickDots(g, new PointF(r.X + r.Width / 2, r.Y + r.Height / 2), 7 * S);
             else Icons.Draw(g, Toolbar.IconOf(k), r, 21 * S, t.Icon, 2f);
             Txt(g, Toolbar.NameOf(k), new RectangleF(r.X - 9 * S, r.Bottom + 2 * S, r.Width + 18 * S, 16 * S), t.Muted, 10, false, StringAlignment.Center, false);
         }
@@ -908,6 +910,43 @@ namespace NexusPen
                 Icons.Draw(g, "terugzetten", c0, 14 * S, T.Muted, 2f);
             });
             y += ((total + perRow - 1) / perRow) * cell + 6 * S;
+            // snelle kleuren in de werkbalk: de rondjes die er nu staan, met een plusje erachter (klik op een rondje = een minder)
+            y = Section(y, L.T("In de werkbalk"));
+            {
+                bool onBar = ov.Bar != null && ov.Bar.HasQuickColors;
+                int qn = onBar ? Math.Min(c.QuickColors, cols.Length) : 0;
+                for (int i = 0; i < qn; i++)
+                {
+                    Color col = cols[i];
+                    RectangleF r = new RectangleF(sx + i * cell, y + 6 * S, 34 * S, 34 * S);
+                    Add(r, Palette.NameOf(ov.PaletteIndex, col), delegate { if (ov.Bar != null) ov.Bar.SetQuickColors(qn - 1); BuildItems(); Invalidate(); }, delegate(Graphics g, Item it, bool h)
+                    {
+                        RectangleF c0 = RectangleF.Inflate(it.R, -7 * S, -7 * S);
+                        using (SolidBrush b = new SolidBrush(col)) g.FillEllipse(b, c0);
+                        using (Pen p = new Pen(Color.FromArgb(90, 128, 128, 128), 1)) g.DrawEllipse(p, c0);
+                        if (h)
+                        {
+                            RectangleF x = ColorBadge(it.R);
+                            using (SolidBrush b = new SolidBrush(T.IsLight ? Color.FromArgb(240, 60, 60, 66) : Color.FromArgb(240, 228, 228, 231))) g.FillEllipse(b, x);
+                            Icons.Draw(g, "kruis", x, 10 * S, T.IsLight ? Color.White : ColorTranslator.FromHtml("#18181B"), 2.4f);
+                        }
+                    });
+                }
+                if (qn < Settings.MaxQuickColors && qn < cols.Length)
+                {
+                    RectangleF pr = new RectangleF(sx + qn * cell, y + 6 * S, 34 * S, 34 * S);
+                    Add(pr, L.T("Een kleur erbij"), delegate { if (ov.Bar != null) ov.Bar.SetQuickColors(qn + 1); BuildItems(); Invalidate(); }, delegate(Graphics g, Item it, bool h)
+                    {
+                        RectangleF c0 = RectangleF.Inflate(it.R, -4 * S, -4 * S);
+                        if (h) using (SolidBrush b = new SolidBrush(T.Hover)) g.FillEllipse(b, c0);
+                        using (Pen p = new Pen(T.Muted, 1.2f * S) { DashPattern = new float[] { 2, 2 } }) g.DrawEllipse(p, c0);
+                        Icons.Draw(g, "plus", c0, 14 * S, T.Muted, 2.2f);
+                    });
+                }
+                y += cell + 10 * S;
+                if (qn > 0)
+                    y = Segments(y, L.T("Vorm"), null, new string[] { L.T("Vierkant"), L.T("Op een rij") }, delegate { return c.QuickStyle; }, delegate(int i) { c.QuickStyle = i; });
+            }
             Mark(y);
             y = Section(y, L.T("Pen"));
             y = Toggle(y, L.T("Elk gereedschap onthoudt zijn eigen dikte"), null, delegate { return c.PerToolWidth; }, delegate(bool v) { c.PerToolWidth = v; });
@@ -1586,12 +1625,20 @@ namespace NexusPen
             }, false);
         }
 
+        // vier kleine rondjes in een vierkantje (het teken voor snelle kleuren)
+        void QuickDots(Graphics g, PointF mid, float d)
+        {
+            Color[] cols = ov.Colors;
+            for (int qi = 0; qi < 4 && qi < cols.Length; qi++)
+                using (SolidBrush b = new SolidBrush(cols[qi]))
+                    g.FillEllipse(b, mid.X + (qi % 2 == 0 ? -d * 1.2f : d * 0.2f), mid.Y + (qi < 2 ? -d * 1.2f : d * 0.2f), d, d);
+        }
+
         // Uitleg bij elke knop van de werkbalk (in plaats van een tekstje als je erover beweegt)
         void BuildButtons()
         {
             float y = Heading(contentTop, L.T("Wat doet elke knop"), null);
             List<string> kl = new List<string>(Toolbar.Catalog);
-            kl.RemoveAll(delegate(string q) { return Toolbar.IsQuickColor(q) && q != "kleur1"; });   // de vier snelle kleuren: een keer uitleggen
             string[] keys = kl.ToArray();
             int rows = (keys.Length + 1) / 2;
             float colW = (contentW - 24 * S) / 2, rowH = 66 * S;   // ruimte voor drie regels uitleg
@@ -1601,7 +1648,7 @@ namespace NexusPen
                 string k = keys[i];
                 float x = contentX + (i / rows) * (colW + 24 * S), yy = y + (i % rows) * rowH;
                 string name = Toolbar.NameOf(k);
-                string tipText = k == "kleur1" ? L.T("Je eerste vier kleuren als rondjes: een klik en je tekent in die kleur. Aanzetten in het kleurvenster.") : ov.Bar != null ? ov.Bar.TipFor(k) : "";
+                string tipText = k == "snel" ? L.T("Je eerste kleuren als kleine rondjes: een klik en je tekent in die kleur. Aanzetten in het kleurvenster.") : ov.Bar != null ? ov.Bar.TipFor(k) : "";
                 // de naam staat er al boven: niet nog een keer aan het begin van de uitleg
                 if (tipText.StartsWith(name, StringComparison.OrdinalIgnoreCase))
                 {
@@ -1613,8 +1660,7 @@ namespace NexusPen
                     Theme t = T;
                     if (k == "kleur")
                         using (SolidBrush b = new SolidBrush(ov.CurrentColor)) g.FillEllipse(b, x + 2 * S, yy + 4 * S, 16 * S, 16 * S);
-                    else if (k == "kleur1")
-                        for (int qi = 0; qi < 4 && qi < ov.Colors.Length; qi++) using (SolidBrush b = new SolidBrush(ov.Colors[qi])) g.FillEllipse(b, x + (qi % 2) * 10 * S, yy + 2 * S + (qi / 2) * 10 * S, 9 * S, 9 * S);
+                    else if (k == "snel") QuickDots(g, new PointF(x + 10 * S, yy + 12 * S), 7 * S);
                     else Icons.Draw(g, Toolbar.IconOf(k), new RectangleF(x, yy + 2 * S, 20 * S, 20 * S), 18 * S, t.Icon, 2f);
                     Txt(g, name, new RectangleF(x + 32 * S, yy, colW - 32 * S, 20 * S), t.Text, 13, true, StringAlignment.Near, false);
                     if (tipText.Length > 0) Txt(g, tipText, new RectangleF(x + 32 * S, yy + 20 * S, colW - 32 * S, rowH - 20 * S), t.Muted, 12, false, StringAlignment.Near, true);

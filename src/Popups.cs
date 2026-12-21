@@ -44,7 +44,7 @@ namespace NexusPen
                 bool pinned = o.Bar.HasQuickColors;
                 string lab = L.T("In de balk");
                 float pinW = TextWidth(lab, 11) + 36 * S;
-                Item pin = Add(new RectangleF(w - pad - pinW, y - 5 * S, pinW, 24 * S), L.T("Je eerste vier kleuren als rondjes in de werkbalk"), delegate { if (o.Bar != null) { o.Bar.ToggleQuickColors(); Rebuild(); } });
+                Item pin = Add(new RectangleF(w - pad - pinW, y - 5 * S, pinW, 24 * S), L.T("Je eerste kleuren als kleine rondjes in de werkbalk"), delegate { if (o.Bar != null) { o.Bar.ToggleQuickColors(); Rebuild(); } });
                 pin.Paint = delegate(Graphics g, Item it, bool hv)
                 {
                     bool on = o.Bar != null && o.Bar.HasQuickColors;
