@@ -113,7 +113,13 @@ namespace NexusPen
                 Marshal.ReleaseComObject(outV); Marshal.ReleaseComObject(inV);
 
                 // microfoon: AAC eruit, 48 kHz mono PCM erin
+                // de microfoon eerst openen: lukt dat niet, dan een filmpje zonder geluid (in plaats van een mislukte opname)
                 if (micDevice >= 0 && Mic.Count() > 0)
+                {
+                    try { mic = new Mic(micDevice); }
+                    catch (Exception ex) { Log.Error("Opnemen: microfoon openen", ex); mic = null; }
+                }
+                if (mic != null)
                 {
                     try
                     {
@@ -137,12 +143,13 @@ namespace NexusPen
                         MF.Check(writer.SetInputMediaType(audioStream, inA, null));
                         Marshal.ReleaseComObject(outA); Marshal.ReleaseComObject(inA);
                     }
-                    catch (Exception ex) { Log.Error("Opnemen: microfoon", ex); audioStream = -1; }
+                    catch (Exception ex) { Log.Error("Opnemen: microfoon", ex); audioStream = -1; mic.Dispose(); mic = null; }
                 }
                 MF.Check(writer.BeginWriting());
             }
             catch
             {
+                if (mic != null) { mic.Dispose(); mic = null; }
                 if (writer != null) { try { Marshal.ReleaseComObject(writer); } catch { } writer = null; }
                 MF.MFShutdown();
                 throw;
@@ -319,12 +326,11 @@ namespace NexusPen
         }
 
         // ---- geluid: de microfoon in stukjes van 100 ms, met een tijd die bij het beeld past
+        Mic mic;
         void AudioLoop()
         {
-            Mic mic = null;
             try
             {
-                mic = new Mic(micDevice);
                 MicWorks = true;
                 long samples = 0;
                 long startAt = Now;   // de microfoon begint iets na het beeld
@@ -344,7 +350,7 @@ namespace NexusPen
                 }
             }
             catch (Exception ex) { MicWorks = false; Log.Error("Opnemen: microfoon", ex); }   // zonder geluid gaat de opname gewoon door
-            finally { if (mic != null) mic.Dispose(); }
+            finally { if (mic != null) { mic.Dispose(); mic = null; } }
         }
 
         void WriteAudio(byte[] data, long time, long duration)

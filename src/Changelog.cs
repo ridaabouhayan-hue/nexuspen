@@ -11,6 +11,10 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.9.0", "21 December 2026",
+                I("opnemen", "Record your screen with your drawings: this screen, a window or a part, with your microphone"),
+                I("stop", "A small record bar with time, Pause and Stop that never covers your toolbar and is never in the video"),
+                I("mapopen", "After stopping: a card with a preview, Play and Show in folder")),
             V("1.8.0", "21 December 2026",
                 I("gum", "The eraser can now remove just a piece: lines are cut, shapes, text and stamps get a gap where you erase"),
                 I("gum", "Choose Whole line or Just a piece in the eraser window, or right-click the eraser")),

@@ -1,8 +1,16 @@
-NexusPen 1.8.0 for Windows 10 and 11.
+NexusPen 1.9.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.8.0: erase just a piece**
+**New in 1.9.0: record your screen**
+- A new **Record** button in the toolbar (next to Screenshot). Click it to choose **This screen**, **A window** (point and click) or **A part** (drag a rectangle, pull the corners to adjust, Enter to start), switch your **microphone** and **click rings** on or off, and press **Start recording**. Right-click the microphone to pick which one.
+- A short **3, 2, 1** countdown (off, 3 or 5 seconds in Settings), then a small **record bar** with a blinking dot, the time, a microphone level, **Pause**, **Stop** and a cross to throw the recording away. The record bar sits outside what you record when it can, never covers your toolbar, can be dragged, and is never in the video. The record button in your toolbar turns red: click it to stop. **Ctrl+Shift+U** starts and stops from anywhere (change it in Settings > Shortcuts).
+- Your toolbar is left out of the video by default; your drawings, the board, the timer and click rings are in it.
+- When you stop, a card shows a preview, the length and the size, with **Play** and **Show in folder**.
+- Videos are MP4 (H.264 with AAC sound), made with what is already in Windows (Media Foundation), using the graphics card when it can. Recording runs next to NexusPen, so drawing stays smooth. Settings > Record: folder (Videos\NexusPen by default), quality (720p, 1080p or actual size), countdown, microphone and whether the toolbar is in the video.
+- Edge cases: if the screens change while recording, or NexusPen closes, the video is finished and saved. If the microphone cannot be opened, the video is made without sound. Windows N without the media pack shows a clear message.
+
+**Also in 1.8.0: erase just a piece**
 - In the eraser window (or right-click the eraser button) choose **Whole line** (as before: everything the eraser touches disappears at once) or **Just a piece** (only what the eraser touches disappears, the rest stays).
 - With **Just a piece**, pen and highlighter lines are really cut: erase through the middle and two separate lines remain, which you can still move on their own. Lines, arrows, rectangles, circles, text and stamps get a gap where you erase; the gap moves and scales along when you move or resize them.
 - Images are never erased, as before. Every stroke of the eraser is one step for Undo, and erased pieces are saved with your drawing.
