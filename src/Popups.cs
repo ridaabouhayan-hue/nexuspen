@@ -442,7 +442,7 @@ namespace NexusPen
     }
 
     // ------------------------------------------------------------------ Meer: de knoppen achter het sleeprandje, en alle knoppen die niet in je balk staan
-    // Een klik = de knop meteen gebruiken. Het plusje = de knop in je balk zetten.
+    // Een klik = de knop meteen gebruiken. Rechtermuisknop = de keuzes van die knop. (Erbij zetten: Instellingen > Werkbalk.)
     class OverflowPopup : BarForm
     {
         public List<string> Keys = new List<string>();    // achter het sleeprandje

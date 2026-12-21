@@ -1138,8 +1138,10 @@ namespace NexusPen
                 m.AddCheck(L.T("Vierkant"), "leeg", ov.Cfg.FocusShape == 2, delegate { ov.SetFocusShape(2); });
                 m.AddSeparator();
             }
-            if (AddToolMenu(m, it.Key)) m.AddSeparator();
-            if (it.Key != "instellingen" && Layout(ov.Cfg).Contains(it.Key)) m.AddIcon(L.T("Verbergen uit de balk"), "oog", delegate { HideKey(it.Key); });
+            bool inBar = Layout(ov.Cfg).Contains(it.Key);
+            // snelle kleuren die niet in je balk staan: geen keuzes die ze er juist in zetten
+            if (!(it.Key == "snel" && !inBar) && AddToolMenu(m, it.Key)) m.AddSeparator();
+            if (it.Key != "instellingen" && inBar) m.AddIcon(L.T("Verbergen uit de balk"), "oog", delegate { HideKey(it.Key); });
             m.AddIcon(L.T("Werkbalk aanpassen..."), "instellingen", delegate { ov.ShowSettings("Werkbalk"); });
             m.Anchor = anchor;
             m.ShowAt(at);

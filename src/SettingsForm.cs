@@ -91,7 +91,7 @@ namespace NexusPen
         protected override void OnSizeChanged(EventArgs e)
         {
             base.OnSizeChanged(e);
-            if (!IsHandleCreated) return;
+            if (!IsHandleCreated || WindowState == FormWindowState.Minimized || ClientSize.Width < 200 || ClientSize.Height < 200) return;
             if (!dwmCorners) using (GraphicsPath gp = Svg.RoundRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), 14 * S)) Region = new Region(gp);
             BuildItems(); Invalidate();
             // onthouden (bij 100%), even later bewaren
@@ -766,7 +766,9 @@ namespace NexusPen
             float[] mm = metrics(ts);
             int extrasCount = 0; foreach (string k in Toolbar.Catalog) if (k != "|" && !layout.Contains(k)) extrasCount++;
             int totalK = 0; foreach (string k in layout) if (k != "|") totalK++;
-            bool moreAtAll = extrasCount > 0 || (c.ShortenAt > 0 && c.ShortenAt < totalK);
+            int lim0 = c.ShortenAt <= 0 || c.ShortenAt >= totalK ? totalK : c.ShortenAt, pc0 = 0; bool over0 = false;
+            foreach (string k in layout) { if (k == "|") continue; if (pc0 >= lim0 && k != "instellingen") over0 = true; else pc0++; }
+            bool moreAtAll = extrasCount > 0 || over0;   // net als de echte balk
             int quickCells = c.QuickStyle == 0 ? (Math.Max(1, c.QuickColors) + 3) / 4 : Math.Max(1, (int)Math.Ceiling(Math.Max(1, c.QuickColors) * 0.6f));
             // hoe lang wordt hij? (liggend en te breed voor deze pagina: dan iets kleiner, verder precies zo)
             Func<float[], float> lengthOf = delegate(float[] q)
@@ -807,7 +809,8 @@ namespace NexusPen
                     // de drie puntjes staan, net als in de echte balk, voor Wegschuiven, Afsluiten en Instellingen
                     if (moreAtAll && moreR.IsEmpty && (k == "weg" || k == "afsluiten" || k == "instellingen"))
                     {
-                        moreSep = along(pos0, sepLenP); pos0 += sepLenP;
+                        bool sepBefore = i > 0 && layout[i - 1] == "|";   // er staat al een streepje: niet nog een
+                        if (!sepBefore) { moreSep = along(pos0, sepLenP); pos0 += sepLenP; }
                         moreR = along(pos0, vert ? bhP : bwP); pos0 += (vert ? bhP : bwP) + gapP;
                         moreSep2 = along(pos0, sepLenP); pos0 += sepLenP;
                     }
@@ -835,7 +838,7 @@ namespace NexusPen
                 PaintBarSep(g, firstSep, vert, bwP / bw0);
                 if (moreShown && !moreR.IsEmpty)
                 {
-                    PaintBarSep(g, moreSep, vert, bwP / bw0);
+                    if (!moreSep.IsEmpty) PaintBarSep(g, moreSep, vert, bwP / bw0);
                     if (!moreSep2.IsEmpty) PaintBarSep(g, moreSep2, vert, bwP / bw0);
                     Icons.Draw(g, vert ? "puntjesstaand" : "puntjes", moreR, iconP, t.Icon, t.Thick ? 2.4f : 2f);
                 }

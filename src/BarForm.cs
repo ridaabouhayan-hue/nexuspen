@@ -55,7 +55,7 @@ namespace NexusPen
 
         protected Theme T { get { return ov.Theme; } }
         // op glas strakkere hoeken: Windows knipt het waas alleen in hele pixels, en bij een kleine bocht zie je dan geen trapjes
-        protected float Radius { get { return (ov.Cfg.Square || glassOn ? 6 : 14) * S; } }
+        protected float Radius { get { return (ov.Cfg.Square || GlassMode != 0 ? 6 : 14) * S; } }   // (niet op glassOn: anders sprongen de hoeken tijdens het vervagen)
 
         protected override bool ShowWithoutActivation { get { return true; } }
 
@@ -159,7 +159,7 @@ namespace NexusPen
             try
             {
                 // een halve pixel naar binnen: alleen pixels die echt binnen de vorm vallen (geen waas buiten de rand)
-                using (GraphicsPath gp = ShapeKind == 0 ? Svg.RoundRect(new RectangleF(0.5f, 0.5f, sz.Width - 1, sz.Height - 1), Math.Max(0, Radius - 0.5f)) : ShapePath(sz.Width, sz.Height))
+                using (GraphicsPath gp = ShapeKind == 0 ? Svg.RoundRect(new RectangleF(0.25f, 0.25f, sz.Width - 0.5f, sz.Height - 0.5f), Math.Max(0, Radius - 0.25f)) : ShapePath(sz.Width, sz.Height))
                 using (Region r = new Region(gp))
                 using (Graphics g = Graphics.FromImage(rgnScratch))
                 {
