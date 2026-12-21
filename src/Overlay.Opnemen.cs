@@ -72,7 +72,7 @@ namespace NexusPen
             if (toolbar != null) toolbar.ClosePopups();
             Usage.Log("opnemen", "kiezen", area == 1 ? "venster" : area == 2 ? "stuk" : "scherm");
             // altijd eerst laten zien wat er wordt opgenomen, met Start (ook bij Dit scherm)
-            recordShade = new RecordShade(this, Math.Max(0, Math.Min(2, area)), delegate(Rectangle r) { recordShade = null; StartCountdown(r); }, delegate { recordShade = null; });
+            recordShade = new RecordShade(this, Math.Max(0, Math.Min(2, area)), delegate(Rectangle r) { IntPtr hw = recordShade != null ? recordShade.PickedWindow : IntPtr.Zero; recordShade = null; StartCountdown(r, hw); }, delegate { recordShade = null; });
             recordShade.Owner = this;   // eigendom van de tekenlaag: dan houdt Windows hem er altijd boven (ook boven het bord)
             recordShade.Show();
         }
@@ -96,19 +96,19 @@ namespace NexusPen
 
         void CloseRecordFrame() { if (recordFrame != null && !recordFrame.IsDisposed) recordFrame.Close(); recordFrame = null; }
 
-        void StartCountdown(Rectangle r)
+        void StartCountdown(Rectangle r, IntPtr window)
         {
             r.Intersect(SystemInformation.VirtualScreen);
             if (r.Width < 40 || r.Height < 40) return;
             int secs = Cfg.RecordCountdown == 0 ? 0 : Cfg.RecordCountdown == 2 ? 5 : 3;
             ShowRecordFrame(r);   // je ziet meteen wat er straks in beeld is
-            if (secs == 0) { StartRecording(r); return; }
-            recordCountdown = new RecordCountdown(this, secs, delegate { recordCountdown = null; StartRecording(r); }, delegate { recordCountdown = null; CloseRecordFrame(); });
+            if (secs == 0) { StartRecording(r, window); return; }
+            recordCountdown = new RecordCountdown(this, secs, delegate { recordCountdown = null; StartRecording(r, window); }, delegate { recordCountdown = null; CloseRecordFrame(); });
             recordCountdown.Owner = this;
             recordCountdown.ShowAt(new Point(r.X + r.Width / 2, r.Y + r.Height / 2));
         }
 
-        void StartRecording(Rectangle r)
+        void StartRecording(Rectangle r, IntPtr window)
         {
             if (recorder != null) return;
             // de map: de gekozen map, en lukt die niet, dan Video's\NexusPen
@@ -119,6 +119,13 @@ namespace NexusPen
             int maxH = Cfg.RecordQuality == 0 ? 720 : Cfg.RecordQuality == 1 ? 1080 : 0;
             int mic = Cfg.RecordMic ? Mic.Find(Cfg.RecordMicName) : -1;
             ScreenRecorder rec = new ScreenRecorder(r, path, maxH, mic, Cfg.RecordFps);
+            if (window != IntPtr.Zero)
+            {
+                // Een venster: alleen dat venster in het filmpje, met je tekening erover (die geeft de tekenlaag zelf)
+                rec.Window = window;
+                inkHwnd = Handle;
+                rec.InkSource = CopyInk;
+            }
             // de werkbalk en zijn venstertjes niet in het filmpje (tenzij je dat anders koos)
             BarForm.RecordingHides = !Cfg.RecordShowBar;
             ApplyCaptureAll();
@@ -180,7 +187,9 @@ namespace NexusPen
         // Elke kwartseconde vanuit de opnamebalk: is er iets misgegaan (bijv. een vol station)? Dan netjes stoppen en bewaren wat er is.
         public void CheckRecording()
         {
-            if (recorder != null && recorder.Error != null && !recordStopping) StopRecording(true);
+            if (recorder != null && recorder.Error != null && !recordStopping) { StopRecording(true); return; }
+            // een venster dat je verschuift: de rode rand gaat mee
+            if (recorder != null && recorder.Window != IntPtr.Zero && recordFrame != null && !recordFrame.IsDisposed) recordFrame.MoveTo(recorder.CurrentRect);
         }
 
         // Stoppen: bewaren (save) of weggooien. Het afronden gebeurt naast NexusPen, dan blijft alles soepel.

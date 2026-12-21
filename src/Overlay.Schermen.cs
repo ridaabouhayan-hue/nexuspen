@@ -21,7 +21,17 @@ namespace NexusPen
         // ---------- buffers
         void SetupBuffers()
         {
-            FreeBuffers();
+            lock (bufferLock) SetupBuffersLocked();
+        }
+
+        // De opname van een venster leest de tekenlaag van een andere draad: nooit terwijl de buffers wisselen
+        readonly object bufferLock = new object();
+        int bufW, bufH;
+        IntPtr inkHwnd;
+
+        void SetupBuffersLocked()
+        {
+            FreeBuffersLocked();
             int w = Math.Max(1, vs.Width), h = Math.Max(1, vs.Height);
             IntPtr screen = W.GetDC(IntPtr.Zero);
             memDC = W.CreateCompatibleDC(screen);
@@ -33,13 +43,17 @@ namespace NexusPen
             oldBmp = W.SelectObject(memDC, hBmp);
             frame = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, bits);
             committed = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            bufW = w; bufH = h;
             fullDirty = true;
             lastTransient = Rectangle.Empty;
             pendingDirty = Rectangle.Empty;
         }
 
-        void FreeBuffers()
+        void FreeBuffers() { lock (bufferLock) FreeBuffersLocked(); }
+
+        void FreeBuffersLocked()
         {
+            bufW = 0; bufH = 0;
             if (frame != null) { frame.Dispose(); frame = null; }
             if (committed != null) { committed.Dispose(); committed = null; }
             if (memDC != IntPtr.Zero)
@@ -48,6 +62,30 @@ namespace NexusPen
                 W.DeleteObject(hBmp);
                 W.DeleteDC(memDC);
                 memDC = IntPtr.Zero;
+            }
+        }
+
+        // Voor de opname van een venster: je tekening op dit stuk scherm (zoals hij nu op het scherm staat), in 'dst'
+        // (van boven naar onder, 4 bytes per pixel, al vermenigvuldigd met de doorzichtigheid). false = er staat niets.
+        // Wordt aangeroepen vanaf de draad van de opname.
+        public bool CopyInk(Rectangle screen, IntPtr dst, int dstStride)
+        {
+            lock (bufferLock)
+            {
+                if (bits == IntPtr.Zero || bufW <= 0 || inkHwnd == IntPtr.Zero || !W.IsWindowVisible(inkHwnd)) return false;
+                Rectangle v = vs;
+                int ox = screen.X - v.X, oy = screen.Y - v.Y, w = screen.Width, h = screen.Height;
+                for (int y = 0; y < h; y++)
+                {
+                    IntPtr row = new IntPtr(dst.ToInt64() + (long)y * dstStride);
+                    int sy = oy + y;
+                    int x0 = Math.Max(0, -ox), x1 = Math.Min(w, bufW - ox);
+                    if (sy < 0 || sy >= bufH || x1 <= x0) { W.ZeroMemory(row, new UIntPtr((uint)(w * 4))); continue; }
+                    if (x0 > 0) W.ZeroMemory(row, new UIntPtr((uint)(x0 * 4)));
+                    W.CopyMemory(new IntPtr(row.ToInt64() + x0 * 4), new IntPtr(bits.ToInt64() + ((long)sy * bufW + ox + x0) * 4), new UIntPtr((uint)((x1 - x0) * 4)));
+                    if (x1 < w) W.ZeroMemory(new IntPtr(row.ToInt64() + x1 * 4), new UIntPtr((uint)((w - x1) * 4)));
+                }
+                return true;
             }
         }
 

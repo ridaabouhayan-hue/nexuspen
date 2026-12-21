@@ -570,6 +570,7 @@ namespace NexusPen
                                             if (!good) { Program.SelfTestErrors++; Console.Error.WriteLine("Opnemen werkt niet"); }
                                             try { if (File.Exists(vp)) File.Copy(vp, Path.Combine(shots, "27-opname.mp4"), true); File.Delete(vp); } catch { }
                                         }
+                                        if (ScreenRecorder.Available) TestWindowRecording(shots);
                                     }
                                 }
                                 catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas werkt niet: " + ex.Message); }
@@ -637,6 +638,81 @@ namespace NexusPen
             return px;
         }
 
+        // Een venster opnemen: alleen dat venster, met je tekening erover. Een rood venster dat ervoor ligt mag er niet in.
+        void TestWindowRecording(string shots)
+        {
+            Form win = null, cover = null;
+            Board keepBoard = BoardMode;
+            List<Stroke> keep = new List<Stroke>(strokes);
+            try
+            {
+                if (BoardMode != Board.None) SetBoard(Board.None, false);
+                Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+                win = new Form();
+                win.Text = "NexusPen testvenster"; win.StartPosition = FormStartPosition.Manual; win.ShowInTaskbar = true;
+                win.Bounds = new Rectangle(wa.X + 360, wa.Y + 200, 420, 300);
+                win.BackColor = Color.FromArgb(30, 110, 230);
+                win.Show();
+                cover = new Form();
+                cover.FormBorderStyle = FormBorderStyle.None; cover.ShowInTaskbar = false; cover.StartPosition = FormStartPosition.Manual;
+                cover.BackColor = Color.FromArgb(230, 20, 20); cover.TopMost = true;
+                cover.Bounds = new Rectangle(win.Left + 240, win.Top + 120, 220, 220);   // half over het venster
+                cover.Show();
+                for (int wi = 0; wi < 10; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                // een groene lijn op de tekenlaag, dwars over het venster
+                Stroke g = new Stroke(); g.Tool = Tool.Pen; g.Color = Color.FromArgb(20, 200, 60); g.Width = 10;
+                g.Pts.Add(new PointF(win.Left + 40 - vs.X, win.Top + 80 - vs.Y)); g.Pts.Add(new PointF(win.Left + 200 - vs.X, win.Top + 80 - vs.Y));
+                strokes.Add(g); Rebuild(); RenderFrame();
+                Rectangle r = W.WindowFrame(win.Handle); r.Intersect(wa);
+                string vp = Path.Combine(Path.GetTempPath(), "nexuspen-venster.mp4");
+                try { if (File.Exists(vp)) File.Delete(vp); } catch { }
+                ScreenRecorder rec = new ScreenRecorder(r, vp, 1080, -1, 30);
+                rec.Window = win.Handle; inkHwnd = Handle; rec.InkSource = CopyInk;
+                rec.Start();
+                for (int wi = 0; wi < 40; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                bool ok = rec.Stop();
+                Bitmap th = rec.TakeThumbnail();
+                int red = 0, green = 0, blue = 0;
+                if (th != null)
+                {
+                    using (th)
+                    {
+                        th.Save(Path.Combine(shots, "27-venster.png"), ImageFormat.Png);
+                        for (int y = 0; y < th.Height; y++)
+                            for (int x = 0; x < th.Width; x++)
+                            {
+                                Color c = th.GetPixel(x, y);
+                                if (c.R > 180 && c.G < 80 && c.B < 80) red++;
+                                else if (c.G > 150 && c.R < 90 && c.B < 120) green++;
+                                else if (c.B > 180 && c.R < 80) blue++;
+                            }
+                    }
+                }
+                bool only = rec.Method != "venster" || red == 0;
+                Console.WriteLine("Venster opnemen: via " + rec.Method + ", gelukt " + ok + ", rood (mag niet) " + red + ", groen (tekening) " + green + ", blauw (venster) " + blue + ", " + rec.FramesWritten + " beelden, scherm veranderde " + rec.ScreenUpdates + " keer");
+                if (!ok || !only || green == 0 || blue == 0) { Program.SelfTestErrors++; Console.Error.WriteLine("Venster opnemen werkt niet goed"); }
+                try { if (File.Exists(vp)) File.Copy(vp, Path.Combine(shots, "27-venster.mp4"), true); File.Delete(vp); } catch { }
+            }
+            catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Venster opnemen: " + ex.Message); }
+            finally
+            {
+                if (cover != null) cover.Close();
+                if (win != null) win.Close();
+                strokes.Clear(); strokes.AddRange(keep); StoreActive(); Rebuild();
+                if (keepBoard != Board.None) SetBoard(keepBoard, false);
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential, Pack = 1)]
+        struct DwmTiming { public int cbSize; public uint rateRefreshNum, rateRefreshDen; public ulong qpcRefreshPeriod; public uint rateComposeNum, rateComposeDen; public ulong qpcVBlank, cRefresh; public uint cDXRefresh; public ulong qpcCompose, cFrame; public uint cDXPresent; public ulong cRefreshFrame, cFrameSubmitted; public uint cDXPresentSubmitted; public ulong cFrameConfirmed; public uint cDXPresentConfirmed; public ulong cRefreshConfirmed; public uint cDXRefreshConfirmed; public ulong cFramesLate; public uint cFramesOutstanding; public ulong cFrameDisplayed, qpcFrameDisplayed, cRefreshFrameDisplayed, cFrameComplete, qpcFrameComplete, cFramePending, qpcFramePending, cFramesDisplayed, cFramesComplete, cFramesPending, cFramesAvailable, cFramesDropped, cFramesMissed, cRefreshNextDisplayed, cRefreshNextPresented, cRefreshesDisplayed, cRefreshesPresented, cRefreshStarted, cPixelsReceived, cPixelsDrawn, cBuffersEmpty; }
+        [DllImport("dwmapi.dll")] static extern int DwmGetCompositionTimingInfo(IntPtr hwnd, ref DwmTiming info);
+        // hoeveel beelden Windows (DWM) tot nu toe heeft opgebouwd; -1 = weet ik niet
+        static long DwmFrames()
+        {
+            try { DwmTiming t = new DwmTiming(); t.cbSize = Marshal.SizeOf(typeof(DwmTiming)); return DwmGetCompositionTimingInfo(IntPtr.Zero, ref t) == 0 ? (long)t.cFrame : -1; }
+            catch { return -1; }
+        }
+
         // Een lijn tekenen zoals met de muis (60 bewegingen per seconde) en meten hoe snel elk beeldje op het scherm staat
         string MeasureDrawing(string label)
         {
@@ -646,6 +722,10 @@ namespace NexusPen
             Perf.Frame.Clear(); Perf.Ink.Clear();
             Rectangle pr = Screen.PrimaryScreen.Bounds;
             PointF a = new PointF(pr.X - vs.X + 80, pr.Y - vs.Y + 120);
+            // los meten (zonder opname): hoe vaak bouwt Windows het scherm op, en hoe vaak ziet de videokaart iets nieuws?
+            DesktopDup dup = null;
+            if (label.StartsWith("zonder")) { try { dup = DesktopDup.Create(new Rectangle(pr.X, pr.Y, 640, 360)); if (dup != null) { dup.Grab(100); dup.Updates = 0; } } catch { dup = null; } }
+            long dwm0 = DwmFrames();
             System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
             SimDown(Mouse(MouseButtons.Left, a));
             int n = 120, late = 0; double last = 0;
@@ -659,10 +739,14 @@ namespace NexusPen
                 PointF p = new PointF(a.X + i * 4, a.Y + (float)Math.Sin(i / 9.0) * 60);
                 SimMove(Mouse(MouseButtons.Left, p));
                 Application.DoEvents();
+                if (dup != null) dup.Grab(0);
             }
             SimUp(Mouse(MouseButtons.Left, new PointF(a.X + n * 4, a.Y)));
             double total = sw.Elapsed.TotalMilliseconds;
             string r = label + ": " + n + " bewegingen in " + (int)total + " ms (verwacht " + (n * 1000 / 60) + "), " + late + " keer te laat, beeldje " + Perf.Frame.Percentile(0.5).ToString("0.0") + " ms (95%: " + Perf.Frame.Percentile(0.95).ToString("0.0") + ")";
+            long dwm1 = DwmFrames();
+            if (dwm0 >= 0 && dwm1 >= 0) r += ", Windows bouwde het scherm " + (int)Math.Round((dwm1 - dwm0) / (total / 1000.0)) + " keer per seconde op";
+            if (dup != null) { r += ", videokaart zag " + (int)Math.Round(dup.Updates / (total / 1000.0)) + " nieuwe beelden per seconde"; dup.Dispose(); }
             strokes.Clear(); strokes.AddRange(keep); StoreActive(); Rebuild(); RenderFrame();
             SetTool(keepTool);
             return r;

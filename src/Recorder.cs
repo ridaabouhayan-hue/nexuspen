@@ -15,6 +15,10 @@ namespace NexusPen
     sealed class ScreenRecorder
     {
         public readonly Rectangle Region;     // wat er wordt opgenomen (schermpixels)
+        public IntPtr Window;                  // Een venster: alleen dit venster opnemen (Windows Graphics Capture)
+        public Func<Rectangle, IntPtr, int, bool> InkSource;   // je tekening op een stuk scherm (van de tekenlaag), voor over het venster
+        Rectangle current;                     // waar het opgenomen stuk nu op het scherm staat (een venster kan verschuiven)
+        public Rectangle CurrentRect { get { lock (thumbLock) return current; } }
         public readonly string FilePath;
         public readonly int Width, Height;    // de maat van het filmpje (even getallen)
         public readonly int Fps;
@@ -225,6 +229,10 @@ namespace NexusPen
             IntPtr screen = IntPtr.Zero, mem = IntPtr.Zero, dib = IntPtr.Zero, old = IntPtr.Zero, bits;
             IntPtr srcMem = IntPtr.Zero, srcDib = IntPtr.Zero, srcOld = IntPtr.Zero, srcBits = IntPtr.Zero;
             DesktopDup dd = null;
+            WindowCapture wc = null;
+            Point winOff = Point.Empty;        // waar het opgenomen stuk binnen het venster begint
+            IntPtr inkMem = IntPtr.Zero, inkDib = IntPtr.Zero, inkOld = IntPtr.Zero, inkBits = IntPtr.Zero;
+            lock (thumbLock) current = Region;
             try
             {
                 screen = W.GetDC(IntPtr.Zero);
@@ -240,9 +248,30 @@ namespace NexusPen
                     srcOld = W.SelectObject(srcMem, srcDib);
                     W.SetStretchBltMode(mem, 4); W.SetBrushOrgEx(mem, 0, 0, IntPtr.Zero);
                 }
-                try { dd = DesktopDup.Create(Region); } catch (Exception ex) { Log.Error("Opnemen: videokaart", ex); dd = null; }
-                if (dd != null) dd.Grab(250);   // het eerste beeld geeft de videokaart altijd meteen
-                Method = dd != null ? "videokaart" : "gdi";
+                if (Window != IntPtr.Zero)
+                {
+                    // Een venster: alleen dat venster (niets van de taakbalk, meldingen of vensters die ervoor schuiven)
+                    try { wc = WindowCapture.Create(Window); } catch (Exception ex) { Log.Error("Opnemen: venster", ex); wc = null; }
+                    if (wc != null)
+                    {
+                        Rectangle wf = W.WindowFrame(Window);
+                        if (!wf.IsEmpty) winOff = new Point(Region.X - wf.X, Region.Y - wf.Y);
+                        if (InkSource != null)
+                        {
+                            inkMem = W.CreateCompatibleDC(screen);
+                            inkDib = MakeDib(inkMem, Region.Width, Region.Height, out inkBits);
+                            inkOld = W.SelectObject(inkMem, inkDib);
+                        }
+                        wc.Grab(250);
+                    }
+                    else Log.Info("Opnemen: alleen het venster lukt niet op deze computer, dan het stuk scherm");
+                }
+                if (wc == null)
+                {
+                    try { dd = DesktopDup.Create(Region); } catch (Exception ex) { Log.Error("Opnemen: videokaart", ex); dd = null; }
+                    if (dd != null) dd.Grab(250);   // het eerste beeld geeft de videokaart altijd meteen
+                }
+                Method = wc != null ? "venster" : dd != null ? "videokaart" : "gdi";
                 Log.Info("Opnemen: " + Region.Width + "x" + Region.Height + " naar " + Width + "x" + Height + ", " + Fps + " per seconde, via " + Method);
                 int bytes = Width * Height * 4, stride = Width * 4;
                 long frameTicks = 10000000L / Fps, next = 0;
@@ -255,7 +284,8 @@ namespace NexusPen
                     {
                         int waitMs = (int)Math.Max(1, Math.Min(20, (next - now) / 10000));
                         // wachten op een nieuw beeld van de videokaart (dat is meteen ook het wachten tot de volgende beurt)
-                        if (dd != null) { if (!dd.Grab(waitMs)) { Log.Info("Opnemen: videokaart lukt niet meer, verder met GDI"); dd.Dispose(); dd = null; Method = "gdi"; } }
+                        if (wc != null) wc.Grab(waitMs);
+                        else if (dd != null) { if (!dd.Grab(waitMs)) { Log.Info("Opnemen: videokaart lukt niet meer, verder met GDI"); dd.Dispose(); dd = null; Method = "gdi"; } }
                         else Thread.Sleep(waitMs);
                         continue;
                     }
@@ -266,7 +296,30 @@ namespace NexusPen
                     IntPtr target = scale ? srcBits : bits;
                     int targetStride = (scale ? Region.Width : Width) * 4;
                     bool got = false;
-                    if (dd != null)
+                    if (wc != null)
+                    {
+                        // het venster, op de plek waar het nu staat; is het dicht of geminimaliseerd, dan blijft het laatste beeld staan
+                        wc.Grab(0);
+                        Rectangle wf = W.WindowFrame(Window);
+                        if (!wf.IsEmpty && wf.X > -30000) { Rectangle cur = new Rectangle(wf.X + winOff.X, wf.Y + winOff.Y, Region.Width, Region.Height); lock (thumbLock) current = cur; }
+                        if (!wc.CopyTo(target, targetStride, Region.Width, Region.Height, winOff))
+                            for (int y = 0; y < Region.Height; y++) W.ZeroMemory(new IntPtr(target.ToInt64() + (long)y * targetStride), new UIntPtr((uint)(Region.Width * 4)));
+                        // je tekening erover (alleen als de tekenlaag te zien is)
+                        if (inkBits != IntPtr.Zero && InkSource != null)
+                        {
+                            bool ink = false;
+                            try { ink = InkSource(CurrentRect, inkBits, Region.Width * 4); } catch (Exception ex) { Log.Error("Opnemen: tekening erover", ex); }
+                            if (ink)
+                            {
+                                W.GdiFlush();
+                                W.BLENDFUNCTION bf = new W.BLENDFUNCTION(); bf.BlendOp = 0; bf.SourceConstantAlpha = 255; bf.AlphaFormat = 1;
+                                W.AlphaBlend(scale ? srcMem : mem, 0, 0, Region.Width, Region.Height, inkMem, 0, 0, Region.Width, Region.Height, bf);
+                            }
+                        }
+                        ScreenUpdates = wc.Updates;
+                        got = true;   // nooit terug naar het hele stuk scherm: dan kwam er toch weer van alles mee
+                    }
+                    else if (dd != null)
                     {
                         if (!dd.Grab(0)) { dd.Dispose(); dd = null; Method = "gdi"; }
                         else got = dd.CopyTo(target, targetStride);
@@ -289,6 +342,10 @@ namespace NexusPen
             finally
             {
                 if (dd != null) dd.Dispose();
+                if (wc != null) wc.Dispose();
+                if (inkOld != IntPtr.Zero) W.SelectObject(inkMem, inkOld);
+                if (inkDib != IntPtr.Zero) W.DeleteObject(inkDib);
+                if (inkMem != IntPtr.Zero) W.DeleteDC(inkMem);
                 if (srcOld != IntPtr.Zero) W.SelectObject(srcMem, srcOld);
                 if (srcDib != IntPtr.Zero) W.DeleteObject(srcDib);
                 if (srcMem != IntPtr.Zero) W.DeleteDC(srcMem);
@@ -348,7 +405,8 @@ namespace NexusPen
                 if (!W.GetIconInfo(ci.hCursor, out ii)) return;
                 if (ii.hbmMask != IntPtr.Zero) W.DeleteObject(ii.hbmMask);
                 if (ii.hbmColor != IntPtr.Zero) W.DeleteObject(ii.hbmColor);
-                int x = ci.ptScreenPos.X - ii.xHotspot - Region.X, y = ci.ptScreenPos.Y - ii.yHotspot - Region.Y;
+                Rectangle at = CurrentRect;   // waar het stuk nu staat (een venster kan verschuiven)
+                int x = ci.ptScreenPos.X - ii.xHotspot - at.X, y = ci.ptScreenPos.Y - ii.yHotspot - at.Y;
                 if (scale) { x = (int)(x * (Width / (float)Region.Width)); y = (int)(y * (Height / (float)Region.Height)); }
                 if (x < -64 || y < -64 || x > Width || y > Height) return;
                 W.DrawIconEx(dc, x, y, ci.hCursor, 0, 0, 0, IntPtr.Zero, 3);

@@ -180,6 +180,7 @@ namespace NexusPen
         [DllImport("user32.dll")] public static extern bool ReleaseCapture();
         [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wp, IntPtr lp);
         [DllImport("kernel32.dll", EntryPoint = "RtlMoveMemory")] public static extern void CopyMemory(IntPtr dest, IntPtr src, UIntPtr count);
+        [DllImport("kernel32.dll", EntryPoint = "RtlZeroMemory")] public static extern void ZeroMemory(IntPtr dest, UIntPtr count);
         [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, int flags);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SetProp(IntPtr hWnd, string name, IntPtr data);
@@ -207,24 +208,53 @@ namespace NexusPen
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT r, int size);
         [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmGetWindowAttributeInt(IntPtr hwnd, int attr, out int v, int size);
-        public static Rectangle VisibleWindowAt(Point p, uint skipPid)
+        public static Rectangle VisibleWindowAt(Point p, uint skipPid) { IntPtr h; return VisibleWindowAt(p, skipPid, out h); }
+
+        // Het echte venster onder de muis: geen bureaublad, geen taakbalk, en geen onzichtbare hulpvensters van programma's
+        // (die zijn doorzichtig of hebben geen naam; die zag NexusPen eerst soms als een venster)
+        public static Rectangle VisibleWindowAt(Point p, uint skipPid, out IntPtr hwnd)
         {
             Rectangle found = Rectangle.Empty;
+            IntPtr hit = IntPtr.Zero;
+            System.Text.StringBuilder cls = new System.Text.StringBuilder(64);
             EnumWindows(delegate(IntPtr h, IntPtr l)
             {
                 if (!IsWindowVisible(h) || IsIconic(h)) return true;
                 uint pid; GetWindowThreadProcessId(h, out pid);
                 if (pid == skipPid) return true;
                 int cloaked; if (DwmGetWindowAttributeInt(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;   // verborgen (andere bureaubladen, apps op de achtergrond)
-                if ((GetWindowLong(h, -20) & 0x80) != 0) return true;   // WS_EX_TOOLWINDOW: geen echt venster
+                int ex = GetWindowLong(h, -20);
+                if ((ex & 0x80) != 0) return true;           // WS_EX_TOOLWINDOW: geen echt venster
+                if ((ex & 0x20) != 0) return true;           // WS_EX_TRANSPARENT: klikken gaan erdoorheen, dus geen venster om op te nemen
+                if ((ex & 0x08000000) != 0 && (ex & 0x40000) == 0) return true;   // WS_EX_NOACTIVATE zonder knop in de taakbalk: een zwevend hulpje
+                if ((ex & 0x80000) != 0)
+                {
+                    byte alpha; int flags; uint key;
+                    if (GetLayeredWindowAttributes(h, out key, out alpha, out flags) && (flags & 2) != 0 && alpha < 30) return true;   // (bijna) onzichtbaar
+                }
+                cls.Length = 0; GetClassName(h, cls, 64);
+                string c = cls.ToString();
+                if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || c == "NotifyIconOverflowWindow") return true;   // bureaublad en taakbalk
+                if (GetWindowTextLength(h) == 0) return true;   // echte vensters hebben een naam (in de taakbalk en bij Alt+Tab)
                 RECT r;
                 if (DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0 && !GetWindowRect(h, out r)) return true;   // 9: de zichtbare rand, zonder schaduw
                 Rectangle rr = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
                 if (rr.Width < 40 || rr.Height < 40 || !rr.Contains(p)) return true;
-                found = rr; return false;
+                found = rr; hit = h; return false;
             }, IntPtr.Zero);
+            hwnd = hit;
             return found;
         }
+
+        // De zichtbare rand van een venster (zonder schaduw), in schermpixels. Leeg = het venster is er niet meer.
+        public static Rectangle WindowFrame(IntPtr h)
+        {
+            RECT r;
+            if (DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0 && !GetWindowRect(h, out r)) return Rectangle.Empty;
+            return Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+        }
+        [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr hwnd, out uint key, out byte alpha, out int flags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextLength(IntPtr hWnd);
         delegate bool MonitorEnumProc(IntPtr hMon, IntPtr hdc, ref RECT r, IntPtr data);
         [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc cb, IntPtr data);
 

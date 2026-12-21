@@ -270,7 +270,7 @@ namespace NexusPen
             if (cancelBtn.Contains(e.Location)) { Cancel(); return; }
             Point p = PointToScreen(e.Location);
             if (mode == 0) { sel = Screen.FromPoint(p).Bounds; Redraw(false); return; }   // een ander scherm aanklikken
-            if (mode == 1) { Rectangle w = WindowAt(p); if (w.Width > 0) { sel = w; locked = true; Redraw(false); } return; }
+            if (mode == 1) { Rectangle w = WindowAt(p); if (w.Width > 0) { sel = w; locked = true; PickedWindow = hoverWindow; Redraw(false); } return; }
             if (sel.Width > 0)
             {
                 RectangleF[] hs = Handles(Local(sel));
@@ -317,10 +317,16 @@ namespace NexusPen
 
         Rectangle WindowUnderMouse() { return WindowAt(Control.MousePosition); }
 
+        IntPtr hoverWindow;
+        public IntPtr PickedWindow;            // het gekozen venster (bij Een venster): dan neemt NexusPen alleen dat venster op
+
         Rectangle WindowAt(Point p)
         {
-            Rectangle w = W.VisibleWindowAt(p, (uint)Process.GetCurrentProcess().Id);
+            Rectangle w = W.VisibleWindowAt(p, (uint)Process.GetCurrentProcess().Id, out hoverWindow);
+            // nooit de taakbalk erbij: alleen het stuk van het venster boven de taakbalk
+            if (w.Width > 0) w.Intersect(Screen.FromPoint(p).WorkingArea);
             w.Intersect(vs);
+            if (w.Width < 40 || w.Height < 40) { hoverWindow = IntPtr.Zero; return Rectangle.Empty; }
             return w;
         }
 
@@ -353,6 +359,15 @@ namespace NexusPen
     class RecordFrame : Form
     {
         Rectangle area;
+        // het venster is verschoven: de rode rand gaat mee
+        public void MoveTo(Rectangle r)
+        {
+            if (IsDisposed || r == area || r.Size != area.Size) return;
+            area = r;
+            Rectangle b = Rectangle.Inflate(r, 4, 4); b.Intersect(SystemInformation.VirtualScreen);
+            if (b.Size == Size) Location = b.Location;
+        }
+
         public RecordFrame(Rectangle r)
         {
             area = r;
