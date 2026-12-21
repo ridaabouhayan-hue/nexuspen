@@ -218,10 +218,11 @@ namespace NexusPen
         {
             if (!allHidden) return;
             allHidden = false;
-            Show();
-            if (toolbar != null) toolbar.ShowExpanded();   // eerst de balk terug: de lijnen op het bord houden rekening met waar hij staat
+            // eerst het goede beeld klaarzetten, dan pas laten zien (anders zie je heel even het oude beeld)
             Rebuild();
             RenderFrame();
+            Show();
+            if (toolbar != null) toolbar.ShowExpanded();
             if (timerWasVisible && lesTimer != null && !lesTimer.IsDisposed) { lesTimer.Show(); timerWasVisible = false; }
             if (collapsedDraw && !DrawMode)
             {

@@ -845,7 +845,9 @@ namespace NexusPen
 
         protected override bool OnPress(MouseEventArgs e)
         {
-            MenuPopup.CloseOpen();   // een klik op de balk sluit een open menu
+            // een klik op de balk sluit een open menu; met rechts op een knop met een eigen menu sluit het pas als het nieuwe er staat (geen flits)
+            Item under = e.Button == MouseButtons.Right ? ItemAt(e.Location) : null;
+            if (under == null || under.RightClick == null || under.Key == "undo") MenuPopup.CloseOpen();
             // grootte aanpassen: overal op de balk slepen maakt hem groter of kleiner (knoppen doen dan even niets)
             if (sizing)
             {
@@ -1022,6 +1024,8 @@ namespace NexusPen
         // ---- rechtsklik-menu's
         void ShowButtonMenu(Item it)
         {
+            StopHoverOpen(); ClosePopups();   // geen venstertje dat nog even openklapt of blijft staan
+            hoverKey = it.Key;                // na het menu niet vanzelf openklappen: pas als je de knop opnieuw aanwijst
             MenuPopup m = new MenuPopup(ov);
             m.Title = NameOf(it.Key);   // kopje: bij welke knop dit menu hoort
             if (it.Key == "loep")
@@ -1352,6 +1356,7 @@ namespace NexusPen
         void HoverCheck()
         {
             string k = hover != null ? hover.Key : null;
+            if (MenuPopup.IsOpen) { hoverKey = k; if (hoverOpen != null) hoverOpen.Stop(); return; }   // een menu staat open: niets ertussendoor laten flitsen (en daarna pas weer als je de knop opnieuw aanwijst)
             if (k != null && HasPopup(k))
             {
                 if (k == hoverKey) return;
@@ -1607,10 +1612,11 @@ namespace NexusPen
                 Point c = tile.LogoCenter;
                 PlaceInside(new Point(c.X - (int)(logoItem.R.X + logoItem.R.Width / 2), c.Y - (int)(logoItem.R.Y + logoItem.R.Height / 2)), c);
             }
-            if (tile != null) tile.Hide();
-            if (docked && lipje != null) { lipje.Show(); return; }
+            if (docked && lipje != null) { lipje.Show(); if (tile != null) tile.Hide(); return; }
+            RenderNow();          // het nieuwe beeld klaarzetten voordat de balk verschijnt (geen oud beeldje)
             Show();
             W.KeepOnTop(Handle);
+            if (tile != null) tile.Hide();
         }
 
         // Na het slepen: tegen de zijkant = staand, tegen boven of onder = liggend

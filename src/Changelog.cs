@@ -11,6 +11,9 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.12.1", "21 December 2026",
+                I("opnemen", "The record window: choose the screen, a window or a part first (the button says what comes next), and switch the toolbar in the video on or off right there"),
+                I("muis", "No more flash when you right-click a button while a menu is open, or when you fold the toolbar out")),
             V("1.12.0", "21 December 2026",
                 I("bord", "Board and screen share one drawing: what you write stays when the board goes on or off (Settings > Board, on by default)"),
                 I("opnemen", "Recording is lighter: drawing always goes first, and only the part with your drawing is added to each frame")),

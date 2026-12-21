@@ -1,8 +1,13 @@
-NexusPen 1.12.0 for Windows 10 and 11.
+NexusPen 1.12.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.12.0**
+**New in 1.12.1**
+- **Clearer record window:** the big button no longer says Start recording, because nothing starts yet. It says what comes next: **Choose the screen**, **Choose a window** or **Choose a part**. Recording only starts after you pressed Start recording at the top of what you picked.
+- **Toolbar in the video** can now be switched on or off right in the record window (next to Microphone and Clicks), not only in Settings.
+- **No more flash:** right-clicking a button while a menu is open no longer briefly opens another little window, and the old menu disappears only once the new one is there. Folding the toolbar out shows the toolbar and your drawing straight away in their current state, without a frame of the old picture.
+
+**Also in 1.12.0**
 - **Board and screen share one drawing.** Write 2 + 2 on your desktop and open the board: 2 + 2 is on the board. Write something on the board and close it: everything stays on your desktop. The board is just a background now. With several board pages, the page you were on is what your desktop shows, and opening the board again brings you back to that page. Undo keeps working across opening and closing the board.
 - You can switch this off in Settings > Board ("Your drawing stays when the board goes on or off"). Then screen and board each have their own drawing again, as before, and you can choose whether the board is cleared when you close it.
 - Your existing drawings are kept: if your screen drawing and your board were different, your screen drawing becomes its own board page in front.

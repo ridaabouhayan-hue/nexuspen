@@ -45,25 +45,30 @@ namespace NexusPen
                 };
             }
             y += th + 8 * S;
-            // microfoon en klikken laten zien: aan of uit (rechtermuisknop op de microfoon: welke)
+            // microfoon, klikken laten zien en de werkbalk in beeld: aan of uit (rechtermuisknop op de microfoon: welke)
             float cw = (w - 2 * pad - 6 * S) / 2, ch = 34 * S;
             Item mic = Add(new RectangleF(pad, y, cw, ch), L.T("Microfoon aan of uit. Rechtermuisknop: welke microfoon"), delegate { c.RecordMic = !c.RecordMic; c.Save(); Invalidate(); });
             mic.Paint = delegate(Graphics g, Item it, bool h) { PaintChip(g, it.R, c.RecordMic, h, L.T("Microfoon"), c.RecordMic ? "microfoon" : "microfoonuit", c.RecordMic ? Color.Empty : T.Muted); };
             mic.RightClick = delegate { ShowMicMenu(PointToScreen(new Point((int)mic.R.X, (int)mic.R.Bottom))); };
             Item clicks = Add(new RectangleF(pad + cw + 6 * S, y, cw, ch), L.T("Klikken laten zien (rode kring)"), delegate { c.ClickRings = !c.ClickRings; c.Save(); o.ApplyKeyHook(); Invalidate(); });
             clicks.Paint = delegate(Graphics g, Item it, bool h) { PaintChip(g, it.R, c.ClickRings, h, L.T("Klikken"), "klik", Color.Empty); };
+            y += ch + 6 * S;
+            Item bar = Add(new RectangleF(pad, y, w - 2 * pad, ch), null, delegate { c.RecordShowBar = !c.RecordShowBar; c.Save(); o.RefreshSettingsWindow(); Invalidate(); });
+            bar.Paint = delegate(Graphics g, Item it, bool h) { PaintChip(g, it.R, c.RecordShowBar, h, L.T("Werkbalk in de opname"), "weergave", c.RecordShowBar ? Color.Empty : T.Muted); };
             y += ch + 10 * S;
             // de grote knop, en een tandwieltje voor de rest
             float gw = 40 * S;
             Item start = Add(new RectangleF(pad, y, w - 2 * pad - gw - 6 * S, 40 * S), null, delegate { if (o.Bar != null) o.Bar.ClosePopups(); o.BeginRecording(c.RecordArea); });
             start.Paint = delegate(Graphics g, Item it, bool h)
             {
+                // nog niet opnemen: eerst kies je wat er in beeld komt (daarna pas Start)
                 using (GraphicsPath gp = Svg.RoundRect(it.R, 10 * S)) using (SolidBrush b = new SolidBrush(T.Accent)) g.FillPath(b, gp);
                 if (h) using (GraphicsPath gp = Svg.RoundRect(it.R, 10 * S)) using (SolidBrush b = new SolidBrush(Color.FromArgb(30, 255, 255, 255))) g.FillPath(b, gp);
-                float tx = TextWidth(L.T("Start opname"), 14);
-                float cx = it.R.X + (it.R.Width - tx - 18 * S) / 2;
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(185, 28, 28))) g.FillEllipse(b, cx, it.R.Y + it.R.Height / 2 - 5 * S, 10 * S, 10 * S);
-                Label(g, L.T("Start opname"), new RectangleF(cx + 18 * S, it.R.Y, tx + 8 * S, it.R.Height), T.OnAccent, 14, true, StringAlignment.Near);
+                string label = c.RecordArea == 1 ? L.T("Venster kiezen") : c.RecordArea == 2 ? L.T("Stuk kiezen") : L.T("Scherm kiezen");
+                float tx = TextWidth(label, 14);
+                float cx = it.R.X + (it.R.Width - tx - 20 * S) / 2;
+                Label(g, label, new RectangleF(cx, it.R.Y, tx + 8 * S, it.R.Height), T.OnAccent, 14, true, StringAlignment.Near);
+                Icons.Draw(g, "rechts", new RectangleF(cx + tx + 2 * S, it.R.Y, 18 * S, it.R.Height), 16 * S, T.OnAccent, 2.2f);
             };
             Item gear = Add(new RectangleF(w - pad - gw, y, gw, 40 * S), L.T("Instellingen voor opnemen"), delegate { if (o.Bar != null) o.Bar.ClosePopups(); o.ShowSettings("Opnemen"); });
             gear.Paint = delegate(Graphics g, Item it, bool h) { PaintChip(g, it.R, false, h, null, "instellingen", Color.Empty); };

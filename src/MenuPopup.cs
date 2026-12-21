@@ -152,7 +152,7 @@ namespace NexusPen
         // Openen bij dit punt op het scherm (passend binnen het scherm; zo nodig erboven of links ervan)
         public void ShowAt(Point at)
         {
-            if (open != null && open != this && !open.IsDisposed) open.Close();
+            MenuPopup before = open != null && open != this && !open.IsDisposed ? open : null;
             open = this;
             S = Math.Max(1f, W.UiScaleAt(at));
             Rebuild();
@@ -165,6 +165,7 @@ namespace NexusPen
             if (Anchor.IsEmpty) Anchor = new Rectangle(Control.MousePosition, Size.Empty);   // geen knop: dan het punt waar je klikte
             Show();
             watch.Start();
+            if (before != null) before.Close();
         }
 
         public static void CloseOpen() { if (open != null && !open.IsDisposed) open.Close(); }
