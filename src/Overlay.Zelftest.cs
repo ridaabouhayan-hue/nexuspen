@@ -344,6 +344,7 @@ namespace NexusPen
                                 try
                                 {
                                     List<Stroke> keepGlass = new List<Stroke>(strokes);
+                                    if (settingsForm != null) settingsForm.Hide();   // even weg: dan ligt de tekening achter de balk
                                     Rectangle tb = toolbar.Bounds;
                                     Color[] gcols = { Color.FromArgb(255, 37, 99, 235), Color.FromArgb(255, 255, 128, 0), Color.FromArgb(255, 34, 197, 94), Color.FromArgb(255, 17, 24, 39) };
                                     for (int gi = 0; gi < 8; gi++)
@@ -366,6 +367,7 @@ namespace NexusPen
                                         }
                                     }
                                     Cfg.GlassMode = 0; ApplySettings();
+                                    if (settingsForm != null) settingsForm.Show();
                                     strokes.Clear(); strokes.AddRange(keepGlass); StoreActive(); Rebuild();
                                     Console.WriteLine("Glas: drie voorbeelden gemaakt");
                                 }
