@@ -637,13 +637,19 @@ namespace NexusPen
                                 IntPtr sdc = W.GetDC(IntPtr.Zero);
                                 int plain = W.GetPixel(sdc, lp.X, lp.Y);
                                 W.ReleaseDC(IntPtr.Zero, sdc);
-                                using (Bitmap a1 = new Bitmap(4, 4))
-                                using (Bitmap a2 = new Bitmap(4, 4))
-                                {
-                                    using (Graphics g1 = Graphics.FromImage(a1)) g1.CopyFromScreen(lp, Point.Empty, new Size(4, 4), CopyPixelOperation.SourceCopy);
-                                    using (Graphics g2 = Graphics.FromImage(a2)) g2.CopyFromScreen(lp, Point.Empty, new Size(4, 4), CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt);
-                                    Console.WriteLine("Proef glas: zonder CAPTUREBLT " + a1.GetPixel(1, 1) + ", met CAPTUREBLT " + a2.GetPixel(1, 1) + ", GetPixel " + plain.ToString("X6"));
-                                }
+                                Color[] got = new Color[2];
+                                for (int pass = 0; pass < 2; pass++)
+                                    using (Bitmap a1 = new Bitmap(4, 4))
+                                    {
+                                        using (Graphics g1 = Graphics.FromImage(a1))
+                                        {
+                                            IntPtr hd = g1.GetHdc(); IntPtr src = W.GetDC(IntPtr.Zero);
+                                            W.BitBlt(hd, 0, 0, 4, 4, src, lp.X, lp.Y, 0x00CC0020u | (pass == 1 ? 0x40000000u : 0u));
+                                            W.ReleaseDC(IntPtr.Zero, src); g1.ReleaseHdc(hd);
+                                        }
+                                        got[pass] = a1.GetPixel(1, 1);
+                                    }
+                                Console.WriteLine("Proef glas: zonder CAPTUREBLT " + got[0] + ", met CAPTUREBLT " + got[1] + ", GetPixel " + plain.ToString("X6"));
                             }
                             catch (Exception ex) { Console.WriteLine("Proef glas: " + ex.Message); }
                             TestSharedBoard(screen);
