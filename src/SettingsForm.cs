@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.IO;
 using System.Windows.Forms;
@@ -541,6 +542,31 @@ namespace NexusPen
                 }, PaintTheme(idx));
             }
             y += (Theme.Order.Length + 1) / 2 * (th + 6 * S) + 8 * S;
+            // effect van de balk: dicht of glas, met een voorbeeldje op een bureaublad
+            y = Section(y, L.T("Effect"));
+            {
+                string[] names = { "Dicht", "Mat glas", "Helder glas", "Mica" }; // vertaal
+                string[] descs = { "Effen, altijd goed leesbaar", "Wazig glas, rustig", "Bijna doorzichtig, met glans", "Zachte tint, zoals Windows 11" }; // vertaal
+                float ew = (contentW - 3 * 10 * S) / 4, eh = 128 * S;
+                for (int i = 0; i < 4; i++)
+                {
+                    int idx = i;
+                    RectangleF r = new RectangleF(contentX + i * (ew + 10 * S), y, ew, eh);
+                    Add(r, null, delegate { c.GlassMode = idx; Changed(); Usage.Log("instelling", "effect", names[idx]); }, delegate(Graphics g, Item it, bool h)
+                    {
+                        Theme t = T;
+                        bool on = c.GlassMode == idx;
+                        RoundFill(g, it.R, on ? Raised : h ? t.Hover : Card, 10);
+                        if (on) RoundLine(g, RectangleF.Inflate(it.R, -1 * S, -1 * S), t.Accent, 2, 10);
+                        PaintGlassPreview(g, new RectangleF(it.R.X + 8 * S, it.R.Y + 8 * S, it.R.Width - 16 * S, 70 * S), idx);
+                        Txt(g, L.T(names[idx]), new RectangleF(it.R.X + 10 * S, it.R.Y + 82 * S, it.R.Width - 20 * S, 20 * S), t.Text, 13, true, StringAlignment.Near, false);
+                        Txt(g, L.T(descs[idx]), new RectangleF(it.R.X + 10 * S, it.R.Y + 102 * S, it.R.Width - 20 * S, 18 * S), t.Muted, 11, false, StringAlignment.Near, false);
+                    });
+                }
+                y += eh + 8 * S;
+                y = Toggle(y, L.T("Werkbalk en logo vervagen als je muis weggaat"), L.T("Bijna doorzichtig zolang je uitlegt; kom je er met je muis bij, dan staan ze er meteen weer"), delegate { return c.FadeBar; }, delegate(bool v) { c.FadeBar = v; });
+            }
+            y = Section(y, L.T("Werkbalk"));
             y = Segments(y, L.T("Grootte van de knoppen"), null, new string[] { L.T("Klein"), L.T("Normaal"), L.T("Groot") }, delegate { return c.SizeIndex; }, delegate(int i) { c.SizeIndex = i; });
             {
                 float bx = contentX;
@@ -583,6 +609,67 @@ namespace NexusPen
                 Txt(g, L.T(t.Name), new RectangleF(tx, it.R.Y + 5 * S, it.R.Right - tx - 8 * S, 20 * S), cur.Text, 14, true, StringAlignment.Near, false);
                 Txt(g, L.T(t.Desc), new RectangleF(tx, it.R.Y + 25 * S, it.R.Right - tx - 8 * S, 18 * S), cur.Muted, 12, false, StringAlignment.Near, false);
             };
+        }
+
+        // Voorbeeldje van een effect: een stukje bureaublad (een witte dia en een kleurige achtergrond) met de balk erover
+        void PaintGlassPreview(Graphics g, RectangleF r, int mode)
+        {
+            Theme t = T;
+            int w = Math.Max(8, (int)r.Width), h = Math.Max(8, (int)r.Height);
+            using (Bitmap scene = new Bitmap(w, h, PixelFormat.Format32bppPArgb))
+            {
+                using (Graphics sg = Graphics.FromImage(scene))
+                {
+                    sg.SmoothingMode = SmoothingMode.AntiAlias;
+                    using (LinearGradientBrush lb = new LinearGradientBrush(new Rectangle(0, 0, w, h), ColorTranslator.FromHtml("#1D4ED8"), ColorTranslator.FromHtml("#7C3AED"), 30f)) sg.FillRectangle(lb, 0, 0, w, h);
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(220, 249, 115, 22))) sg.FillEllipse(b, w * 0.72f, h * 0.45f, w * 0.45f, h * 0.9f);
+                    using (SolidBrush b = new SolidBrush(Color.White)) sg.FillRectangle(b, w * 0.06f, h * 0.30f, w * 0.52f, h * 0.75f);
+                    using (SolidBrush b = new SolidBrush(ColorTranslator.FromHtml("#111827"))) sg.FillRectangle(b, w * 0.12f, h * 0.62f, w * 0.30f, Math.Max(2, h * 0.07f));
+                    using (Pen p = new Pen(Color.FromArgb(255, 255, 128, 0), Math.Max(1.5f, 2 * S))) sg.DrawEllipse(p, w * 0.10f, h * 0.55f, w * 0.36f, h * 0.22f);
+                }
+                GraphicsState st = g.Save();
+                using (GraphicsPath clip = Svg.RoundRect(r, 8 * S)) g.SetClip(clip);
+                g.DrawImage(scene, r);
+                // de balk, half over de dia en half over de achtergrond
+                RectangleF bar = new RectangleF(r.X + r.Width * 0.18f, r.Y + r.Height * 0.12f, r.Width * 0.72f, Math.Max(14 * S, r.Height * 0.36f));
+                float rad = (Cfg.Square ? 3 : 7) * S;
+                using (GraphicsPath bp = Svg.RoundRect(bar, rad))
+                {
+                    if (mode != 0)
+                    {
+                        // wazig: het stukje erachter heel klein maken en weer groot tekenen
+                        RectangleF src = new RectangleF(bar.X - r.X, bar.Y - r.Y, bar.Width, bar.Height);
+                        int sw = Math.Max(2, (int)(src.Width / 7)), sh = Math.Max(2, (int)(src.Height / 7));
+                        using (Bitmap tiny = new Bitmap(sw, sh, PixelFormat.Format32bppPArgb))
+                        {
+                            using (Graphics tg = Graphics.FromImage(tiny)) { tg.InterpolationMode = InterpolationMode.HighQualityBilinear; tg.DrawImage(scene, new Rectangle(0, 0, sw, sh), src, GraphicsUnit.Pixel); }
+                            GraphicsState bs = g.Save();
+                            g.SetClip(bp, CombineMode.Intersect);
+                            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                            g.DrawImage(tiny, RectangleF.Inflate(bar, bar.Height * 0.3f, bar.Height * 0.3f));
+                            g.Restore(bs);
+                        }
+                    }
+                    int a = mode == 0 ? 255 : mode == 1 ? (t.IsLight ? 175 : 150) : mode == 2 ? (t.IsLight ? 125 : 105) : (t.IsLight ? 225 : 218);
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(a, t.Bar))) g.FillPath(b, bp);
+                    if (mode == 2)
+                        using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(bar.X, bar.Y, bar.Width, bar.Height / 2 + 1), Color.FromArgb(60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                        { GraphicsState bs = g.Save(); g.SetClip(bp, CombineMode.Intersect); g.FillRectangle(lb, bar.X, bar.Y, bar.Width, bar.Height / 2); g.Restore(bs); }
+                    Color edge = mode == 0 ? t.Border : (t.IsLight ? Color.FromArgb(60, 0, 0, 0) : Color.FromArgb(mode == 2 ? 90 : 46, 255, 255, 255));
+                    using (Pen p = new Pen(edge, 1)) g.DrawPath(p, bp);
+                    // logo en een paar knoppen
+                    float cell = bar.Height * 0.62f, cy = bar.Y + (bar.Height - cell) / 2, bx = bar.X + bar.Height * 0.2f;
+                    using (GraphicsPath lp = Svg.RoundRect(new RectangleF(bx, cy, cell, cell), cell * 0.25f)) using (SolidBrush b = new SolidBrush(t.Accent)) g.FillPath(b, lp);
+                    bx += cell + bar.Height * 0.25f;
+                    foreach (string ic in new[] { "pen", "markeer", "tekst", "gum", "bord" })
+                    {
+                        if (bx + cell > bar.Right - 2 * S) break;
+                        Icons.Draw(g, ic, new RectangleF(bx, cy, cell, cell), cell * 0.78f, t.Icon, 1.8f);
+                        bx += cell + bar.Height * 0.12f;
+                    }
+                }
+                g.Restore(st);
+            }
         }
 
         Theme CustomPreview()

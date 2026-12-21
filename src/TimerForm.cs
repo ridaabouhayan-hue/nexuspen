@@ -316,7 +316,8 @@ namespace NexusPen
             GraphicsPath gp = new GraphicsPath(); gp.AddRectangle(new RectangleF(0, 0, w, h)); return gp;
         }
         protected override int ShapeKind { get { return full ? 1 : 0; } }
-        protected override bool SkipMask { get { return full; } }   // het hele scherm is helemaal dicht: niets weg te knippen (scheelt veel werk)
+        protected override bool SkipMask { get { return full; } }
+        protected override bool Glassy { get { return false; } }   // de timer blijft dicht: goed leesbaar, ook groot op het scherm   // het hele scherm is helemaal dicht: niets weg te knippen (scheelt veel werk)
         protected override GraphicsPath BorderPath(float w, float h, float bw)
         {
             if (!full) return base.BorderPath(w, h, bw);

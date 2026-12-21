@@ -71,6 +71,31 @@ namespace NexusPen
         [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr hDC, IntPtr hObject);
         [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr hObject);
         [DllImport("gdi32.dll")] public static extern bool GdiFlush();
+        [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool redraw);
+
+        // Glas: Windows maakt wat achter het venster ligt wazig (Windows 10 en 11). Niet officieel beschreven, maar al jaren
+        // gebruikt door o.a. Windows Terminal en veel WPF-programma's; lukt het niet, dan blijft het venster gewoon dicht.
+        [StructLayout(LayoutKind.Sequential)] struct AccentPolicy { public int AccentState, AccentFlags, GradientColor, AnimationId; }
+        [StructLayout(LayoutKind.Sequential)] struct CompositionData { public int Attribute; public IntPtr Data; public int SizeOfData; }
+        [DllImport("user32.dll")] static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref CompositionData data);
+        public static bool SetBlurBehind(IntPtr hwnd, bool on)
+        {
+            try
+            {
+                AccentPolicy ap = new AccentPolicy();
+                ap.AccentState = on ? 3 : 0;   // 3 = wazig erachter, 0 = uit
+                int size = Marshal.SizeOf(typeof(AccentPolicy));
+                IntPtr p = Marshal.AllocHGlobal(size);
+                try
+                {
+                    Marshal.StructureToPtr(ap, p, false);
+                    CompositionData d = new CompositionData(); d.Attribute = 19; d.Data = p; d.SizeOfData = size;   // 19 = WCA_ACCENT_POLICY
+                    return SetWindowCompositionAttribute(hwnd, ref d) != 0;
+                }
+                finally { Marshal.FreeHGlobal(p); }
+            }
+            catch (Exception) { return false; }   // oud Windows of niet beschikbaar
+        }
         [DllImport("gdi32.dll")] public static extern bool StretchBlt(IntPtr hdcDest, int x, int y, int w, int h, IntPtr hdcSrc, int sx, int sy, int sw, int sh, uint rop);
         [DllImport("gdi32.dll")] public static extern int SetStretchBltMode(IntPtr hdc, int mode);
         [DllImport("msimg32.dll")] public static extern bool AlphaBlend(IntPtr hdcDest, int x, int y, int w, int h, IntPtr hdcSrc, int sx, int sy, int sw, int sh, BLENDFUNCTION bf);

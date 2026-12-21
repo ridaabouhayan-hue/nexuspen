@@ -75,6 +75,8 @@ namespace NexusPen
             W.SetProp(Handle, "MicrosoftTabletPenServiceProperty", new IntPtr(W.TABLET_FLAGS));
             W.HideFromCapture(Handle, ov.Cfg.HideFromCapture && !AlwaysShared);
             RenderNow();
+            ApplyGlass();
+            UpdateFadeTimer();
         }
 
         protected override void WndProc(ref Message m)
@@ -118,7 +120,102 @@ namespace NexusPen
             base.WndProc(ref m);
         }
 
-        public void ApplyCaptureSetting() { if (IsHandleCreated) W.HideFromCapture(Handle, ov.Cfg.HideFromCapture && !AlwaysShared); }
+        // ook glas en vervagen: die kunnen bij een andere instelling veranderd zijn
+        public void ApplyCaptureSetting() { if (IsHandleCreated) W.HideFromCapture(Handle, ov.Cfg.HideFromCapture && !AlwaysShared); ApplyGlass(); UpdateFadeTimer(); }
+
+        // ---- glas (Uiterlijk > Effect): 0 dicht, 1 mat glas, 2 helder glas, 3 mica
+        // Windows maakt wat erachter ligt wazig; wij tekenen er een (half)doorzichtige laag in de themakleur overheen.
+        protected virtual bool Glassy { get { return true; } }
+        protected int GlassMode { get { return Glassy ? Math.Max(0, Math.Min(3, ov.Cfg.GlassMode)) : 0; } }
+        bool glassOn;
+        Size rgnSize; float rgnRadius = -1; int rgnKind = -1;
+
+        public void ApplyGlass()
+        {
+            if (!IsHandleCreated || IsDisposed) return;
+            bool want = GlassMode != 0 && fade > 0.6f;   // bijna weggevaagd: geen wazig vlak meer achter een onzichtbare balk
+            if (want == glassOn) { if (glassOn) UpdateRegion(); return; }
+            glassOn = want && W.SetBlurBehind(Handle, true);
+            if (!want) W.SetBlurBehind(Handle, false);
+            if (glassOn) { rgnKind = -1; UpdateRegion(); }
+            else { try { W.SetWindowRgn(Handle, IntPtr.Zero, true); } catch { } rgnKind = -1; }
+            RenderNow();
+        }
+
+        // Het wazige vlak alleen binnen de afgeronde vorm (anders zie je vierkante hoekjes)
+        static readonly Bitmap rgnScratch = new Bitmap(1, 1);
+        void UpdateRegion()
+        {
+            Size sz = wantSize.IsEmpty ? ClientSize : wantSize;
+            if (sz.Width <= 0 || sz.Height <= 0) return;
+            if (sz == rgnSize && Math.Abs(Radius - rgnRadius) < 0.01f && rgnKind == ShapeKind) return;
+            try
+            {
+                using (GraphicsPath gp = ShapePath(sz.Width, sz.Height))
+                using (Region r = new Region(gp))
+                using (Graphics g = Graphics.FromImage(rgnScratch))
+                {
+                    IntPtr h = r.GetHrgn(g);
+                    if (W.SetWindowRgn(Handle, h, true) == 0) W.DeleteObject(h);   // gelukt: Windows is nu de eigenaar
+                }
+                rgnSize = sz; rgnRadius = Radius; rgnKind = ShapeKind;
+            }
+            catch (Exception ex) { Log.Error("Glas: vorm", ex); }
+        }
+
+        // de kleur van het vlak: dicht, of doorzichtig zodat het waas erdoor schijnt
+        protected Color BarFill
+        {
+            get
+            {
+                Color b = T.Bar;
+                if (!glassOn) return b;
+                int a = GlassMode == 1 ? (T.IsLight ? 175 : 150) : GlassMode == 2 ? (T.IsLight ? 125 : 105) : (T.IsLight ? 225 : 218);
+                return Color.FromArgb(a, b);
+            }
+        }
+
+        // het vakje achter een knop met tekst: op glas een licht laagje in plaats van een dicht blokje
+        protected TextRenderingHint TextHint { get { return BarFill.A == 255 ? TextRenderingHint.ClearTypeGridFit : TextRenderingHint.AntiAlias; } }
+        protected Color ChipFill { get { return glassOn ? (T.IsLight ? Color.FromArgb(28, 0, 0, 0) : Color.FromArgb(26, 255, 255, 255)) : T.Chip; } }
+
+        // ---- vervagen (Uiterlijk): werkbalk en logo worden bijna doorzichtig als je muis weggaat, en komen meteen terug
+        protected virtual bool CanFade { get { return false; } }
+        protected virtual bool StayAwake { get { return false; } }   // bijvoorbeeld een open venstertje van de balk
+        const float FadeLow = 0.22f;
+        float fade = 1f;
+        DateTime nearAt = DateTime.Now;
+        System.Windows.Forms.Timer fadeTimer;
+
+        public void UpdateFadeTimer()
+        {
+            bool want = CanFade && ov.Cfg.FadeBar && !IsDisposed;
+            if (want && fadeTimer == null)
+            {
+                nearAt = DateTime.Now;
+                fadeTimer = new System.Windows.Forms.Timer();
+                fadeTimer.Interval = 40;
+                fadeTimer.Tick += delegate { FadeTick(); };
+                fadeTimer.Start();
+            }
+            else if (!want && fadeTimer != null)
+            {
+                fadeTimer.Stop(); fadeTimer.Dispose(); fadeTimer = null;
+                if (fade != 1f) { fade = 1f; ApplyGlass(); RenderNow(); }
+            }
+        }
+
+        void FadeTick()
+        {
+            if (IsDisposed || !IsHandleCreated || !Visible) return;
+            Rectangle r = Bounds; r.Inflate((int)(28 * S), (int)(28 * S));
+            if (r.Contains(Control.MousePosition) || StayAwake || Capture || (Control.MouseButtons != MouseButtons.None && r.Contains(Control.MousePosition))) nearAt = DateTime.Now;
+            float target = (DateTime.Now - nearAt).TotalMilliseconds > 1200 ? FadeLow : 1f;
+            if (Math.Abs(fade - target) < 0.001f) return;
+            fade = target > fade ? Math.Min(target, fade + 0.3f) : Math.Max(target, fade - 0.06f);   // snel terug, rustig weg
+            ApplyGlass();
+            RenderNow();
+        }
 
         // Vensters die je cursisten juist moeten zien (de timer): nooit verbergen bij schermdelen
         protected virtual bool AlwaysShared { get { return false; } }
@@ -202,7 +299,7 @@ namespace NexusPen
                         W.SIZE size = new W.SIZE(w, h);
                         W.POINT src = new W.POINT(0, 0);
                         W.BLENDFUNCTION bf = new W.BLENDFUNCTION();
-                        bf.BlendOp = 0; bf.BlendFlags = 0; bf.SourceConstantAlpha = alpha; bf.AlphaFormat = 1;
+                        bf.BlendOp = 0; bf.BlendFlags = 0; bf.SourceConstantAlpha = (byte)Math.Max(1, Math.Round(alpha * fade)); bf.AlphaFormat = 1;
                         W.UpdateLayeredWindowSize(Handle, screen, IntPtr.Zero, ref size, mem, ref src, 0, ref bf, W.ULW_ALPHA);
                     }
                     finally
@@ -301,6 +398,7 @@ namespace NexusPen
         protected override void Dispose(bool disposing)
         {
             if (disposing && maskCache != null) { maskCache.Dispose(); maskCache = null; }
+            if (disposing && fadeTimer != null) { fadeTimer.Stop(); fadeTimer.Dispose(); fadeTimer = null; }
             if (disposing && reuse != null) { reuse.Dispose(); reuse = null; }
             base.Dispose(disposing);
         }
@@ -355,13 +453,25 @@ namespace NexusPen
             Theme t = T;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            // de balk is helemaal dicht: dan de scherpe ClearType-tekst van Windows (zoals in Verkenner); doorzichtig zetten gebeurt pas daarna, over het hele balkje
-            g.TextRenderingHint = t.Bar.A == 255 ? TextRenderingHint.ClearTypeGridFit : TextRenderingHint.AntiAlias;
-            g.Clear(t.Bar);
+            Color fill = BarFill;
+            // de balk is helemaal dicht: dan de scherpe ClearType-tekst van Windows (zoals in Verkenner); doorzichtig zetten gebeurt pas daarna, over het hele balkje.
+            // Op glas kan ClearType niet (dat geeft gekleurde randjes): dan gewone gladde tekst.
+            g.TextRenderingHint = fill.A == 255 ? TextRenderingHint.ClearTypeGridFit : TextRenderingHint.AntiAlias;
+            g.Clear(fill);
             // rand van een hele pixel breed, precies op de pixels: scherp in plaats van wazig
             float bw = Math.Max(1, Px((t.Thick ? 2 : 1) * S));
             Size sz = wantSize.IsEmpty ? ClientSize : wantSize;
-            using (Pen p = new Pen(t.Border, bw))
+            if (fill.A < 255)
+            {
+                // glas: een zacht licht randje bovenaan (zoals licht dat op glas valt); bij helder glas een glans over de bovenste helft
+                if (GlassMode == 2)
+                    using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, 0, sz.Width, Math.Max(2, sz.Height / 2f)), Color.FromArgb(t.IsLight ? 70 : 46, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                        g.FillRectangle(lb, 0, 0, sz.Width, sz.Height / 2f);
+                using (Pen p = new Pen(Color.FromArgb(GlassMode == 2 ? 110 : 60, 255, 255, 255), Math.Max(1, Px(S))))
+                    g.DrawLine(p, Radius, bw + 0.5f, sz.Width - Radius, bw + 0.5f);
+            }
+            Color edge = fill.A < 255 ? (t.IsLight ? Color.FromArgb(60, 0, 0, 0) : Color.FromArgb(GlassMode == 2 ? 90 : 46, 255, 255, 255)) : t.Border;
+            using (Pen p = new Pen(edge, bw))
             using (GraphicsPath gp = BorderPath(sz.Width, sz.Height, bw))
                 g.DrawPath(p, gp);
             PaintExtra(g);
@@ -493,12 +603,9 @@ namespace NexusPen
         {
             float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
             Theme t = T;
-            if (chosen)
-                using (SolidBrush b = new SolidBrush(t.IsLight ? Color.Black : Color.White))
-                    g.FillEllipse(b, cx - d / 2 - 3.5f * S, cy - d / 2 - 3.5f * S, d + 7 * S, d + 7 * S);
-            if (chosen)
-                using (SolidBrush b = new SolidBrush(t.Bar))
-                    g.FillEllipse(b, cx - d / 2 - 2 * S, cy - d / 2 - 2 * S, d + 4 * S, d + 4 * S);
+            if (chosen)   // een ring met lucht ertussen (een ring, geen vlak: dan werkt het ook op glas)
+                using (Pen p = new Pen(t.IsLight ? Color.Black : Color.White, 1.5f * S))
+                    g.DrawEllipse(p, cx - d / 2 - 2.75f * S, cy - d / 2 - 2.75f * S, d + 5.5f * S, d + 5.5f * S);
             using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, cx - d / 2, cy - d / 2, d, d);
             if (Theme.Luma(c) > 0.9 || Theme.Luma(c) < 0.12)
                 using (Pen p = new Pen(t.IsLight ? Color.FromArgb(70, 0, 0, 0) : Color.FromArgb(90, 255, 255, 255), 1)) g.DrawEllipse(p, cx - d / 2, cy - d / 2, d, d);
@@ -521,7 +628,7 @@ namespace NexusPen
         protected void PaintChip(Graphics g, RectangleF r, bool on, bool hov, string text, string icon, Color iconColor)
         {
             Theme t = T;
-            Color bg = on ? (t.IsLight ? Color.White : ColorTranslator.FromHtml("#3F3F46")) : hov ? (t.IsLight ? ColorTranslator.FromHtml("#E4E4E7") : ColorTranslator.FromHtml("#34343A")) : t.Chip;
+            Color bg = on ? (t.IsLight ? Color.White : ColorTranslator.FromHtml("#3F3F46")) : hov ? (t.IsLight ? ColorTranslator.FromHtml("#E4E4E7") : ColorTranslator.FromHtml("#34343A")) : ChipFill;
             using (SolidBrush b = new SolidBrush(bg)) using (GraphicsPath gp = Svg.RoundRect(r, 8 * S)) g.FillPath(b, gp);
             if (on) using (Pen p = new Pen(t.Accent, 1.5f * S)) using (GraphicsPath gp = Svg.RoundRect(RectangleF.Inflate(r, -0.75f * S, -0.75f * S), 8 * S)) g.DrawPath(p, gp);
             float x = r.X + 10 * S;

@@ -50,6 +50,8 @@ namespace NexusPen
         public int LaserMode = 0;               // laser: 0 verdwijnt na LaserSeconds, 2 blijft staan tot een nieuwe lijn of Esc (1 was "langzaam", wordt 3 seconden)
         public float LaserSeconds = 1.5f;       // hoe lang een laserlijn te zien is
         public int ActiveStyle = 0;             // gekozen knop: 0 rustig (ingedrukt), 1 in de accentkleur
+        public int GlassMode = 0;               // effect van de balk: 0 dicht, 1 mat glas, 2 helder glas, 3 mica
+        public bool FadeBar;                    // werkbalk en logo vervagen als je muis weggaat
         public bool ImageButtonAdded;           // eenmalig: de knop Afbeelding in je balk (vanaf 1.4.0)
         public bool ChalkChecked;               // eenmalige controle bij het bijwerken naar 1.2.6
         // tekst
@@ -200,6 +202,7 @@ namespace NexusPen
             ThemeIndex = Math.Max(0, Math.Min(Theme.All.Length - 1, ThemeIndex));
             SizeIndex = Math.Max(0, Math.Min(2, SizeIndex));
             OpacityIndex = Math.Max(0, Math.Min(2, OpacityIndex));
+            GlassMode = Math.Max(0, Math.Min(3, GlassMode));
             PaletteIndex = Math.Max(0, Math.Min(Palette.Sets.Length - 1, PaletteIndex));
             ColorIndex = Math.Max(0, Math.Min(Palette.MaxColors - 1, ColorIndex));
             if (ShotFolder == null) ShotFolder = "";

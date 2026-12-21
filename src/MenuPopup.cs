@@ -63,7 +63,7 @@ namespace NexusPen
                 ti.Inert = true;
                 ti.Paint = delegate(Graphics g, Item item, bool hv)
                 {
-                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                    g.TextRenderingHint = TextHint;
                     Label(g, title, new RectangleF(item.R.X + TextPad * S, item.R.Y + 2 * S, item.R.Width - TextPad * 2 * S, item.R.Height), T.Muted, 13, false, StringAlignment.Near);
                 };
                 y += TitleH * S;
@@ -79,7 +79,7 @@ namespace NexusPen
                 {
                     Theme t = T;
                     // de achtergrond van het menu is helemaal dicht: dan kan de scherpe ClearType-tekst van Windows (zoals in Verkenner)
-                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                    g.TextRenderingHint = TextHint;
                     if (hv && e.Click != null) using (SolidBrush b = new SolidBrush(Color.FromArgb(Math.Min(255, t.Hover.A * 5 / 4), t.Hover))) using (GraphicsPath gp = Svg.RoundRect(item.R, 9 * S)) g.FillPath(b, gp);
                     float cs = 17 * S;
                     RectangleF ir = new RectangleF(item.R.X + TextPad * S - 3 * S, item.R.Y + (item.R.Height - cs) / 2, cs, cs);

@@ -153,7 +153,7 @@ namespace NexusPen
         protected override void PaintExtra(Graphics g)
         {
             Theme t = T;
-            using (SolidBrush b = new SolidBrush(t.Chip))
+            using (SolidBrush b = new SolidBrush(ChipFill))
             {
                 using (GraphicsPath gp = Svg.RoundRect(segBox, 10 * S)) g.FillPath(b, gp);
                 if (penBox.Width > 0) using (GraphicsPath gp = Svg.RoundRect(penBox, 10 * S)) g.FillPath(b, gp);
@@ -374,7 +374,7 @@ namespace NexusPen
             grp.Name = L.T("Lijnen en ruitjes groter of kleiner");
             grp.Paint = delegate(Graphics g, Item item, bool hv)
             {
-                using (SolidBrush b = new SolidBrush(T.Chip)) using (GraphicsPath gp = Svg.RoundRect(item.R, 8 * S)) g.FillPath(b, gp);
+                using (SolidBrush b = new SolidBrush(ChipFill)) using (GraphicsPath gp = Svg.RoundRect(item.R, 8 * S)) g.FillPath(b, gp);
             };
             Item zmin = Add(new RectangleF(x + 2 * S, pad + 2 * S, bwz, h - 4 * S), L.T("Lijnen en ruitjes kleiner (meer regels)"), delegate { o.ZoomBoard(-1); Rebuild(); });
             zmin.Name = L.T("Lijnen kleiner");
@@ -623,6 +623,7 @@ namespace NexusPen
     // ------------------------------------------------------------------ Klein logo aan de rand als de balk weggeschoven is
     class Lipje : BarForm
     {
+        protected override bool CanFade { get { return true; } }   // vervagen als je muis weggaat (Uiterlijk)
         Toolbar bar;
         int edge;   // aan welke rand: 0 links, 1 boven, 2 rechts, 3 onder
         bool vert { get { return edge == 0 || edge == 2; } }
@@ -740,6 +741,7 @@ namespace NexusPen
     // ------------------------------------------------------------------ Het logo als alles ingeklapt is
     class LogoTile : BarForm
     {
+        protected override bool CanFade { get { return true; } }   // vervagen als je muis weggaat (Uiterlijk)
         Toolbar bar;
         Point downAt;
         bool pressed;

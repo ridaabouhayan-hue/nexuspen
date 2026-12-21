@@ -340,6 +340,36 @@ namespace NexusPen
                                 Console.WriteLine("Instellingen boven het bord: " + ok);
                                 if (!ok) { Program.SelfTestErrors++; Console.Error.WriteLine("Instellingen komt niet boven het bord"); }
                                 screen("25-instellingen-op-het-bord");
+                                // glas: de werkbalk met elk effect, op een paar dikke gekleurde lijnen (dan zie je het waas)
+                                try
+                                {
+                                    List<Stroke> keepGlass = new List<Stroke>(strokes);
+                                    Rectangle tb = toolbar.Bounds;
+                                    Color[] gcols = { Color.FromArgb(255, 37, 99, 235), Color.FromArgb(255, 255, 128, 0), Color.FromArgb(255, 34, 197, 94), Color.FromArgb(255, 17, 24, 39) };
+                                    for (int gi = 0; gi < 8; gi++)
+                                    {
+                                        Stroke gs = new Stroke(); gs.Tool = Tool.Pen; gs.Color = gcols[gi % gcols.Length]; gs.Width = 18;
+                                        float gx = tb.X - vs.X - 30 + gi * (tb.Width + 60) / 8f;
+                                        gs.Pts.Add(new PointF(gx, tb.Y - vs.Y - 30)); gs.Pts.Add(new PointF(gx + 40, tb.Bottom - vs.Y + 30));
+                                        strokes.Add(gs);
+                                    }
+                                    Rebuild(); RenderFrame();
+                                    Rectangle crop = Rectangle.Inflate(tb, 40, 40);
+                                    for (int gm = 1; gm <= 3; gm++)
+                                    {
+                                        Cfg.GlassMode = gm; ApplySettings();
+                                        for (int wi = 0; wi < 8; wi++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+                                        using (Bitmap gb = new Bitmap(crop.Width, crop.Height))
+                                        {
+                                            using (Graphics gg = Graphics.FromImage(gb)) gg.CopyFromScreen(crop.Location, Point.Empty, crop.Size);
+                                            gb.Save(Path.Combine(shots, "26-glas-" + gm + ".png"), ImageFormat.Png);
+                                        }
+                                    }
+                                    Cfg.GlassMode = 0; ApplySettings();
+                                    strokes.Clear(); strokes.AddRange(keepGlass); StoreActive(); Rebuild();
+                                    Console.WriteLine("Glas: drie voorbeelden gemaakt");
+                                }
+                                catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Glas werkt niet: " + ex.Message); }
                             }
                             break;
                         default:

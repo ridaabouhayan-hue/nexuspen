@@ -504,3 +504,14 @@ Onder de andere dingen leggen | Put under the other things | Placer sous les aut
 Alles kleiner | Everything smaller | Tout plus petit | Todo más pequeño | Tudo menor | Hepsi daha küçük | Всё меньше | الكل أصغر | 全部缩小
 Alles groter | Everything bigger | Tout plus grand | Todo más grande | Tudo maior | Hepsi daha büyük | Всё больше | الكل أكبر | 全部放大
 Alles verwijderen | Delete everything | Tout supprimer | Eliminar todo | Excluir tudo | Hepsini sil | Удалить всё | حذف الكل | 全部删除
+Effect | Effect | Effet | Efecto | Efeito | Efekt | Эффект | التأثير | 效果
+Werkbalk en logo vervagen als je muis weggaat | Toolbar and logo fade when your mouse leaves | La barre et le logo s'estompent quand la souris s'éloigne | La barra y el logo se desvanecen al apartar el ratón | Barra e logótipo desvanecem quando o rato se afasta | Fare uzaklaşınca araç çubuğu ve logo soluklaşır | Панель и логотип бледнеют, когда мышь уходит | يبهت الشريط والشعار عند إبعاد الفأرة | 鼠标移开时工具栏和标志变淡
+Bijna doorzichtig zolang je uitlegt; kom je er met je muis bij, dan staan ze er meteen weer | Almost see-through while you explain; move your mouse near and they are back at once | Presque transparents pendant vos explications ; approchez la souris et ils reviennent aussitôt | Casi transparentes mientras explicas; acerca el ratón y vuelven al instante | Quase transparentes enquanto explica; aproxime o rato e voltam logo | Anlatırken neredeyse saydam; fareyi yaklaştırınca hemen geri gelirler | Почти прозрачны, пока вы объясняете; поднесите мышь, и они сразу вернутся | شبه شفافة أثناء الشرح؛ قرّب الفأرة فتعود فورًا | 讲解时几乎透明；鼠标靠近时立即恢复
+Dicht | Solid | Opaque | Sólido | Sólido | Opak | Сплошной | معتم | 实色
+Mat glas | Frosted glass | Verre dépoli | Vidrio esmerilado | Vidro fosco | Buzlu cam | Матовое стекло | زجاج مصنفر | 磨砂玻璃
+Helder glas | Clear glass | Verre clair | Vidrio claro | Vidro transparente | Şeffaf cam | Прозрачное стекло | زجاج شفاف | 透明玻璃
+Mica | Mica | Mica | Mica | Mica | Mika | Слюда | ميكا | 云母
+Effen, altijd goed leesbaar | Plain, always easy to read | Uni, toujours bien lisible | Liso, siempre legible | Liso, sempre legível | Düz, her zaman okunaklı | Однотонный, всегда хорошо читается | سادة، مقروء دائمًا | 纯色，始终清晰易读
+Wazig glas, rustig | Blurred glass, calm | Verre flou, calme | Vidrio difuminado, tranquilo | Vidro desfocado, calmo | Bulanık cam, sakin | Размытое стекло, спокойно | زجاج ضبابي، هادئ | 模糊玻璃，沉稳
+Bijna doorzichtig, met glans | Almost see-through, with a sheen | Presque transparent, avec un reflet | Casi transparente, con brillo | Quase transparente, com brilho | Neredeyse saydam, parlak | Почти прозрачный, с блеском | شبه شفاف مع لمعة | 几乎透明，带光泽
+Zachte tint, zoals Windows 11 | Soft tint, like Windows 11 | Teinte douce, comme Windows 11 | Tono suave, como Windows 11 | Tom suave, como o Windows 11 | Yumuşak ton, Windows 11 gibi | Мягкий оттенок, как в Windows 11 | لون خفيف مثل Windows 11 | 柔和色调，如 Windows 11

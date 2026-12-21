@@ -12,6 +12,9 @@ namespace NexusPen
     // zodat je ze in Instellingen kunt slepen en met rechtsklik kunt verbergen.
     class Toolbar : BarForm
     {
+        // vervagen als je muis weggaat (Uiterlijk), maar niet met een open venstertje of tijdens groter maken
+        protected override bool CanFade { get { return true; } }
+        protected override bool StayAwake { get { return AnyPopupOpen || sizing; } }
         public const string DefaultLayout = "muis,selecteer|pen,markeer,laser|vormen,tekst,gum|kleur,stempel,focus,loep|undo,bord,timer,foto,afbeelding|opslaan,wis,instellingen,afsluiten,weg";
 
         // alle knoppen die in de balk kunnen; de losse vormen, Krijt en Opnieuw staan standaard in de bak
