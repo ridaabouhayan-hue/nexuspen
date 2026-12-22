@@ -59,17 +59,26 @@ namespace NexusPen
         }
 
         // Bij het starten, voor er iets anders gebeurt. false = niet akkoord: NexusPen start dan niet.
+        public static Settings Started;   // de instellingen waar je akkoord op gaf: daar gaat NexusPen mee verder
+
         public static bool AskConsent()
         {
             Settings s = Settings.Load();
-            if (!NeedsConsent(s)) return true;
+            if (s.LoadFailed || !NeedsConsent(s)) return true;   // er zijn instellingen, maar even op slot: niet vragen en niets overschrijven
+            // net bijgewerkt: dat briefje is maar een half uur geldig, en dit scherm kan lang open staan
+            int updated = Updates.ReadFlag();
             L.Set(s.Language);
-            using (ConsentForm f = new ConsentForm(s))
+            try
             {
-                if (f.ShowDialog() != DialogResult.OK) return false;
-                Accept(s, f.Stats);
-                s.Save();
+                using (ConsentForm f = new ConsentForm(s))
+                {
+                    if (f.ShowDialog() != DialogResult.OK) return false;
+                    Accept(s, f.Stats);
+                    s.Save();      // lukt bewaren niet, dan gelden je keuzes nu wel en vraagt NexusPen het de volgende keer weer
+                    Started = s;
+                }
             }
+            finally { if (updated != 0) try { Updates.WriteFlag(updated == 1 ? Program.Version : "0"); } catch { } }
             return true;
         }
     }
@@ -90,13 +99,23 @@ namespace NexusPen
         public bool Stats;
 
         const float WidePx = 540, Pad = 32;
+        const string Title = "NexusPen (start)";
+
+        // NexusPen nog een keer gestart terwijl dit scherm open staat (misschien achter je browser): naar voren halen
+        public static bool ShowExisting()
+        {
+            IntPtr h = W.FindWindow(null, Title);
+            if (h == IntPtr.Zero) return false;
+            W.SetForegroundWindow(h);
+            return true;
+        }
 
         public ConsentForm(Settings s)
         {
             t = Theme.Get(s);
             again = !string.IsNullOrEmpty(s.TermsAccepted);
             Stats = s.Usage;      // nieuw: uit. Had je NexusPen al, dan zoals je het had
-            Text = "NexusPen";
+            Text = Title;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = true;
@@ -124,6 +143,7 @@ namespace NexusPen
         // op een lege plek vastpakken: het venster verschuiven
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == 0xA3) return;   // dubbelklik op een lege plek: niet het hele scherm vullen
             base.WndProc(ref m);
             if (m.Msg != 0x84 || (int)m.Result != 1) return;   // WM_NCHITTEST, in het venster
             Point p = PointToClient(new Point(unchecked((short)(long)m.LParam), unchecked((short)((long)m.LParam >> 16))));

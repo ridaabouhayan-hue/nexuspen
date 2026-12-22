@@ -103,7 +103,7 @@ namespace NexusPen
         public Overlay()
         {
             Instance = this;
-            Cfg = Settings.Load();
+            Cfg = About.Started ?? Settings.Load();
             L.Set(Cfg.Language);
             Usage.Init(Cfg);
             Shortcuts.Cfg = Cfg;

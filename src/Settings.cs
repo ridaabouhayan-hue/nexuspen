@@ -187,10 +187,13 @@ namespace NexusPen
 
         public static Settings Load() { return Load(FilePath); }
 
+        // Het bestand is er wel, maar was niet te lezen (op slot): dan er deze keer ook niet overheen schrijven
+        public bool LoadFailed { get; private set; }
+
         public static Settings Load(string path)
         {
             Settings s = new Settings();
-            bool isOld = false, hasV2 = false, existed = false, hasLang = false, hasUsageV2 = false, hasUsage = false, hasMaker = false, readOk = false;
+            bool isOld = false, hasV2 = false, existed = false, hasLang = false, hasUsageV2 = false, hasMaker = false, complete = false, readOk = false;
             int known = 0;
             try
             {
@@ -208,8 +211,8 @@ namespace NexusPen
                         if (OldNames.TryGetValue(k, out mapped)) { k = mapped; isOld = true; }
                         if (k == "PaletteV2") hasV2 = true;
                         if (k == "UsageV2") hasUsageV2 = true;
-                        if (k == "Usage") hasUsage = true;
                         if (k == "MakerView" || k == "TermsAccepted") hasMaker = true;
+                        if (k == "UsageCats") complete = true;   // het laatste veld: het bestand is niet afgebroken
                         if (k == "Language" || k == "taal") hasLang = true;
                         System.Reflection.FieldInfo f;
                         if (byName.TryGetValue(k, out f)) { Read(f, v, s); known++; }
@@ -219,16 +222,14 @@ namespace NexusPen
                 }
             }
             catch { }
+            s.LoadFailed = existed && !readOk;
             if (!readOk) existed = false;   // niet te lezen: als een eerste start (taal van Windows, niets bijhouden)
             if (isOld && s.FontName == "") s.FontName = "Andika";
             if (!existed) s.Language = L.WindowsLanguage();   // eerste keer: in de taal van Windows
             else if (!hasLang) s.Language = "nl";             // een heel oud bestand (voor 1.2): toen was alles Nederlands
-            // gebruik bijhouden staat bij een nieuwe installatie uit (vanaf 1.18.0). Wie NexusPen al had houdt wat er stond;
-            // in een heel oud bestand (zonder UsageV2) staat het er nog niet in, en toen was het aan.
-            // Een bestand dat niet te lezen was of halverwege ophoudt telt niet: dan blijft het uit.
-            if (existed && readOk && !hasUsage && !hasUsageV2) s.Usage = true;
+            // (gebruik bijhouden staat uit tenzij het in het bestand aan staat: een afgebroken bestand zet het dus nooit aan)
             // de pagina Gebruik is alleen voor de maker (vanaf 1.19.0): wie NexusPen al had is de maker zelf, klanten zien hem niet
-            if (existed && readOk && !hasMaker) s.MakerView = true;
+            if (existed && readOk && complete && !hasMaker) s.MakerView = true;
             // van 10 naar 16 kleuren: je gekozen kleur blijft dezelfde kleur
             // strepen bijhouden kwam er in 1.3.13 bij: aan, tenzij je eerder zelf al iets had uitgezet
             if (!hasUsageV2) { if (s.UsageCats == 127) s.UsageCats = 255; s.UsageV2 = true; }
@@ -311,6 +312,7 @@ namespace NexusPen
                 foreach (System.Reflection.FieldInfo f in Fields) lines.Add(f.Name + "=" + Write(f.GetValue(this)));
                 // de eigen instellingen met een reservekopie; een export (naar een stick) zonder
                 bool own = string.Equals(Path.GetFullPath(path), Path.GetFullPath(FilePath), StringComparison.OrdinalIgnoreCase);
+                if (LoadFailed && own) { Log.Info("Instellingen niet bewaard: het bestand was bij het starten niet te lezen"); return false; }
                 SafeFile.Write(path, string.Join("\r\n", lines.ToArray()) + "\r\n", own);
                 return File.Exists(path);
             }

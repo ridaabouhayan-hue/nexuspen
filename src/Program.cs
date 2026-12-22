@@ -141,6 +141,7 @@ namespace NexusPen
                 if (!created)
                 {
                     if (Overlay.StartCollapsed) return 0;   // bij het opstarten van Windows: stil, hij draait al
+                    if (ConsentForm.ShowExisting()) return 0;   // het akkoordscherm staat nog open: dat naar voren
                     try { L.Set(Settings.Load().Language); } catch { }   // in jouw taal
                     MessageBox.Show(L.T("NexusPen draait al. Kijk rechtsonder bij de klok."), "NexusPen");
                     return 0;

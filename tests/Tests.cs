@@ -186,8 +186,8 @@ static class Tests {
       Check(!Settings.Load(up).Usage, "Schone installatie: gebruik bijhouden staat uit");
       System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\nUsage=True\r\n"); bool on = Settings.Load(up).Usage;
       System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\nUsage=False\r\n"); bool off = Settings.Load(up).Usage;
-      System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\n"); bool heelOud = Settings.Load(up).Usage;
-      Check(on && !off && heelOud, "Bestaande installatie: je eigen keuze over gebruik blijft");
+      System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\n"); bool leeg = Settings.Load(up).Usage;
+      Check(on && !off && !leeg, "Bestaande installatie: je eigen keuze over gebruik blijft");
       System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\nUsageV2=True\r\nThem");
       Check(!Settings.Load(up).Usage, "Afgebroken instellingenbestand zet gebruik bijhouden niet aan");
       using (var slot = new System.IO.FileStream(up, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
@@ -217,8 +217,13 @@ static class Tests {
       Check(!About.NeedsConsent(a2) && !a2.Usage && !a2.MakerView && a2.TermsAcceptedAt.Length > 15, "Na akkoord niet meer vragen, statistieken uit (" + a2.TermsAcceptedAt + ")");
       a2.TermsAccepted = "0"; a2.Save(ap);
       Check(About.NeedsConsent(Settings.Load(ap)), "Nieuwe voorwaarden: opnieuw vragen");
-      System.IO.File.WriteAllText(ap, "# NexusPen instellingen\r\nLanguage=nl\r\nUsageV2=True\r\nUsage=True\r\n"); var a3 = Settings.Load(ap);
+      System.IO.File.WriteAllText(ap, "# NexusPen instellingen\r\nLanguage=nl\r\nUsageV2=True\r\nUsage=True\r\nUsageCats=255\r\n"); var a3 = Settings.Load(ap);
       Check(About.NeedsConsent(a3) && a3.MakerView && a3.Usage, "Wie NexusPen al had: pagina Gebruik blijft, en een keer akkoord");
+      System.IO.File.WriteAllText(ap, "# NexusPen instellingen\r\nLanguage=nl\r\nUsageV2=True\r\n");
+      Check(!Settings.Load(ap).MakerView, "Afgebroken bestand laat de pagina Gebruik niet zien");
+      using (var slot2 = new System.IO.FileStream(ap, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+        Check(Settings.Load(ap).LoadFailed, "Bestand op slot wordt herkend");
+      Check(!Settings.Load(ap).LoadFailed, "Gewoon bestand is geen fout");
       try { System.IO.File.Delete(ap); System.IO.File.Delete(ap + ".bak"); } catch { }
       bool lic = true; foreach (var li in About.Licenses) { string lt = About.LicenseText(li[2]); if (lt == null || lt.Length < 200) lic = false; }
       Check(lic, "Alle licentieteksten zitten in het programma");

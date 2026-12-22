@@ -65,6 +65,7 @@ namespace NexusPen
                 catch (Exception ex) { Log.Error("Zelftest scherm " + name, ex); }
             };
             string[] pagesToShow = SettingsForm.PageIds;
+            makerBefore = Cfg.MakerView;
             Cfg.MakerView = true;   // ook de pagina Gebruik op de foto (klanten zien die niet: zie 14-over-klant)
             int pageStep = 0;
             t.Interval = 500;
@@ -1300,6 +1301,7 @@ namespace NexusPen
             if (toolbar != null && toolbar.Visible) { Cfg.ToolbarX = toolbar.Left; Cfg.ToolbarY = toolbar.Top; }
         }
 
+        bool makerBefore;
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             Program.Quitting = true;   // de waakhond laat ons rustig afsluiten (bewaren kan op een schoolnetwerk even duren)
@@ -1312,6 +1314,7 @@ namespace NexusPen
             timer.Stop();
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             SyncCfg();
+            if (Program.SelfTest) Cfg.MakerView = makerBefore;
             Cfg.Save();
             SaveNow();
             // "Tekening bewaren: Nooit": dan ook echt niets laten staan (niet bij bijwerken: dan komt je tekening na de update terug)

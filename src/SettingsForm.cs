@@ -2116,7 +2116,7 @@ namespace NexusPen
             });
             Mark(card.Bottom);
             // zeven keer snel op het logo: de pagina Gebruik aan of uit (alleen voor de maker, daarom nergens uitgelegd)
-            items.Add(new Item { R = new RectangleF(card.X + 20 * S, card.Y + 20 * S, 44 * S, 44 * S), Paint = delegate { }, Click = delegate
+            items.Add(new Item { R = new RectangleF(card.X + 20 * S, card.Y + 20 * S, 44 * S, 44 * S), PlainCursor = true, Paint = delegate { }, Click = delegate
             {
                 versionTaps = (DateTime.Now - versionTapAt).TotalSeconds < 1.5 ? versionTaps + 1 : 1; versionTapAt = DateTime.Now;
                 if (versionTaps < 7) return;
@@ -2391,7 +2391,7 @@ namespace NexusPen
                 else if (it != null && it.Tip != null && small && !keyTile) tip.Show(it.Tip, this, (int)it.R.X, (int)(it.R.Bottom + 6 * S), 2500);
                 else tip.Hide(this);
             }
-            Cursor = it != null ? (it.Key != null ? Cursors.Default : Cursors.Hand) : Cursors.Default;   // slepen kan gewoon met de muiswijzer
+            Cursor = it != null ? (it.Key != null || it.PlainCursor ? Cursors.Default : Cursors.Hand) : Cursors.Default;   // slepen kan gewoon met de muiswijzer
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
