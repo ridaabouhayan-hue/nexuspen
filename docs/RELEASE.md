@@ -1,8 +1,13 @@
-NexusPen 1.17.0 for Windows 10 and 11.
+NexusPen 1.18.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.17.0**
+**New in 1.18.0**
+- **Usage is off by default:** a new installation of NexusPen keeps no usage data at all until you turn it on yourself in Settings > Usage. If you already use NexusPen, your own choice stays as it was. While it is off, the page only shows the switch.
+- **Ready for the Microsoft Store:** the Store version never contacts GitHub; new versions arrive through the Store. The normal installer keeps updating with one click, as before.
+- **Settings file briefly locked** (by a virus scanner or OneDrive): NexusPen now waits a moment and tries again, instead of starting with empty settings.
+
+**Also in 1.17.0**
 A full check of NexusPen before it goes on sale, with these fixes:
 - **Recordings are safe:** a recording is now written in small pieces. If the computer crashes or the power goes out, everything up to that moment still plays. When the disk is almost full, the recording stops neatly and is saved. The sound no longer runs slightly behind the picture, and the pen no longer stutters while recording with the board open.
 - **Your settings and drawing survive a power cut:** NexusPen now keeps a spare copy of the previous version. If a file is empty or broken after a power cut, the spare copy is used. Before, a power cut could empty the settings file (and switch NexusPen to Dutch).

@@ -11,6 +11,9 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.18.0", "22 December 2026",
+                I("instellingen", "Usage: a new installation keeps nothing until you turn it on; your own choice stays"),
+                I("download", "Ready for the Microsoft Store: that version gets its updates from the Store")),
             V("1.17.0", "22 December 2026",
                 I("opnemen", "Recordings stay playable after a crash or power cut, and stop neatly when the disk is almost full"),
                 I("opslaan", "Settings and drawings survive a power cut; Keep drawing: Never really leaves nothing behind"),
