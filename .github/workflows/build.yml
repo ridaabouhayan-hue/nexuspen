@@ -37,6 +37,11 @@ jobs:
           Get-Content "out\zelftest-fouten.txt" -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { throw "Zelftest mislukt met code $($p.ExitCode)" }
 
+      - name: Eerste start van een klant (akkoordscherm)
+        shell: pwsh
+        timeout-minutes: 4
+        run: .\tests\eerste-start.ps1 -Exe "out\NexusPen.exe"
+
       - name: Versie bepalen
         id: versie
         shell: pwsh
