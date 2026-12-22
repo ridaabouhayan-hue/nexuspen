@@ -29,4 +29,5 @@ NexusPen is een lichtgewicht tekenprogramma over je scherm (vervanger van Epic P
 - Na elke versie: een aparte code-review (veiligheid, stabiliteit, snelheid) voordat Rida hem krijgt.
 
 ## Gebruik
+- De pagina Gebruik in Instellingen is alleen voor Rida (`MakerView`); klanten zien hem niet.
 - Gebruiksgegevens alleen lokaal (`%APPDATA%\NexusPen\gebruik`). Nooit inhoud van het scherm of wat er geschreven wordt. Er gaat niets naar internet, behalve de optionele check op een nieuwe versie.

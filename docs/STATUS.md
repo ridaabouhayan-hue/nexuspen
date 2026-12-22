@@ -7,18 +7,19 @@ De spec staat in `docs/SPEC-verkoopversie.md`.
 
 ## Bouwen (Claude Code)
 
-Stap 1 (review) en stap 2 (spec punt 3 en 4) zijn klaar. Hierna: spec punt 2 en 5.
+Stap 1 (review), stap 2 (spec punt 3 en 4) en stap 3 (spec punt 2 en 5) zijn klaar. Hierna: spec punt 1, het Pro-slot.
 
 - [x] 22-12-2026: Code review afronden en de ernstige punten herstellen (versie 1.17.0)
   - [x] 21-12-2026: review van het hele programma gedaan, 6 ernstige, 10 middel en 13 kleine punten, plus 3 beslissingen voor Rida. Zie `docs/REVIEW-verkoopversie.md`
   - [x] 22-12-2026: beslissingen B1 tot B3 van Rida (zijn voorstellen akkoord)
   - [x] 22-12-2026: hersteld: alle ernstige, middel en kleine punten behalve K11 (alleen snelheid, uitgesteld)
 - [x] 22-12-2026 (versie 1.18.0): Spec punt 3: gebruiksstatistieken standaard uit, echt anoniem
-  - [ ] Het vinkje op het akkoordscherm komt bij punt 2. Er wordt niets verstuurd, dus er is nog geen installatienummer
+  - [x] 22-12-2026: het vinkje staat op het akkoordscherm (uit). Er wordt niets verstuurd, dus er is nog geen installatienummer
+  - [x] 22-12-2026: keuze van Rida: de pagina Gebruik is alleen voor hem. Klanten zien hem niet; zij hebben een schakelaar bij Over NexusPen (uitzetten wist ook wat er bewaard was)
 - [x] 22-12-2026 (versie 1.18.0): Spec punt 4: updates via de Store (GitHub-controle uit in de Store-versie)
   - [ ] Nog nakijken in het echte Store-pakket (punt 7), ook na een herstart door NexusPen zelf
-- [ ] Spec punt 2: akkoordscherm bij de eerste start
-- [ ] Spec punt 5: scherm Over met licenties
+- [x] 22-12-2026 (versie 1.19.0): Spec punt 2: akkoordscherm bij de eerste start
+- [x] 22-12-2026 (versie 1.19.0): Spec punt 5: scherm Over met licenties
 - [ ] Spec punt 1: Pro-slot met proef van 14 dagen (add-on `nexuspen_pro`)
 - [ ] Spec punt 6: knop Probleem melden
 - [ ] Spec punt 7: MSIX-pakket (eerst testcertificaat, later de identiteit uit Partner Center)
@@ -36,7 +37,8 @@ Stap 1 (review) en stap 2 (spec punt 3 en 4) zijn klaar. Hierna: spec punt 2 en 
 - [ ] Pakketidentiteit (Identity Name, Publisher CN) en Store ID van de add-on uit Partner Center hier invullen
 - [ ] Verzekering voor softwareontwikkeling bij Insify (concept-mail staat klaar in Gmail)
 - [ ] Btw-vraag aan Anton (concept-mail staat klaar in Gmail)
-- [ ] Pagina's nexusoflanguage.com/nexuspen, /terms en /privacy live in Lovable (moeten er zijn voor het indienen)
+- [ ] Tekst van het akkoordscherm naast de echte voorwaarden en privacyverklaring leggen. Er staat: "Wat je tekent, typt en opneemt blijft op je eigen computer" en "Je gebruik wordt niet bijgehouden, tenzij je dat zelf aanzet". Veranderen de voorwaarden na de lancering, dan moet Claude Code `TermsVersion` in `src/Akkoord.cs` ophogen
+- [ ] (22-12-2026 nagekeken: deze drie geven nog "niet gevonden") Pagina's nexusoflanguage.com/nexuspen, /terms en /privacy live in Lovable (moeten er zijn voor het indienen)
 - [ ] Landingspagina en design system via Stitch (prompts in OneDrive NexusPen/04 Verkoop en marketing)
 - [ ] Store-pagina invullen en NexusPen indienen
 

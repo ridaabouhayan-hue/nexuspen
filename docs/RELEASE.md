@@ -1,8 +1,13 @@
-NexusPen 1.18.0 for Windows 10 and 11.
+NexusPen 1.19.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.18.0**
+**New in 1.19.0**
+- **Welcome screen:** at the first start NexusPen shows the license terms and the privacy statement and asks you to agree. The switch for anonymous usage statistics is off unless you turn it on. You see this screen once, and again only when the terms change. If you already use NexusPen, you see it once after this update.
+- **About NexusPen:** a new page in Settings with the version, the help address, the terms, the privacy statement and all license texts (icons, fonts and timer sounds). The texts are inside the program, so they also open without internet.
+- **Settings file locked at the start:** NexusPen no longer writes over a settings file it could not read.
+
+**Also in 1.18.0**
 - **Usage is off by default:** a new installation of NexusPen keeps no usage data at all until you turn it on yourself in Settings > Usage. If you already use NexusPen, your own choice stays as it was. While it is off, the page only shows the switch.
 - **Ready for the Microsoft Store:** the Store version never contacts GitHub; new versions arrive through the Store. The normal installer keeps updating with one click, as before.
 - **Settings file briefly locked** (by a virus scanner or OneDrive): NexusPen now waits a moment and tries again, instead of starting with empty settings.
