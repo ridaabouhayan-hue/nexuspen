@@ -362,6 +362,7 @@ namespace NexusPen
         [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
         [DllImport("user32.dll")] static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
         [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr hWnd);
         [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr hWnd);
 
