@@ -84,8 +84,12 @@ namespace NexusPen
 
         static void Log2(string msg, Exception ex) { NexusPen.Log.Error(msg, ex); }
 
+        // Bijhouden net aangezet: de tijd van daarvoor telt niet mee
+        public static void TurnedOn() { toolSince = DateTime.Now; }
+
         public static void Clear()
         {
+            lastSummary = null;   // het overzicht meteen leeg
             lock (gate) buffer.Clear();
             try { if (Directory.Exists(Dir)) foreach (string f in Directory.GetFiles(Dir, "*.log")) File.Delete(f); }
             catch (Exception ex) { Log2("Gebruik wissen mislukt", ex); }

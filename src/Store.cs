@@ -56,7 +56,13 @@ namespace NexusPen
         public static string[] ReadLines(string path)
         {
             if (!File.Exists(path)) return new string[0];
-            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            string[] lines = null;
+            for (int i = 0; lines == null; i++)
+            {
+                // even op slot (een virusscanner of OneDrive): een paar keer opnieuw proberen
+                try { lines = File.ReadAllLines(path, Encoding.UTF8); }
+                catch (IOException) { if (i >= 5) throw; Thread.Sleep(100); }
+            }
             if (!Broken(lines)) return lines;
             string bak = path + ".bak";
             if (File.Exists(bak))

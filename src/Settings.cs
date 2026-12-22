@@ -187,7 +187,7 @@ namespace NexusPen
         public static Settings Load(string path)
         {
             Settings s = new Settings();
-            bool isOld = false, hasV2 = false, existed = false, hasLang = false, hasUsageV2 = false, hasUsage = false;
+            bool isOld = false, hasV2 = false, existed = false, hasLang = false, hasUsageV2 = false, hasUsage = false, readOk = false;
             int known = 0;
             try
             {
@@ -210,16 +210,19 @@ namespace NexusPen
                         System.Reflection.FieldInfo f;
                         if (byName.TryGetValue(k, out f)) { Read(f, v, s); known++; }
                     }
+                    readOk = true;
                     if (known == 0) existed = false;   // leeg of onleesbaar (en geen reservekopie): als een eerste start, in de taal van Windows
                 }
             }
             catch { }
+            if (!readOk) existed = false;   // niet te lezen: als een eerste start (taal van Windows, niets bijhouden)
             if (isOld && s.FontName == "") s.FontName = "Andika";
             if (!existed) s.Language = L.WindowsLanguage();   // eerste keer: in de taal van Windows
             else if (!hasLang) s.Language = "nl";             // een heel oud bestand (voor 1.2): toen was alles Nederlands
             // gebruik bijhouden staat bij een nieuwe installatie uit (vanaf 1.18.0). Wie NexusPen al had houdt wat er stond;
-            // in een heel oud bestand staat het er nog niet in, en toen was het aan.
-            if (existed && !hasUsage) s.Usage = true;
+            // in een heel oud bestand (zonder UsageV2) staat het er nog niet in, en toen was het aan.
+            // Een bestand dat niet te lezen was of halverwege ophoudt telt niet: dan blijft het uit.
+            if (existed && readOk && !hasUsage && !hasUsageV2) s.Usage = true;
             // van 10 naar 16 kleuren: je gekozen kleur blijft dezelfde kleur
             // strepen bijhouden kwam er in 1.3.13 bij: aan, tenzij je eerder zelf al iets had uitgezet
             if (!hasUsageV2) { if (s.UsageCats == 127) s.UsageCats = 255; s.UsageV2 = true; }

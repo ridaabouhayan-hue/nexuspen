@@ -1296,7 +1296,7 @@ namespace NexusPen
             Usage.Log("stop", "", "");
             Usage.Flush();
             try { File.Delete(StrokeStore.LockPath); } catch { }
-            Perf.LogSummary();
+            if (Cfg.Usage || Program.SelfTest) Perf.LogSummary();   // ook tellingen in de foutlog alleen als je bijhouden aan hebt
             Log.Info("Netjes afgesloten");
             FreeBuffers();
             base.OnFormClosed(e);

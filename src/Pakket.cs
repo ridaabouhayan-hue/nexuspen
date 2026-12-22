@@ -22,7 +22,9 @@ namespace NexusPen
             {
                 int len = 0;
                 int r = GetCurrentPackageFullName(ref len, IntPtr.Zero);
-                return r == 122 || r == 0;   // 122: er is een naam (maar geen ruimte om hem in te zetten); 15700: geen pakket
+                if (r == 122 || r == 0) return true;   // 122: er is een naam (maar geen ruimte om hem in te zetten); 15700: geen pakket
+                // opnieuw gestart door NexusPen zelf: misschien zonder die naam, maar wel vanuit de map van de Store
+                return System.Reflection.Assembly.GetExecutingAssembly().Location.IndexOf("\\WindowsApps\\", StringComparison.OrdinalIgnoreCase) >= 0;
             }
             catch { return false; }          // heel oud Windows: dat kent geen pakketten
         }

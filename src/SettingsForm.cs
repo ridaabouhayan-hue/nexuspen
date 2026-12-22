@@ -1817,7 +1817,7 @@ namespace NexusPen
             float colW = overview ? contentW * 0.52f : contentW;
             float y = Heading(contentTop, L.T("Gebruik"), L.T("Alleen op deze pc."));
             float keepW = contentW; contentW = colW;
-            y = Toggle(y, L.T("Gebruik bijhouden"), L.T("Er gaat niets naar internet"), delegate { return c.Usage; }, delegate(bool v) { c.Usage = v; Changed(); BuildItems(); Invalidate(); });
+            y = Toggle(y, L.T("Gebruik bijhouden"), L.T("Er gaat niets naar internet"), delegate { return c.Usage; }, delegate(bool v) { if (v) Usage.TurnedOn(); c.Usage = v; Changed(); BuildItems(); Invalidate(); });
             string[] names = { "Klikken op knoppen", "Gereedschap en tijd", "Kleuren en dikte", "Menu's en instellingen", "Twijfel en fouten", "Lessen", "Scherm en snelheid", "Strepen (alleen getallen, geen inhoud)" }; // vertaal
             for (int i = 0; i < names.Length && c.Usage; i++)
             {

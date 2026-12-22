@@ -188,6 +188,10 @@ static class Tests {
       System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\nUsage=False\r\n"); bool off = Settings.Load(up).Usage;
       System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\n"); bool heelOud = Settings.Load(up).Usage;
       Check(on && !off && heelOud, "Bestaande installatie: je eigen keuze over gebruik blijft");
+      System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\nUsageV2=True\r\nThem");
+      Check(!Settings.Load(up).Usage, "Afgebroken instellingenbestand zet gebruik bijhouden niet aan");
+      using (var slot = new System.IO.FileStream(up, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+        Check(!Settings.Load(up).Usage, "Instellingenbestand op slot zet gebruik bijhouden niet aan");
       try { System.IO.File.Delete(up); } catch { }
     }
 
