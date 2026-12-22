@@ -38,6 +38,9 @@ Stap 1 (review) en stap 2 (spec punt 3 en 4) zijn klaar. Hierna: spec punt 2 en 
 - [ ] Btw-vraag aan Anton (concept-mail staat klaar in Gmail)
 - [ ] Pagina's nexusoflanguage.com/nexuspen, /terms en /privacy live in Lovable (moeten er zijn voor het indienen)
 - [ ] Landingspagina en design system via Stitch (prompts in OneDrive NexusPen/04 Verkoop en marketing)
+  - 21-12-2026 (Claude Code): ontwerp staat in Stitch (project "NexusPen Landing Page Prompts"), met terms en privacy in het project "NexusPen website: terms and privacy". Kopieen in OneDrive NexusPen/04 Verkoop en marketing.
+  - 21-12-2026 (Claude Code): alle beelden en filmpjes komen uit de echte app, gemaakt op GitHub met `NexusPen.exe --reclame docs/marketing/slides` (filmpjes in OneDrive NexusPen/03 Beelden en video/Website-filmpjes).
+  - Nog nodig van Rida: Store-link, btw-nummer en adres in de voettekst, en een keuze over de tekst over terugbetalen in de License Terms (de Store regelt terugbetalen, niet wij).
 - [ ] Store-pagina invullen en NexusPen indienen
 
 ## Gegevens uit Partner Center (invullen zodra bekend)
