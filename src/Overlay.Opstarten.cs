@@ -88,7 +88,7 @@ namespace NexusPen
             else if (restoredSaved)
                 tray.ShowBalloonTip(4000, "NexusPen", L.T("Je opgeslagen tekening staat er weer. Liever leeg beginnen? Klik op de prullenbak en daarna op Opslaan."), ToolTipIcon.Info);
 
-            if (Cfg.UpdateCheck && !Program.SelfTest)
+            if (Cfg.UpdateCheck && !Program.SelfTest && !StorePackage.Active)   // uit de Microsoft Store: die werkt zelf bij
                 Updates.CheckLater(20000, delegate(Updates.Info info)
                 {
                     try { BeginInvoke((Action)delegate { UpdateFound(info, false); }); } catch { }

@@ -180,6 +180,30 @@ static class Tests {
       && nb.OutlineWidth == 2 && nb.OutlineColor == 1 && Math.Abs(nb.TextSize - 48) < 0.01 && nb.Chalk && nb.Fade && nb.BarLayout == "pen,gum" && nb.UsageCats == 5 && !nb.ShowInTaskbar, "Taal, sneltoetsen, stempels, bord en tekst blijven bewaard");
     var dflt = new Settings(); Check(dflt.FontName == "Andika" && dflt.TextOutline && Math.Abs(dflt.TextSize - 36) < 0.01 && dflt.KeepDrawing == 1 && dflt.ShortcutMode == 0, "Standaard: Andika, rand aan, grootte 36, bewaren na Opslaan, Ctrl+Shift");
 
+    // Gebruik bijhouden: uit bij een schone installatie, wie NexusPen al had houdt zijn keuze
+    {
+      string up = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_gebruik_" + Guid.NewGuid().ToString("N") + ".ini");
+      Check(!Settings.Load(up).Usage, "Schone installatie: gebruik bijhouden staat uit");
+      System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\nUsage=True\r\n"); bool on = Settings.Load(up).Usage;
+      System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\nUsage=False\r\n"); bool off = Settings.Load(up).Usage;
+      System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\n"); bool heelOud = Settings.Load(up).Usage;
+      Check(on && !off && heelOud, "Bestaande installatie: je eigen keuze over gebruik blijft");
+      try { System.IO.File.Delete(up); } catch { }
+    }
+
+    // De versie uit de Microsoft Store kijkt nooit op GitHub
+    {
+      bool called = false; string got = "x";
+      Check(!StorePackage.Active, "Gewone versie: geen pakket van de Store");
+      StorePackage.ForTest = true;
+      try {
+        Check(!Updates.CheckLater(0, delegate(Updates.Info i) { called = true; }, delegate { called = true; }, delegate { called = true; }) && !called, "Store-versie: geen vraag aan GitHub");
+        Updates.Info si = new Updates.Info(); si.Version = "9.9.9"; si.Sha256 = new string('0', 64); si.SetupUrl = "https://github.com/x";
+        Updates.Download(si, delegate(string f) { got = f; });
+        Check(got == null, "Store-versie: geen installer ophalen");
+      } finally { StorePackage.ForTest = false; }
+    }
+
     // 11. Stempels
     bool stOk = true;
     using (var sb = new Bitmap(200, 200, PixelFormat.Format32bppArgb)) using (var sg = Graphics.FromImage(sb)) {

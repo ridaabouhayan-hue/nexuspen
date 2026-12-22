@@ -627,6 +627,15 @@ namespace NexusPen
                                     int keepTheme = Cfg.ThemeIndex; Cfg.ThemeIndex = 1; ApplySettings(); settingsForm.Rebuild(); settingsForm.ShowPage("Uiterlijk"); settingsForm.Refresh(); snap(settingsForm, "11-licht-uiterlijk");
                                     Cfg.ThemeIndex = keepTheme; ApplySettings();
                                     settingsForm.ShowPage("Knoppen"); settingsForm.ScrollToEnd(); settingsForm.Refresh(); snap(settingsForm, "11-knoppen-gescrold");
+                                    // zoals het in de Microsoft Store eruitziet: Bijwerken zonder GitHub
+                                    StorePackage.ForTest = true;
+                                    settingsForm.ShowPage("Bijwerken"); settingsForm.Refresh(); snap(settingsForm, "14-store-bijwerken");
+                                    StorePackage.ForTest = false;
+                                    // Gebruik: uit (een schone installatie) en aan
+                                    bool keepUse = Cfg.Usage;
+                                    Console.WriteLine("Gebruik bij een schone start: " + (Cfg.Usage ? "aan" : "uit") + ", bewaard " + Usage.HasData + ", pakket " + StorePackage.Active);
+                                    Cfg.Usage = true; settingsForm.ShowPage("Gebruik"); settingsForm.Refresh(); snap(settingsForm, "14-gebruik-aan");
+                                    Cfg.Usage = keepUse;
                                     // de kleinste maat: elke pagina moet nog netjes passen, en de lijst links moet tot onderaan te scrollen zijn
                                     Size keepSize = settingsForm.ClientSize;
                                     for (int pi = 0; pi < pagesToShow.Length; pi++)

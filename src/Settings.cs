@@ -112,7 +112,7 @@ namespace NexusPen
         public string ShortcutOverrides = "";   // actie=combinatie;actie=combinatie
         // gebruik
         public bool ShowTips = false;           // uitleg tonen als je met de muis over een knop gaat
-        public bool Usage = true;
+        public bool Usage;                      // gebruik bijhouden (alleen op deze pc): uit, tot je het zelf aanzet
         public int UsageCats = 255;
 
         public const float MaxWidth = 68;
@@ -187,7 +187,7 @@ namespace NexusPen
         public static Settings Load(string path)
         {
             Settings s = new Settings();
-            bool isOld = false, hasV2 = false, existed = false, hasLang = false, hasUsageV2 = false;
+            bool isOld = false, hasV2 = false, existed = false, hasLang = false, hasUsageV2 = false, hasUsage = false;
             int known = 0;
             try
             {
@@ -205,6 +205,7 @@ namespace NexusPen
                         if (OldNames.TryGetValue(k, out mapped)) { k = mapped; isOld = true; }
                         if (k == "PaletteV2") hasV2 = true;
                         if (k == "UsageV2") hasUsageV2 = true;
+                        if (k == "Usage") hasUsage = true;
                         if (k == "Language" || k == "taal") hasLang = true;
                         System.Reflection.FieldInfo f;
                         if (byName.TryGetValue(k, out f)) { Read(f, v, s); known++; }
@@ -216,6 +217,9 @@ namespace NexusPen
             if (isOld && s.FontName == "") s.FontName = "Andika";
             if (!existed) s.Language = L.WindowsLanguage();   // eerste keer: in de taal van Windows
             else if (!hasLang) s.Language = "nl";             // een heel oud bestand (voor 1.2): toen was alles Nederlands
+            // gebruik bijhouden staat bij een nieuwe installatie uit (vanaf 1.18.0). Wie NexusPen al had houdt wat er stond;
+            // in een heel oud bestand staat het er nog niet in, en toen was het aan.
+            if (existed && !hasUsage) s.Usage = true;
             // van 10 naar 16 kleuren: je gekozen kleur blijft dezelfde kleur
             // strepen bijhouden kwam er in 1.3.13 bij: aan, tenzij je eerder zelf al iets had uitgezet
             if (!hasUsageV2) { if (s.UsageCats == 127) s.UsageCats = 255; s.UsageV2 = true; }

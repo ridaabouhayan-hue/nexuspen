@@ -91,6 +91,9 @@ namespace NexusPen
             catch (Exception ex) { Log2("Gebruik wissen mislukt", ex); }
         }
 
+        // Is er iets bijgehouden? (dan kun je het bekijken en wissen, ook als bijhouden nu uit staat)
+        public static bool HasData { get { try { return Directory.Exists(Dir) && Directory.GetFiles(Dir, "*.log").Length > 0; } catch { return false; } } }
+
         // ---- overzicht
         public class Summary
         {

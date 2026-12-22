@@ -1811,19 +1811,22 @@ namespace NexusPen
         void BuildUsage()
         {
             Settings c = Cfg;
-            summary = Usage.Make(7);
-            float colW = contentW * 0.52f;
+            // staat bijhouden uit en is er niets bewaard: dan alleen de schakelaar (geen lijst en geen leeg overzicht)
+            bool overview = c.Usage || Usage.HasData;
+            if (overview) summary = Usage.Make(7);
+            float colW = overview ? contentW * 0.52f : contentW;
             float y = Heading(contentTop, L.T("Gebruik"), L.T("Alleen op deze pc."));
             float keepW = contentW; contentW = colW;
-            y = Toggle(y, L.T("Gebruik bijhouden"), L.T("Er gaat niets naar internet"), delegate { return c.Usage; }, delegate(bool v) { c.Usage = v; });
+            y = Toggle(y, L.T("Gebruik bijhouden"), L.T("Er gaat niets naar internet"), delegate { return c.Usage; }, delegate(bool v) { c.Usage = v; Changed(); BuildItems(); Invalidate(); });
             string[] names = { "Klikken op knoppen", "Gereedschap en tijd", "Kleuren en dikte", "Menu's en instellingen", "Twijfel en fouten", "Lessen", "Scherm en snelheid", "Strepen (alleen getallen, geen inhoud)" }; // vertaal
-            for (int i = 0; i < names.Length; i++)
+            for (int i = 0; i < names.Length && c.Usage; i++)
             {
                 int bit = Usage.Categories[i];
-                y = Toggle(y, L.T(names[i]), null, delegate { return (c.UsageCats & bit) != 0 && c.Usage; }, delegate(bool v) { if (v) c.UsageCats |= bit; else c.UsageCats &= ~bit; });
+                y = Toggle(y, L.T(names[i]), null, delegate { return (c.UsageCats & bit) != 0; }, delegate(bool v) { if (v) c.UsageCats |= bit; else c.UsageCats &= ~bit; });
             }
             y = Para(y + 8 * S, L.T("Nooit: wat je schrijft of tekent, wat er op je scherm staat, namen of bestanden."), 40 * S);
             contentW = keepW;
+            if (!overview) return;
             float rx = contentX + colW + 24 * S, rw = contentW - colW - 24 * S, ry = contentTop + 70 * S;
             Usage.Summary sm = summary;
             Later(delegate(Graphics g)
@@ -1937,17 +1940,19 @@ namespace NexusPen
         {
             Settings c = Cfg;
             float y = Heading(contentTop, L.T("Bijwerken"), null);
+            bool store = StorePackage.Active;   // uit de Microsoft Store: die zorgt voor nieuwe versies
             Updates.Info pu = ov.PendingUpdate;
             float cardH = 96 * S;
             RectangleF card = new RectangleF(contentX, y, contentW, cardH);
             string title, sub, icon; bool good = false, warn = false;
-            if (pu != null) { title = L.F("Versie {0} staat klaar", pu.Version); sub = L.T("Je tekening en instellingen blijven staan. NexusPen start daarna vanzelf weer."); icon = "download"; }
+            if (store) { title = "NexusPen " + Program.Version; sub = L.T("Nieuwe versies komen vanzelf via de Microsoft Store."); icon = "vink"; good = true; }
+            else if (pu != null) { title = L.F("Versie {0} staat klaar", pu.Version); sub = L.T("Je tekening en instellingen blijven staan. NexusPen start daarna vanzelf weer."); icon = "download"; }
             else if (updState == 1) { title = L.T("Even kijken..."); sub = L.T("NexusPen vraagt GitHub of er een nieuwe versie is."); icon = "terugzetten"; }
             else if (updState == 2) { title = L.T("Je hebt de nieuwste versie"); sub = L.F("NexusPen {0}, gekeken om {1}", Program.Version, updCheckedAt.ToString("HH:mm")); icon = "vink"; good = true; }
             else if (updState == 3) { title = L.T("Kijken lukte niet"); sub = L.T("Geen internet? Probeer het straks nog eens."); icon = "info"; warn = true; }
             else { title = "NexusPen " + Program.Version; sub = L.T("Kijk of er een nieuwe versie is."); icon = "info"; }
             bool busy = ov.Updating;
-            string bl = busy ? L.T("Bezig...") : pu != null ? L.T("Nu bijwerken") : L.T("Nu kijken");
+            string bl = store ? L.T("Store openen") : busy ? L.T("Bezig...") : pu != null ? L.T("Nu bijwerken") : L.T("Nu kijken");
             float bw = Measure(bl, 13, true) + 50 * S;
             float bwCard = bw;
             Later(delegate(Graphics g)
@@ -1967,6 +1972,7 @@ namespace NexusPen
             // knop rechts in de kaart
             Item b0 = Add(new RectangleF(card.Right - bw - 20 * S, card.Y + (cardH - 38 * S) / 2, bw, 38 * S), null, delegate
             {
+                if (store) { StorePackage.OpenUpdates(); return; }
                 if (ov.Updating) return;
                 if (ov.PendingUpdate != null) { ov.InstallUpdate(); BuildItems(); Invalidate(); }
                 else if (updState != 1) CheckNow();
@@ -1976,7 +1982,7 @@ namespace NexusPen
                 bool primary = ov.PendingUpdate != null;
                 RoundFill(g, it.R, primary ? t.Accent : h ? Raised : Field, 9);
                 if (primary && h) RoundFill(g, it.R, Color.FromArgb(30, 255, 255, 255), 9);
-                Icons.Draw(g, primary ? "download" : "terugzetten", new RectangleF(it.R.X + 12 * S, it.R.Y, 18 * S, it.R.Height), 16 * S, primary ? t.OnAccent : t.Icon, 2f);
+                Icons.Draw(g, primary ? "download" : store ? "mapopen" : "terugzetten", new RectangleF(it.R.X + 12 * S, it.R.Y, 18 * S, it.R.Height), 16 * S, primary ? t.OnAccent : t.Icon, 2f);
                 Txt(g, bl, new RectangleF(it.R.X + 36 * S, it.R.Y, it.R.Width - 44 * S, it.R.Height), primary ? t.OnAccent : t.Text, 13, true, StringAlignment.Near, false);
             });
             y += cardH + 16 * S;
@@ -1987,7 +1993,7 @@ namespace NexusPen
                 Button(contentX, y, L.F("Wat is er nieuw in {0}?", pu.Version), "info", delegate { try { Process.Start(url); } catch (Exception ex) { Log.Error("Downloadpagina openen", ex); } }, false);
                 y += 50 * S;
             }
-            y = Toggle(y, L.T("Melding als er een nieuwe versie is"), L.T("Er gaat niets van jou mee."), delegate { return c.UpdateCheck; }, delegate(bool v) { c.UpdateCheck = v; });
+            if (!store) y = Toggle(y, L.T("Melding als er een nieuwe versie is"), L.T("Er gaat niets van jou mee."), delegate { return c.UpdateCheck; }, delegate(bool v) { c.UpdateCheck = v; });
             // wat is er nieuw: per versie een paar regels met een icoontje (zit in NexusPen zelf)
             y = Section(y, L.T("Wat is er nieuw"));
             foreach (Changelog.Version v0 in Changelog.All)
