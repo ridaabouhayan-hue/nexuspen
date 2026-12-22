@@ -101,6 +101,9 @@ namespace NexusPen
         // stempels en bord
         public int StampKind = 0, StampSize = 1, StampNext = 1, BoardBg = 0;
         // algemeen
+        // akkoord met de voorwaarden (het akkoordscherm): welke versie en wanneer. Leeg = nog niet
+        public string TermsAccepted = "", TermsAcceptedAt = "";
+        public bool MakerView;                  // de pagina Gebruik in Instellingen: alleen voor de maker (zeven keer klikken op de versie bij Over NexusPen)
         public string Language = "en";   // nieuwe installatie: de taal van Windows (zie Load), anders Engels
         public bool ShowInTaskbar = true, UpdateCheck = true;   // ShowInTaskbar: oud, niet meer gebruikt
         public bool InTaakbalk = false;         // als programma in de taakbalk; standaard alleen het icoon bij de klok
@@ -187,7 +190,7 @@ namespace NexusPen
         public static Settings Load(string path)
         {
             Settings s = new Settings();
-            bool isOld = false, hasV2 = false, existed = false, hasLang = false, hasUsageV2 = false, hasUsage = false, readOk = false;
+            bool isOld = false, hasV2 = false, existed = false, hasLang = false, hasUsageV2 = false, hasUsage = false, hasMaker = false, readOk = false;
             int known = 0;
             try
             {
@@ -206,6 +209,7 @@ namespace NexusPen
                         if (k == "PaletteV2") hasV2 = true;
                         if (k == "UsageV2") hasUsageV2 = true;
                         if (k == "Usage") hasUsage = true;
+                        if (k == "MakerView" || k == "TermsAccepted") hasMaker = true;
                         if (k == "Language" || k == "taal") hasLang = true;
                         System.Reflection.FieldInfo f;
                         if (byName.TryGetValue(k, out f)) { Read(f, v, s); known++; }
@@ -223,6 +227,8 @@ namespace NexusPen
             // in een heel oud bestand (zonder UsageV2) staat het er nog niet in, en toen was het aan.
             // Een bestand dat niet te lezen was of halverwege ophoudt telt niet: dan blijft het uit.
             if (existed && readOk && !hasUsage && !hasUsageV2) s.Usage = true;
+            // de pagina Gebruik is alleen voor de maker (vanaf 1.19.0): wie NexusPen al had is de maker zelf, klanten zien hem niet
+            if (existed && readOk && !hasMaker) s.MakerView = true;
             // van 10 naar 16 kleuren: je gekozen kleur blijft dezelfde kleur
             // strepen bijhouden kwam er in 1.3.13 bij: aan, tenzij je eerder zelf al iets had uitgezet
             if (!hasUsageV2) { if (s.UsageCats == 127) s.UsageCats = 255; s.UsageV2 = true; }

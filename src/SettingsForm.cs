@@ -14,10 +14,12 @@ namespace NexusPen
     // ------------------------------------------------------------------ Instellingen (eigen tekenwerk, volgt het thema, alle teksten vertaald)
     class SettingsForm : Form
     {
-        public static readonly string[] PageIds = { "Algemeen", "Taal", "Uiterlijk", "Werkbalk", "Pen", "Tekst", "Stempels", "Bord", "Timer", "Sneltoetsen", "Opslaan", "Opnemen", "Schermdelen", "Gebruik", "Knoppen", "Bijwerken", "Hulp" };
-        static readonly string[] PageNames = { "Algemeen", "Taal", "Uiterlijk", "Werkbalk", "Pen en kleuren", "Tekst", "Stempels", "Bord en achtergrond", "Timer", "Sneltoetsen", "Opslaan", "Opnemen", "Schermdelen", "Gebruik", "Wat doet elke knop", "Bijwerken", "Hulp en foutlog" }; // vertaal
-        static readonly string[] PageIcons = { "huis", "taal", "kleuren", "rechthoek", "pen", "tekst", "stempel", "bord", "timer", "toetsen", "opslaan", "opnemen", "schermdelen", "grafiek", "muis", "download", "info" };
+        public static readonly string[] PageIds = { "Algemeen", "Taal", "Uiterlijk", "Werkbalk", "Pen", "Tekst", "Stempels", "Bord", "Timer", "Sneltoetsen", "Opslaan", "Opnemen", "Schermdelen", "Gebruik", "Knoppen", "Bijwerken", "Hulp", "Over" };
+        static readonly string[] PageNames = { "Algemeen", "Taal", "Uiterlijk", "Werkbalk", "Pen en kleuren", "Tekst", "Stempels", "Bord en achtergrond", "Timer", "Sneltoetsen", "Opslaan", "Opnemen", "Schermdelen", "Gebruik", "Wat doet elke knop", "Bijwerken", "Hulp en foutlog", "Over NexusPen" }; // vertaal
+        static readonly string[] PageIcons = { "huis", "taal", "kleuren", "rechthoek", "pen", "tekst", "stempel", "bord", "timer", "toetsen", "opslaan", "opnemen", "schermdelen", "grafiek", "muis", "download", "info", "over" };
         // na deze pagina's een dun streepje in de zijbalk: basis, tekenen, bewaren en delen, hulp
+        // de pagina Gebruik is alleen voor de maker: klanten zien hem niet
+        bool Hidden(string id) { return id == "Gebruik" && !Cfg.MakerView; }
         static readonly string[] GroupEnds = { "Werkbalk", "Timer", "Schermdelen" };
         public static readonly string[] FontChoices = { "Segoe UI", "Andika", "Atkinson Hyperlegible", "Lexend", "Nunito", "Patrick Hand", "Arial", "Calibri", "Verdana" };
         static readonly string[] FontDescs = { "Standaard van Windows", "Gemaakt voor beginnende lezers en Alfa", "Extra goed leesbaar, ook voor slechtzienden", "Rustig en ruim, prettig bij lange zinnen", "Rond en vriendelijk, de huisstijl van Nexus", "Handschrift, toch goed te lezen", "Bekend en strak", "Standaard van Word, rustig", "Breed en duidelijk, ook op afstand" }; // vertaal
@@ -133,8 +135,8 @@ namespace NexusPen
         public void ShowPage(string id)
         {
             int i = Array.IndexOf(PageIds, id);
-            if (i < 0) return;
-            page = i; recording = null; scroll = 0;
+            if (i < 0 || Hidden(id)) return;
+            page = i; recording = null; scroll = 0; license = null;
             BuildItems();
             Invalidate();
         }
@@ -494,7 +496,8 @@ namespace NexusPen
             for (int i = 0; i < PageIds.Length; i++)
             {
                 int idx = i;
-                Add(new RectangleF(12 * S, ny, navW - 24 * S, 34 * S), null, delegate { page = idx; recording = null; scroll = 0; BuildItems(); Invalidate(); }, delegate(Graphics g, Item it, bool h)
+                if (Hidden(PageIds[idx])) continue;
+                Add(new RectangleF(12 * S, ny, navW - 24 * S, 34 * S), null, delegate { page = idx; recording = null; scroll = 0; license = null; BuildItems(); Invalidate(); }, delegate(Graphics g, Item it, bool h)
                 {
                     Theme t = T;
                     bool on = page == idx;
@@ -537,6 +540,7 @@ namespace NexusPen
                 case "Knoppen": BuildButtons(); break;
                 case "Bijwerken": BuildUpdate(); break;
                 case "Hulp": BuildHelp(); break;
+                case "Over": BuildAbout(); break;
             }
         }
 
@@ -1654,7 +1658,7 @@ namespace NexusPen
 
         // Dingen die bij deze computer horen (plek van de balk, opstarten): niet meenemen naar een andere computer
         // (en je keuzes over privacy: gebruiksgegevens en de check op een nieuwe versie blijven zoals ze hier staan)
-        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "RecordFolder", "RecordMicName", "Vertical", "Usage", "UsageCats", "UpdateCheck" };
+        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "RecordFolder", "RecordMicName", "Vertical", "Usage", "UsageCats", "UpdateCheck", "TermsAccepted", "TermsAcceptedAt", "MakerView" };
 
         void ExportSettings()
         {
@@ -2068,9 +2072,7 @@ namespace NexusPen
                 try { Process.Start(Log.FilePath); }
                 catch { try { Process.Start(Explorer, "/select,\"" + Log.FilePath + "\""); } catch (Exception ex) { Log.Error("Foutlog openen", ex); } }
             }, false) + 10 * S;
-            Button(bx, y + 6 * S, L.T("Map met licenties"), "map", delegate { OpenFolder(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "licenties")); }, false);
-            y += 64 * S;
-            y = Para(y, L.T("Icoontjes: Lucide (ISC). Lettertypes: SIL Open Font License."), 30 * S);
+            y += 56 * S;
             // terugzetten: hier achteraan, niet op een pagina die je vaak gebruikt
             Settings c = Cfg;
             y = Section(y, L.T("Terugzetten"));
@@ -2083,14 +2085,99 @@ namespace NexusPen
             {
                 if (MessageBox.Show(this, L.T("Alle instellingen terugzetten naar standaard? Je tekeningen blijven staan."), "NexusPen", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 Settings fresh = new Settings();
-                bool keepUsage = c.Usage; int keepCats = c.UsageCats; string keepLang = c.Language;
+                bool keepUsage = c.Usage, keepMaker = c.MakerView; int keepCats = c.UsageCats; string keepLang = c.Language, keepTerms = c.TermsAccepted, keepTermsAt = c.TermsAcceptedAt;
                 foreach (System.Reflection.FieldInfo f in typeof(Settings).GetFields()) if (!f.IsStatic && !f.IsInitOnly) f.SetValue(c, f.GetValue(fresh));
                 c.Usage = keepUsage; c.UsageCats = keepCats; c.Language = keepLang;   // jouw keuze over gebruik en taal blijft
+                c.TermsAccepted = keepTerms; c.TermsAcceptedAt = keepTermsAt; c.MakerView = keepMaker;   // je akkoord ook
                 ov.RegisterGlobalHotkeys();
                 Changed(); BuildItems(); Notice(L.T("Alles staat weer op standaard."));
             });
 
         }
+
+        // ---- Over NexusPen: van wie het is, waar je hulp krijgt, de voorwaarden en alle licenties
+        string[] license;      // deze licentie staat open (anders de pagina zelf)
+        int versionTaps; DateTime versionTapAt;
+
+        void BuildAbout()
+        {
+            if (license != null) { BuildLicense(license); return; }
+            Settings c = Cfg;
+            float y = Heading(contentTop, L.T("Over NexusPen"), null), cardH = 84 * S;
+            RectangleF card = new RectangleF(contentX, y, contentW, cardH);
+            Later(delegate(Graphics g)
+            {
+                Theme t = T;
+                RoundFill(g, card, Card, 12);
+                Logo.Draw(g, new RectangleF(card.X + 20 * S, card.Y + 20 * S, 44 * S, 44 * S), t.Accent, Logo.LetterColor(t.Accent, t.OnAccent));
+                float tx = card.X + 80 * S, tw = card.Width - 96 * S;
+                Txt(g, "NexusPen " + Program.Version, new RectangleF(tx, card.Y + 18 * S, tw, 24 * S), t.Text, 16, true, StringAlignment.Near, false, Card);
+                Txt(g, "\u00A9 2026 " + About.Company + ", KVK " + About.Kvk, new RectangleF(tx, card.Y + 44 * S, tw, 22 * S), t.Muted, 12, false, StringAlignment.Near, false, Card);
+            });
+            Mark(card.Bottom);
+            // zeven keer snel op het logo: de pagina Gebruik aan of uit (alleen voor de maker, daarom nergens uitgelegd)
+            items.Add(new Item { R = new RectangleF(card.X + 20 * S, card.Y + 20 * S, 44 * S, 44 * S), Paint = delegate { }, Click = delegate
+            {
+                versionTaps = (DateTime.Now - versionTapAt).TotalSeconds < 1.5 ? versionTaps + 1 : 1; versionTapAt = DateTime.Now;
+                if (versionTaps < 7) return;
+                versionTaps = 0; c.MakerView = !c.MakerView; Changed(); BuildItems(); Invalidate();
+            } });
+            y = card.Bottom + 14 * S;
+            float bx = contentX;
+            string[] labels = { About.Mail, L.T("Hulp op de website"), L.T("Licentievoorwaarden"), L.T("Privacyverklaring") }, icons = { "mail", "vraag", "document", "schild" };
+            string[] urls = { null, About.SupportUrl, About.TermsUrl, About.PrivacyUrl };
+            for (int i = 0; i < labels.Length; i++)
+            {
+                string url = urls[i];
+                if (bx > contentX && bx + Measure(labels[i], 13, true) + 50 * S > contentX + contentW) { bx = contentX; y += 46 * S; }
+                bx += Button(bx, y, labels[i], icons[i], delegate
+                {
+                    if (url != null) { if (!About.Open(url)) Notice(url); return; }
+                    if (!About.WriteMail()) { try { Clipboard.SetText(About.Mail); } catch { } Notice(About.Mail); }
+                }, false) + 10 * S;
+            }
+            y += 50 * S;
+            if (!c.MakerView)
+            {
+                // klanten zien de pagina Gebruik niet; hun keuze van het akkoordscherm kunnen ze hier veranderen. Uit = ook weg.
+                y = Section(y, L.T("Privacy"));
+                y = Toggle(y, L.T("Anonieme gebruiksstatistieken"), null, delegate { return c.Usage; }, delegate(bool v) { if (v) Usage.TurnedOn(); c.Usage = v; if (!v) Usage.Clear(); });
+            }
+            y = Section(y, L.T("Licenties"));
+            string[] kinds = { L.T("Icoontjes"), L.T("Lettertype"), L.T("Lettertype"), L.T("Lettertype"), L.T("Lettertype"), L.T("Lettertype"), L.T("Geluiden van de timer") };
+            for (int i = 0; i < About.Licenses.Length; i++)
+            {
+                string[] li = About.Licenses[i];
+                string sub = kinds[i] + (li[1].Length > 0 ? ", " + (li[1] == "OFL" ? "SIL Open Font License" : "ISC License") : "");
+                Add(new RectangleF(contentX, y, contentW, 44 * S), null, delegate { license = li; scroll = 0; BuildItems(); Invalidate(); }, delegate(Graphics g, Item it, bool h)
+                {
+                    Theme t = T;
+                    if (h) RoundFill(g, it.R, t.Hover, 8);
+                    float half = it.R.Width * 0.42f;
+                    Txt(g, li[0], new RectangleF(it.R.X + RowPad * S, it.R.Y, half, it.R.Height), t.Text, TitlePx, true, StringAlignment.Near, false);
+                    Txt(g, sub, new RectangleF(it.R.X + half, it.R.Y, it.R.Width - half - 40 * S, it.R.Height), t.Muted, SubPx, false, StringAlignment.Near, false);
+                    Icons.Draw(g, "rechts", new RectangleF(it.R.Right - 32 * S, it.R.Y, 20 * S, it.R.Height), 15 * S, t.Muted, 2f);
+                });
+                y += 46 * S;
+            }
+        }
+
+        // De tekst van een licentie, met een knop terug
+        void BuildLicense(string[] li)
+        {
+            float y = Heading(contentTop, li[0], null);
+            Button(contentX, y, L.T("Terug"), "links", delegate { license = null; scroll = 0; BuildItems(); Invalidate(); }, false);
+            y += 50 * S;
+            string text = About.LicenseText(li[2]) ?? "";
+            float h;
+            using (Font f = F(12, false)) h = TextRenderer.MeasureText(text, f, new Size(Math.Max(1, (int)contentW), int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak).Height + 8 * S;
+            float x = contentX, w = contentW, y0 = y;
+            Later(delegate(Graphics g) { Txt(g, text, new RectangleF(x, y0, w, h), T.Muted, 12, false, StringAlignment.Near, true); });
+            Mark(y + h + 20 * S);
+        }
+
+        // voor de zelftest: een licentie openen
+        public void ShowLicenseForTest(int i) { ShowPage("Over"); license = About.Licenses[i]; BuildItems(); Invalidate(); }
 
         // ---- tekenen
         protected override void OnPaint(PaintEventArgs e)

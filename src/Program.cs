@@ -168,6 +168,8 @@ namespace NexusPen
                 Log.Info("Start NexusPen " + Version + (SelfTest ? " (zelftest)" : "") + " op " + Environment.OSVersion + ", .NET " + Environment.Version + ", " + Screen.AllScreens.Length + " scherm(en)");
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                // eerst akkoord met de voorwaarden (een keer, en opnieuw als ze veranderen); anders start NexusPen niet
+                if (!SelfTest && !About.AskConsent()) { Log.Info("Niet akkoord met de voorwaarden: afgesloten"); return 0; }
                 if (!SelfTest) StartWatchdog();
                 Overlay main = new Overlay();
                 if (SelfTest) main.RunSelfTest();

@@ -65,6 +65,7 @@ namespace NexusPen
                 catch (Exception ex) { Log.Error("Zelftest scherm " + name, ex); }
             };
             string[] pagesToShow = SettingsForm.PageIds;
+            Cfg.MakerView = true;   // ook de pagina Gebruik op de foto (klanten zien die niet: zie 14-over-klant)
             int pageStep = 0;
             t.Interval = 500;
             bool inStep = false;
@@ -634,6 +635,29 @@ namespace NexusPen
                                     // Gebruik: uit (een schone installatie) en aan
                                     bool keepUse = Cfg.Usage;
                                     Console.WriteLine("Gebruik bij een schone start: " + (Cfg.Usage ? "aan" : "uit") + ", bewaard " + Usage.HasData + ", pakket " + StorePackage.Active);
+                                    // Over NexusPen zoals een klant het ziet (zonder de pagina Gebruik), en alle licenties te openen
+                                    bool keepMaker = Cfg.MakerView; Cfg.MakerView = false;
+                                    settingsForm.ShowPage("Over"); settingsForm.Refresh(); snap(settingsForm, "14-over-klant");
+                                    for (int li = 0; li < About.Licenses.Length; li++)
+                                    {
+                                        string lt = About.LicenseText(About.Licenses[li][2]);
+                                        if (lt == null || lt.Length < 200) { Program.SelfTestErrors++; Console.Error.WriteLine("Licentie ontbreekt: " + About.Licenses[li][0]); }
+                                    }
+                                    settingsForm.ShowLicenseForTest(1); settingsForm.Refresh(); snap(settingsForm, "14-licentie");
+                                    Cfg.MakerView = keepMaker;
+                                    // het akkoordscherm: eerste keer (in een paar talen) en bij nieuwe voorwaarden
+                                    foreach (string code in new[] { "nl", "en", "fr", "ru", "ar", "zh" })
+                                    {
+                                        L.Set(code);
+                                        Settings cs = new Settings(); if (code == "en") { cs.TermsAccepted = "0"; cs.ThemeIndex = 1; }
+                                        using (ConsentForm cf = new ConsentForm(cs))
+                                        {
+                                            cf.Show(); cf.Refresh(); snap(cf, "14-akkoord-" + code);
+                                            if (!cf.FitsForTest || cf.Stats) { Program.SelfTestErrors++; Console.Error.WriteLine("Akkoordscherm klopt niet: " + code); }
+                                            cf.Close();
+                                        }
+                                    }
+                                    L.Set("nl");
                                     Cfg.Usage = true; settingsForm.ShowPage("Gebruik"); settingsForm.Refresh(); snap(settingsForm, "14-gebruik-aan");
                                     Cfg.Usage = keepUse;
                                     // de kleinste maat: elke pagina moet nog netjes passen, en de lijst links moet tot onderaan te scrollen zijn

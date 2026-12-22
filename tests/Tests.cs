@@ -208,6 +208,24 @@ static class Tests {
       } finally { StorePackage.ForTest = false; }
     }
 
+    // Akkoord met de voorwaarden, en de pagina Gebruik alleen voor de maker
+    {
+      string ap = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_akkoord_" + Guid.NewGuid().ToString("N") + ".ini");
+      var a1 = Settings.Load(ap);
+      Check(About.NeedsConsent(a1) && !a1.MakerView, "Eerste start: akkoord nodig, en geen pagina Gebruik");
+      About.Accept(a1, false); a1.Save(ap); var a2 = Settings.Load(ap);
+      Check(!About.NeedsConsent(a2) && !a2.Usage && !a2.MakerView && a2.TermsAcceptedAt.Length > 15, "Na akkoord niet meer vragen, statistieken uit (" + a2.TermsAcceptedAt + ")");
+      a2.TermsAccepted = "0"; a2.Save(ap);
+      Check(About.NeedsConsent(Settings.Load(ap)), "Nieuwe voorwaarden: opnieuw vragen");
+      System.IO.File.WriteAllText(ap, "# NexusPen instellingen\r\nLanguage=nl\r\nUsageV2=True\r\nUsage=True\r\n"); var a3 = Settings.Load(ap);
+      Check(About.NeedsConsent(a3) && a3.MakerView && a3.Usage, "Wie NexusPen al had: pagina Gebruik blijft, en een keer akkoord");
+      try { System.IO.File.Delete(ap); System.IO.File.Delete(ap + ".bak"); } catch { }
+      bool lic = true; foreach (var li in About.Licenses) { string lt = About.LicenseText(li[2]); if (lt == null || lt.Length < 200) lic = false; }
+      Check(lic, "Alle licentieteksten zitten in het programma");
+      bool pageIcons = true; foreach (string ic in new[] { "over", "mail", "document", "extern", "schild", "vraag", "rechts", "links", "oog" }) if (!Icons.Has(ic)) pageIcons = false;
+      Check(pageIcons, "Icoontjes van Over en het akkoordscherm bestaan");
+    }
+
     // 11. Stempels
     bool stOk = true;
     using (var sb = new Bitmap(200, 200, PixelFormat.Format32bppArgb)) using (var sg = Graphics.FromImage(sb)) {
