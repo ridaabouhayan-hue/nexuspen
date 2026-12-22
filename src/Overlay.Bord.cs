@@ -77,6 +77,7 @@ namespace NexusPen
         public void CloseBoard()
         {
             if (BoardMode == Board.None) return;
+            CloseTextInput(true);   // een tekst die je nog wijzigt eerst afmaken: anders ontbrak hij in "vorige"
             bool clear = !BoardShared && Cfg.BoardClearOnClose && HasBoardDrawing();   // een tekening: die blijft juist staan
             if (clear)
             {
@@ -99,7 +100,7 @@ namespace NexusPen
         {
             if (BoardMode == Board.None) return;
             CloseTextInput(true); Deselect();
-            if (strokes.Count > 0)
+            if (strokes.Count > 0 || undo.Count > 0)   // ook een net gewiste pagina: met Ongedaan maken kon die nog terug
             {
                 // de vraag boven de tekenlaag (met de tekenlaag als eigenaar), en daarna kijken of alles nog hetzelfde is
                 Board keepBoard = BoardMode; int keepIndex = pageIndex, keepCount = pages.Count; List<Stroke> keepList = strokes;

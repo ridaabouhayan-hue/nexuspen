@@ -15,6 +15,72 @@ using Microsoft.Win32;
 
 namespace NexusPen
 {
+    // ------------------------------------------------------------------ Veilig wegschrijven
+    // Eerst een kopie helemaal op de schijf (ook na stroomuitval), dan pas wisselen. De vorige versie blijft als .bak:
+    // is het bestand toch leeg of kapot, dan lezen we die.
+    static class SafeFile
+    {
+        // Een bestand weghalen, met zijn reservekopie en een halve tijdelijke kopie
+        public static void Delete(string path)
+        {
+            foreach (string p in new[] { path, path + ".bak", path + ".tmp" }) if (File.Exists(p)) File.Delete(p);
+        }
+
+        public static void Write(string path, string text, bool backup)
+        {
+            string tmp = path + ".tmp";
+            byte[] pre = Encoding.UTF8.GetPreamble(), data = Encoding.UTF8.GetBytes(text);
+            using (FileStream fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                fs.Write(pre, 0, pre.Length);
+                fs.Write(data, 0, data.Length);
+                fs.Flush();   // (niet wachten tot het op de schijf staat: dat kan op een schoolnetwerk lang duren; de .bak vangt een stroomuitval op)
+            }
+            if (File.Exists(path))
+            {
+                try { File.Replace(tmp, path, backup ? path + ".bak" : null, true); return; }
+                catch
+                {
+                    // lukt vervangen niet (bijv. op een netwerkschijf): overschrijven, dan is er nooit een moment zonder bestand
+                    if (backup) { try { File.Copy(path, path + ".bak", true); } catch { } }
+                    File.Copy(tmp, path, true);
+                    try { File.Delete(tmp); } catch { }
+                    return;
+                }
+            }
+            File.Move(tmp, path);
+        }
+
+        // De regels van een bestand; is het leeg of vol nullen (stroomuitval), dan die van de vorige versie (.bak).
+        // Is het bestand er niet (bewust weggehaald), dan ook geen .bak: dan was het echt weg.
+        public static string[] ReadLines(string path)
+        {
+            if (!File.Exists(path)) return new string[0];
+            string[] lines = null;
+            for (int i = 0; lines == null; i++)
+            {
+                // even op slot (een virusscanner of OneDrive): een paar keer opnieuw proberen
+                try { lines = File.ReadAllLines(path, Encoding.UTF8); }
+                catch (IOException) { if (i >= 5) throw; Thread.Sleep(100); }
+            }
+            if (!Broken(lines)) return lines;
+            string bak = path + ".bak";
+            if (File.Exists(bak))
+            {
+                string[] old = File.ReadAllLines(bak, Encoding.UTF8);
+                if (!Broken(old)) { Log.Info("Kapot bestand, de vorige versie gebruikt: " + Path.GetFileName(path)); return old; }
+            }
+            return lines;
+        }
+
+        static bool Broken(string[] lines)
+        {
+            if (lines.Length == 0 || lines[0].Trim().Length == 0) return true;
+            foreach (string l in lines) if (l.IndexOf('\0') >= 0) return true;
+            return false;
+        }
+    }
+
     // ------------------------------------------------------------------ Tekening bewaren
     static class StrokeStore
     {
@@ -26,6 +92,8 @@ namespace NexusPen
         // Bestaat dit bestand, dan heb je op Opslaan gedrukt: de tekening komt bij de volgende start terug
         public static string BoardPath(int page) { return Path.Combine(Dir, "bord-" + (page + 1) + ".dat"); }
 
+        static readonly Dictionary<string, string> savedKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         // Alle bordpagina's bewaren (bord-1.dat, bord-2.dat, ...). Oude pagina's die er niet meer zijn worden opgeruimd.
         public static void SaveBoard(List<List<Stroke>> pages)
         {
@@ -34,8 +102,20 @@ namespace NexusPen
             {
                 string p = BoardPath(i);
                 if (!File.Exists(p)) break;
-                File.Delete(p);
+                SafeFile.Delete(p);
             }
+        }
+
+        // "Tekening bewaren: Nooit": bij netjes afsluiten alles van de tekening van de schijf halen (ook de vorige en de
+        // reservekopieen), zodat op een gedeelde computer niemand de les van gisteren terug kan halen.
+        // (Bij een crash blijft hij wel staan: dan komt hij bij de volgende start terug.)
+        public static void WipeDrawings()
+        {
+            if (!Directory.Exists(Dir)) return;
+            foreach (string pattern in new[] { "tekening.dat*", "vorige-tekening.dat*", "bord-*.dat*", "vorige-bord-*.dat*", "bewaren.vlag" })
+                foreach (string f in Directory.GetFiles(Dir, pattern))
+                    try { File.Delete(f); } catch (Exception ex) { Log.Error("Tekening wissen", ex); }
+            ImageStore.WipeAll();
         }
 
         // De bordpagina's van de vorige keer: vorige-bord-1.dat, vorige-bord-2.dat, ...
@@ -51,7 +131,7 @@ namespace NexusPen
             {
                 string p = PreviousBoardPath(i);
                 if (!File.Exists(p)) break;
-                File.Delete(p);
+                SafeFile.Delete(p);
             }
         }
 
@@ -112,20 +192,13 @@ namespace NexusPen
                     }
                 sb.AppendLine();
             }
-            string tmp = path + ".tmp";
-            File.WriteAllText(tmp, sb.ToString(), Encoding.UTF8);
-            if (File.Exists(path))
-            {
-                try { File.Replace(tmp, path, null); return; }
-                catch
-                {
-                    // lukt vervangen niet (bijv. op een netwerkschijf): overschrijven, dan is er nooit een moment zonder bestand
-                    File.Copy(tmp, path, true);
-                    try { File.Delete(tmp); } catch { }
-                    return;
-                }
-            }
-            File.Move(tmp, path);
+            // precies hetzelfde als de vorige keer (een bordpagina waar je niet aan kwam): niet opnieuw naar de schijf
+            string text = sb.ToString();
+            string key = text.Length + ":" + text.GetHashCode();
+            string had;
+            lock (savedKeys) { if (savedKeys.TryGetValue(path, out had) && had == key && File.Exists(path)) return; }
+            SafeFile.Write(path, text, true);
+            lock (savedKeys) savedKeys[path] = key;
         }
 
         static bool Ok(float v) { return !float.IsNaN(v) && !float.IsInfinity(v) && Math.Abs(v) < 100000; }
@@ -136,7 +209,7 @@ namespace NexusPen
             if (!File.Exists(path) && File.Exists(path + ".tmp")) path += ".tmp";   // halverwege bewaren gestopt: dan de nieuwe kopie
             if (!File.Exists(path)) return list;
             if (new FileInfo(path).Length > 64L * 1024 * 1024) { Log.Info("Tekening te groot, niet geladen: " + Path.GetFileName(path)); return list; }
-            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            string[] lines = SafeFile.ReadLines(path);
             for (int n = 1; n < lines.Length; n++)
             {
                 try
@@ -203,7 +276,9 @@ namespace NexusPen
         // een paar afbeeldingen klaar in het geheugen (in de snelste vorm om te tekenen); de rest wordt zo nodig weer van schijf gelezen
         static readonly Dictionary<string, Bitmap> cache = new Dictionary<string, Bitmap>();
         static readonly List<string> order = new List<string>();
-        const int MaxCached = 12;
+        // zoveel afbeeldingen als er passen in ongeveer 40 miljoen pixels (zo'n 160 MB), minstens 4 en hoogstens 64
+        const int MinCached = 4, MaxCached = 64;
+        const long CacheBudget = 40000000L;
         static readonly System.Text.RegularExpressions.Regex IdOk = new System.Text.RegularExpressions.Regex("^[0-9a-f]{24}$");
 
         public static string Save(Bitmap bmp)
@@ -262,11 +337,21 @@ namespace NexusPen
             Bitmap old;
             if (cache.TryGetValue(id, out old) && old != b && old != null) old.Dispose();
             cache[id] = b; order.Remove(id); order.Add(id);
-            while (order.Count > MaxCached)
+            long px = 0;
+            foreach (Bitmap c in cache.Values) if (c != null) px += (long)c.Width * c.Height;
+            while (order.Count > MinCached && (px > CacheBudget || order.Count > MaxCached))
             {
                 string drop = order[0]; order.RemoveAt(0);
+                Bitmap dd; if (cache.TryGetValue(drop, out dd) && dd != null) px -= (long)dd.Width * dd.Height;
                 Bitmap d; if (cache.TryGetValue(drop, out d)) { cache.Remove(drop); if (d != null) d.Dispose(); }
             }
+        }
+
+        // Alle afbeeldingen van tekeningen weg (bij "Tekening bewaren: Nooit")
+        public static void WipeAll()
+        {
+            try { if (Directory.Exists(Dir)) foreach (string f in Directory.GetFiles(Dir)) try { File.Delete(f); } catch { } }
+            catch (Exception ex) { Log.Error("Afbeeldingen wissen", ex); }
         }
 
         // Afbeeldingen die in geen enkele tekening (scherm, bord, vorige) meer voorkomen en ouder zijn dan een dag: weg.

@@ -26,7 +26,7 @@ namespace NexusPen
         public static string Dir { get { return Path.Combine(StrokeStore.Dir, "gebruik"); } }
         static string FileFor(DateTime d) { return Path.Combine(Dir, d.ToString("yyyy-MM", CultureInfo.InvariantCulture) + ".log"); }
 
-        public static void Init(Settings c) { cfg = c; }
+        public static void Init(Settings c) { cfg = c; System.Threading.ThreadPool.QueueUserWorkItem(delegate { CleanOld(); }); }
 
         static int CategoryOf(string kind)
         {
@@ -84,12 +84,19 @@ namespace NexusPen
 
         static void Log2(string msg, Exception ex) { NexusPen.Log.Error(msg, ex); }
 
+        // Bijhouden net aangezet: de tijd van daarvoor telt niet mee
+        public static void TurnedOn() { toolSince = DateTime.Now; }
+
         public static void Clear()
         {
+            lastSummary = null;   // het overzicht meteen leeg
             lock (gate) buffer.Clear();
             try { if (Directory.Exists(Dir)) foreach (string f in Directory.GetFiles(Dir, "*.log")) File.Delete(f); }
             catch (Exception ex) { Log2("Gebruik wissen mislukt", ex); }
         }
+
+        // Is er iets bijgehouden? (dan kun je het bekijken en wissen, ook als bijhouden nu uit staat)
+        public static bool HasData { get { try { return Directory.Exists(Dir) && Directory.GetFiles(Dir, "*.log").Length > 0; } catch { return false; } } }
 
         // ---- overzicht
         public class Summary
@@ -106,8 +113,11 @@ namespace NexusPen
             DateTime from = DateTime.Now.AddDays(-days);
             List<string[]> rows = new List<string[]>();
             if (!Directory.Exists(Dir)) return rows;
+            string firstMonth = from.ToString("yyyy-MM", CultureInfo.InvariantCulture);
             foreach (string f in Directory.GetFiles(Dir, "*.log"))
             {
+                // alleen de maanden die erbij horen (de bestanden heten jjjj-mm.log)
+                if (string.CompareOrdinal(Path.GetFileNameWithoutExtension(f), firstMonth) < 0) continue;
                 try
                 {
                     foreach (string line in File.ReadAllLines(f, Encoding.UTF8))
@@ -123,7 +133,31 @@ namespace NexusPen
             return rows;
         }
 
+        // Het overzicht van de pagina Gebruik: een minuut bewaard (die pagina wordt vaak opnieuw opgebouwd, bijv. bij vergroten)
+        static Summary lastSummary; static DateTime lastSummaryAt;
+
         public static Summary Make(int days)
+        {
+            if (lastSummary != null && lastSummary.Days == days && (DateTime.Now - lastSummaryAt).TotalSeconds < 60) return lastSummary;
+            Summary s = MakeNow(days);
+            lastSummary = s; lastSummaryAt = DateTime.Now;
+            return s;
+        }
+
+        // Logboeken ouder dan een jaar weg (alleen bij het starten)
+        public static void CleanOld()
+        {
+            try
+            {
+                if (!Directory.Exists(Dir)) return;
+                string keepFrom = DateTime.Now.AddMonths(-12).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+                foreach (string f in Directory.GetFiles(Dir, "*.log"))
+                    if (string.CompareOrdinal(Path.GetFileNameWithoutExtension(f), keepFrom) < 0) try { File.Delete(f); } catch { }
+            }
+            catch { }
+        }
+
+        static Summary MakeNow(int days)
         {
             Summary s = new Summary();
             s.Days = days;

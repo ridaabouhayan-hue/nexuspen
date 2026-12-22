@@ -11,9 +11,16 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.18.0", "22 December 2026",
+                I("instellingen", "Usage: a new installation keeps nothing until you turn it on; your own choice stays"),
+                I("download", "Ready for the Microsoft Store: that version gets its updates from the Store")),
+            V("1.17.0", "22 December 2026",
+                I("opnemen", "Recordings stay playable after a crash or power cut, and stop neatly when the disk is almost full"),
+                I("opslaan", "Settings and drawings survive a power cut; Keep drawing: Never really leaves nothing behind"),
+                I("foto", "A screenshot shows only the screen your mouse is on; new switch: I'm also sharing my screen")),
             V("1.16.0", "21 December 2026",
-                I("kleuren", "Glass made by NexusPen itself: round, soft corners with every effect, and much stronger (Little is the old Extra strong)"),
-                I("kleuren", "Frosted takes the colours behind the toolbar, Clear shows more of what is behind it with a shine, Mica uses your desktop background")),
+                I("kleuren", "Glass has round, soft corners with every effect and is much stronger"),
+                I("kleuren", "Three different effects: Frosted, Clear with a shine, and Mica in your desktop colours")),
             V("1.15.2", "21 December 2026",
                 I("instellingen", "Settings: the page list on the left scrolls in a small window, and every page fits at the smallest size"),
                 I("pixel", "Pixelate has its own pointer: a crosshair with a small block tile, so you see what it will do"),

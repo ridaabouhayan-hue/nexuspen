@@ -164,7 +164,8 @@ namespace NexusPen
             int maxH = Cfg.RecordQuality == 0 ? 720 : Cfg.RecordQuality == 1 ? 1080 : 0;
             int mic = Cfg.RecordMic ? Mic.Find(Cfg.RecordMicName) : -1;
             ScreenRecorder rec = new ScreenRecorder(r, path, maxH, mic, Cfg.RecordFps);
-            if (window == IntPtr.Zero && W.ExcludeFromCapture(Handle, true))
+            // (deel je ook je scherm, dan niet: anders zien je cursisten in Teams of Zoom je tekening niet zolang je opneemt)
+            if (window == IntPtr.Zero && !Cfg.RecordWhileSharing && W.ExcludeFromCapture(Handle, true))
             {
                 // Dit scherm of een stuk: Windows geeft de tekenlaag maar af en toe door aan de opname (schokkerig).
                 // Daarom laat de opname de tekenlaag weg en legt NexusPen je tekening zelf over elk beeld.
@@ -186,6 +187,7 @@ namespace NexusPen
             // de werkbalk en zijn venstertjes niet in het filmpje (tenzij je dat anders koos)
             BarForm.RecordingHides = !Cfg.RecordShowBar;
             ApplyCaptureAll();
+            Program.Busy(15);   // microfoon en videokaart klaarzetten kan even duren (een bluetooth-headset): dat is geen vastlopen
             try { rec.Start(); }
             catch (Exception ex)
             {
@@ -245,7 +247,7 @@ namespace NexusPen
         // Elke kwartseconde vanuit de opnamebalk: is er iets misgegaan (bijv. een vol station)? Dan netjes stoppen en bewaren wat er is.
         public void CheckRecording()
         {
-            if (recorder != null && recorder.Error != null && !recordStopping) { StopRecording(true); return; }
+            if (recorder != null && (recorder.Error != null || recorder.DiskFull) && !recordStopping) { StopRecording(true); return; }
             if (recorder != null) UpdateInkCovers();
             // een venster dat je verschuift: de rode rand gaat mee
             if (recorder != null && recorder.Window != IntPtr.Zero && recordFrame != null && !recordFrame.IsDisposed) recordFrame.MoveTo(recorder.CurrentRect);
@@ -332,6 +334,7 @@ namespace NexusPen
         void RecordSaved(ScreenRecorder rec, string final, Bitmap thumb, TimeSpan len, Rectangle where, bool moveFailed)
         {
             bool ok = final != null && File.Exists(final);
+            if (rec.DiskFull && toolbar != null) toolbar.ShowToast(L.T("De opname is gestopt: de schijf is bijna vol"), "", null, "info");
             if (moveFailed && toolbar != null) toolbar.ShowToast(L.T("Verplaatsen lukte niet"), L.T("de opname staat in de gewone map"), Path.GetDirectoryName(final), "info");
             if (ok)
             {
@@ -355,7 +358,7 @@ namespace NexusPen
             recorder = null;
             RestoreInkCapture();
             BarForm.RecordingHides = false;
-            try { rec.Stop(); } catch (Exception ex) { Log.Error("Opnemen afronden bij sluiten", ex); }
+            try { rec.Stop(30000); } catch (Exception ex) { Log.Error("Opnemen afronden bij sluiten", ex); }   // bij afsluiten niet eindeloos wachten (het filmpje is in stukjes al bewaard)
         }
 
         // Schermen veranderd (beamer los, andere resolutie): wat er is opgenomen bewaren

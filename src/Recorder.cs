@@ -95,8 +95,10 @@ namespace NexusPen
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
                 IMFAttributes attrs;
-                MF.Check(MF.MFCreateAttributes(out attrs, 1));
+                MF.Check(MF.MFCreateAttributes(out attrs, 2));
                 attrs.SetUINT32(MF.MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1);
+                // in stukjes van een paar seconden: valt de stroom uit of crasht er iets, dan speelt alles tot dat moment gewoon af
+                attrs.SetGUID(MF.MF_TRANSCODE_CONTAINERTYPE, MF.MFTranscodeContainerType_FMPEG4);
                 MF.Check(MF.MFCreateSinkWriterFromURL(FilePath, IntPtr.Zero, attrs, out writer));
                 Marshal.ReleaseComObject(attrs);
 
@@ -110,6 +112,7 @@ namespace NexusPen
                 outV.SetUINT64(MF.MF_MT_FRAME_SIZE, ((long)Width << 32) | (uint)Height);
                 outV.SetUINT64(MF.MF_MT_FRAME_RATE, ((long)Fps << 32) | 1);
                 outV.SetUINT64(MF.MF_MT_PIXEL_ASPECT_RATIO, (1L << 32) | 1);
+                outV.SetUINT32(MF.MF_MT_MAX_KEYFRAME_SPACING, Fps * 2);   // om de 2 seconden een heel beeld: dan is een afgebroken filmpje tot vlak voor het einde te zien
                 MF.Check(writer.AddStream(outV, out videoStream));
                 MF.MFCreateMediaType(out inV);
                 inV.SetGUID(MF.MF_MT_MAJOR_TYPE, MF.MFMediaType_Video);
@@ -162,6 +165,7 @@ namespace NexusPen
                 if (mic != null) { mic.Dispose(); mic = null; }
                 if (writer != null) { try { Marshal.ReleaseComObject(writer); } catch { } writer = null; }
                 MF.MFShutdown();
+                DeleteFile();   // geen leeg, kapot filmpje in je map
                 throw;
             }
         }
@@ -183,15 +187,23 @@ namespace NexusPen
             if (audioThread != null) audioThread.Join(3000);
             lock (writeLock)
             {
-                try { if (FramesWritten > 0) MF.Check(writer.DoFinalize()); else if (Error == null) Error = "geen beeld"; }
+                try { if (FramesWritten > 0) { MF.Check(writer.DoFinalize()); finalized = true; } else if (Error == null) Error = "geen beeld"; }
                 catch (Exception ex) { if (Error == null) Error = ex.Message; Log.Error("Opnemen: afsluiten", ex); }
                 try { Marshal.ReleaseComObject(writer); } catch { }
                 writer = null;
                 MF.MFShutdown();
             }
-            finished = true;
+            if (FramesWritten == 0 || discard) DeleteFile();   // niets opgenomen of weggegooid: geen bestand laten staan
         }
-        volatile bool finished;
+        volatile bool finalized, discard;
+
+        void DeleteFile()
+        {
+            try { if (File.Exists(FilePath)) File.Delete(FilePath); } catch (Exception ex) { Log.Error("Opname weghalen", ex); }
+        }
+
+        // Gestopt omdat de schijf bijna vol is (het filmpje tot dan toe is bewaard)
+        public volatile bool DiskFull;
 
         public void SetPaused(bool p)
         {
@@ -203,18 +215,21 @@ namespace NexusPen
         long Now { get { return clock.Elapsed.Ticks - pausedTicks; } }   // tijd in het filmpje (100 ns)
 
         // Klaar: stoppen en wachten tot de beelddraad het bestand heeft afgemaakt. Geeft false als er iets misging.
-        public bool Stop()
+        // Het filmpje is goed als het afgemaakt is, ook als er onderweg iets misging (dan is het tot dat moment bewaard).
+        public bool Stop() { return Stop(300000); }
+        public bool Stop(int waitMs)
         {
             running = false;
-            if (videoThread != null) videoThread.Join(15000);
-            return finished && Error == null && FramesWritten > 0;
+            if (videoThread != null) videoThread.Join(waitMs);   // een lange opname afmaken kan even duren (dit gebeurt naast NexusPen)
+            return finalized && FramesWritten > 0;
         }
 
-        // Weggooien: stoppen en het bestand weghalen
+        // Weggooien: stoppen en het bestand weghalen (ook als het afmaken nog bezig is: dan doet de beelddraad het straks)
         public void Discard()
         {
+            discard = true;
             Stop();
-            try { if (File.Exists(FilePath)) File.Delete(FilePath); } catch (Exception ex) { Log.Error("Opname weggooien", ex); }
+            DeleteFile();
         }
 
         public Bitmap TakeThumbnail()
@@ -264,7 +279,12 @@ namespace NexusPen
                         if (!wf.IsEmpty) lock (thumbLock) current = new Rectangle(wf.X + winOff.X, wf.Y + winOff.Y, Region.Width, Region.Height);
                         wc.Grab(250);
                     }
-                    else Log.Info("Opnemen: alleen het venster lukt niet op deze computer, dan het stuk scherm");
+                    else
+                    {
+                        // nooit stil het hele stuk scherm opnemen: dan kwamen meldingen, chat en andere vensters mee
+                        Log.Info("Opnemen: alleen het venster lukt niet op deze computer");
+                        throw new InvalidOperationException(L.T("Dit venster kan niet apart opgenomen worden. Kies Dit scherm of Een stuk."));
+                    }
                 }
                 if (wc == null)
                 {
@@ -346,6 +366,7 @@ namespace NexusPen
                     W.GdiFlush();
                     WriteVideo(bits, bytes, stride, slot, frameTicks);   // vaste tijden: speelt gelijkmatig af
                     if (++n % 15 == 1) KeepThumb(mem);
+                    if (n % (Fps * 3) == 0 && LowOnDisk()) { DiskFull = true; running = false; Log.Info("Opnemen: schijf bijna vol, gestopt"); }
                 }
             }
             catch (Exception ex) { Error = ex.Message; Log.Error("Opnemen: beeld", ex); running = false; }
@@ -364,6 +385,18 @@ namespace NexusPen
                 if (mem != IntPtr.Zero) W.DeleteDC(mem);
                 if (screen != IntPtr.Zero) W.ReleaseDC(IntPtr.Zero, screen);
             }
+        }
+
+        // Minder dan 300 MB vrij op de schijf van het filmpje? (bij een netwerkmap kunnen we dat niet zien: dan gewoon door)
+        bool LowOnDisk()
+        {
+            try
+            {
+                string root = Path.GetPathRoot(Path.GetFullPath(FilePath));
+                if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\")) return false;
+                return new DriveInfo(root).AvailableFreeSpace < 300L * 1024 * 1024;
+            }
+            catch { return false; }
         }
 
         static IntPtr MakeDib(IntPtr dc, int w, int h, out IntPtr bits)
@@ -449,16 +482,23 @@ namespace NexusPen
             {
                 MicWorks = true;
                 long samples = 0;
-                long startAt = Now;   // de microfoon begint iets na het beeld
+                long startAt = -1;
+                // wat de microfoon al opnam voordat het filmpje begon: weg (anders liep het geluid achter op het beeld)
+                for (int i = 0; i < 12 && mic.Read(0) != null; i++) { }
                 while (running)
                 {
                     byte[] chunk = mic.Read(200);
                     if (chunk == null) continue;
-                    // hoe hard: voor het metertje
+                    // hoe hard: voor het metertje (ook op pauze)
                     int peak = 0;
                     for (int i = 0; i + 1 < chunk.Length; i += 2) { int v = Math.Abs((short)(chunk[i] | (chunk[i + 1] << 8))); if (v > peak) peak = v; }
                     MicLevel = Math.Min(1f, peak / 22000f);
-                    if (paused) continue;
+                    if (paused) continue;   // eerst: op pauze loopt de klok van het filmpje niet mee, dan ook niet gelijkzetten
+                    long now = Now, len = (chunk.Length / 2) * 10000000L / Mic.Rate;
+                    if (startAt < 0) startAt = Math.Max(0, now - len);   // dit stukje begon net (het is net klaar)
+                    // stukjes kwijt (de computer had het even te druk) of de klok van de microfoon loopt anders: weer gelijk zetten
+                    long end = startAt + (samples * 10000000L / Mic.Rate) + len;
+                    if (now - end > 7000000L) samples = Math.Max(0, (now - len - startAt) * Mic.Rate / 10000000L);
                     long t = startAt + samples * 10000000L / Mic.Rate;
                     long d = (chunk.Length / 2) * 10000000L / Mic.Rate;
                     samples += chunk.Length / 2;
@@ -605,6 +645,9 @@ namespace NexusPen
         public static readonly Guid MF_MT_AUDIO_BITS_PER_SAMPLE = new Guid("f2deb57f-40fa-4764-aa33-ed4f2d1ff669");
         public static readonly Guid MF_MT_AUDIO_AVG_BYTES_PER_SECOND = new Guid("1aab75c8-cfef-451c-ab95-ac034b8e1731");
         public static readonly Guid MF_MT_AUDIO_BLOCK_ALIGNMENT = new Guid("322de230-9eeb-43bd-ab7a-ff412251541d");
+        public static readonly Guid MF_MT_MAX_KEYFRAME_SPACING = new Guid("c16eb52b-73a1-476f-8d62-839d6a020652");
+        public static readonly Guid MF_TRANSCODE_CONTAINERTYPE = new Guid("150ff23f-4abc-478b-ac4f-e1916fba1cca");
+        public static readonly Guid MFTranscodeContainerType_FMPEG4 = new Guid("9ba876f1-419f-4b77-a1e0-35959d9d4004");
         public static readonly Guid MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS = new Guid("a634a91c-822b-41b9-a494-4de4643612b0");
         public static readonly Guid MF_SINK_WRITER_DISABLE_THROTTLING = new Guid("08b845d8-2b74-4afe-9d53-be16d2d5ae4f");
         public static readonly Guid MFMediaType_Video = new Guid("73646976-0000-0010-8000-00AA00389B71");

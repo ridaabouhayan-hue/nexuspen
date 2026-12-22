@@ -8,6 +8,7 @@ using System.Threading;
 namespace NexusPen
 {
     // ------------------------------------------------------------------ Nieuwe versie? Alleen een vraag aan GitHub, er gaat niets van jou mee.
+    // De versie uit de Microsoft Store doet dit nooit (zie StorePackage): CheckLater en Download stoppen daar meteen.
     static class Updates
     {
         public const string Api = "https://api.github.com/repos/ridaabouhayan-hue/nexuspen/releases/latest";
@@ -21,11 +22,13 @@ namespace NexusPen
         public static string FlagPath { get { return Path.Combine(StrokeStore.Dir, "bijwerken.vlag"); } }
 
         // Kijkt op de achtergrond. found krijgt de nieuwe versie (bijvoorbeeld "1.2.1") en het adres van de pagina.
-        public static void CheckLater(int delayMs, Action<Info> found) { CheckLater(delayMs, found, null, null); }
+        public static bool CheckLater(int delayMs, Action<Info> found) { return CheckLater(delayMs, found, null, null); }
 
         // nothing: je hebt de nieuwste; failed: kon niet kijken (geen internet). Voor "Nu kijken".
-        public static void CheckLater(int delayMs, Action<Info> found, Action nothing, Action failed)
+        // Geeft false als er niet gekeken wordt (de versie uit de Store).
+        public static bool CheckLater(int delayMs, Action<Info> found, Action nothing, Action failed)
         {
+            if (StorePackage.Active) return false;   // geen verbinding met GitHub
             Thread th = new Thread(delegate()
             {
                 try
@@ -54,6 +57,7 @@ namespace NexusPen
             });
             th.IsBackground = true;
             th.Start();
+            return true;
         }
 
         // Het antwoord van GitHub lezen: versie, pagina, en (als die er is) de installer met zijn controlecode
@@ -82,6 +86,7 @@ namespace NexusPen
         // De nieuwe installer ophalen en controleren. done(pad) met het bestand als alles klopt, done(null) als iets misging.
         public static void Download(Info info, Action<string> done)
         {
+            if (StorePackage.Active) { done(null); return; }   // de Store werkt zelf bij
             Thread th = new Thread(delegate()
             {
                 string file = null;

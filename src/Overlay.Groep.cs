@@ -116,6 +116,7 @@ namespace NexusPen
         // gaat zoals bij een afbeelding.
         public void PixelateArea(RectangleF rf)
         {
+            if (committed == null) return;
             Rectangle r = Rectangle.Round(rf);
             r.Intersect(new Rectangle(0, 0, committed.Width, committed.Height));
             if (r.Width < 8 || r.Height < 8) return;
@@ -294,6 +295,7 @@ namespace NexusPen
         {
             StopGroupLift();
             gdx = gdy = 0; gf = 1;
+            if (committed == null) return;
             Rectangle r = Rectangle.Empty;
             foreach (Stroke s in group) { Rectangle b = StrokeBounds(s); r = r.IsEmpty ? b : Rectangle.Union(r, b); }
             r.Intersect(new Rectangle(0, 0, committed.Width, committed.Height));
@@ -560,12 +562,17 @@ namespace NexusPen
             if (toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect(), toolbar.MouseOverMiniBar);
         }
 
+        string lastNudgeKey;
+        string NudgeKey() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(group) + ":" + (group == null ? 0 : group.Count) + ":" + undo.Count + ":" + redo.Count; }
+
         // met de pijltjes schuiven (snel achter elkaar = een stap bij Ongedaan maken)
         void NudgeGroup(float dx, float dy)
         {
             if (!PruneGroup()) return;
-            if ((DateTime.Now - lastGroupNudge).TotalMilliseconds > 600) EditGroup(); else MarkChanged();
+            // alleen samenvoegen als het echt dezelfde groep is en er intussen niets ongedaan of anders gekozen is
+            if ((DateTime.Now - lastGroupNudge).TotalMilliseconds > 600 || NudgeKey() != lastNudgeKey) EditGroup(); else MarkChanged();
             lastGroupNudge = DateTime.Now;
+            lastNudgeKey = NudgeKey();
             foreach (Stroke s in group) Render.Move(s, dx, dy);
             MarkChanged();
             Rebuild();

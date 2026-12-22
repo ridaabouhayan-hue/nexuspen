@@ -919,7 +919,10 @@ namespace NexusPen
 
         // Afbeeldingen die op een andere grootte staan: een kant-en-klare kopie op die grootte (de laatste paar, alleen op de tekendraad gebruikt)
         static readonly List<KeyValuePair<string, Bitmap>> scaled = new List<KeyValuePair<string, Bitmap>>();
-        const int ScaledKeep = 3;
+        // zoveel kopieen als er passen in ongeveer 24 miljoen pixels (zo'n 100 MB), en altijd minstens de laatste 3:
+        // dan hoeven een stuk of tien foto's op een pagina niet bij elke wijziging opnieuw verkleind te worden
+        const int ScaledKeep = 3, ScaledMaxCount = 40;
+        const long ScaledBudget = 24000000L;
         static Bitmap ScaledCopy(string id, Bitmap src, int w, int h)
         {
             if (w < 1 || h < 1 || (long)w * h > 16000000L) return null;   // heel groot: gewoon zoals vroeger (anders te veel geheugen)
@@ -949,7 +952,13 @@ namespace NexusPen
             }
             catch { if (copy != null) copy.Dispose(); return null; }
             scaled.Add(new KeyValuePair<string, Bitmap>(key, copy));
-            while (scaled.Count > ScaledKeep) { scaled[0].Value.Dispose(); scaled.RemoveAt(0); }
+            long px = 0;
+            foreach (KeyValuePair<string, Bitmap> kv in scaled) px += (long)kv.Value.Width * kv.Value.Height;
+            while (scaled.Count > ScaledKeep && (px > ScaledBudget || scaled.Count > ScaledMaxCount))
+            {
+                px -= (long)scaled[0].Value.Width * scaled[0].Value.Height;
+                scaled[0].Value.Dispose(); scaled.RemoveAt(0);
+            }
             return copy;
         }
 
@@ -1158,6 +1167,17 @@ namespace NexusPen
         {
             for (int i = 0; i < s.Pts.Count; i++) s.Pts[i] = new PointF(s.Pts[i].X + dx, s.Pts[i].Y + dy);
             if (s.Holes != null) for (int i = 0; i < s.Holes.Count; i++) { RectangleF h = s.Holes[i]; h.Offset(dx, dy); s.Holes[i] = h; }
+        }
+
+        // Weggegumde stukjes mee naar een ander scherm: p' = (p + add) * k + off, net als de punten
+        public static void MapHoles(Stroke s, float addX, float addY, float k, float offX, float offY)
+        {
+            if (s.Holes == null) return;
+            for (int i = 0; i < s.Holes.Count; i++)
+            {
+                RectangleF h = s.Holes[i];
+                s.Holes[i] = new RectangleF(offX + (h.X + addX) * k, offY + (h.Y + addY) * k, h.Width * k, h.Height * k);
+            }
         }
 
         // Weggegumde stukjes mee groter of kleiner maken (rond hetzelfde punt als het ding zelf)

@@ -37,6 +37,11 @@ jobs:
           Get-Content "out\zelftest-fouten.txt" -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { throw "Zelftest mislukt met code $($p.ExitCode)" }
 
+      - name: Eerste start van een klant (akkoordscherm)
+        shell: pwsh
+        timeout-minutes: 4
+        run: .\tests\eerste-start.ps1 -Exe "out\NexusPen.exe"
+
       # Korte filmpjes voor de website: het echte programma gebruikt elk gereedschap over een Engelse dia en neemt dat zelf op.
       # Alleen bij een pull request of met de hand (niet bij elke push naar main), en het blokkeert nooit de rest.
       - name: Filmpjes voor de website maken

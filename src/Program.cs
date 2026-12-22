@@ -142,7 +142,14 @@ namespace NexusPen
                     try { created = m.WaitOne(30000); } catch (AbandonedMutexException) { created = true; }
                     if (!created) return 0;
                 }
-                if (!created) { MessageBox.Show("NexusPen draait al. Kijk rechtsonder bij de klok.", "NexusPen"); return 0; }
+                if (!created)
+                {
+                    if (Overlay.StartCollapsed) return 0;   // bij het opstarten van Windows: stil, hij draait al
+                    if (ConsentForm.ShowExisting()) return 0;   // het akkoordscherm staat nog open: dat naar voren
+                    try { L.Set(Settings.Load().Language); } catch { }   // in jouw taal
+                    MessageBox.Show(L.T("NexusPen draait al. Kijk rechtsonder bij de klok."), "NexusPen");
+                    return 0;
+                }
                 SetDpiAwareness();
                 if (reclameDir != null) Reclame.BiggerScreen();
                 StartProfile();
@@ -167,6 +174,8 @@ namespace NexusPen
                 Log.Info("Start NexusPen " + Version + (SelfTest ? " (zelftest)" : "") + " op " + Environment.OSVersion + ", .NET " + Environment.Version + ", " + Screen.AllScreens.Length + " scherm(en)");
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                // eerst akkoord met de voorwaarden (een keer, en opnieuw als ze veranderen); anders start NexusPen niet
+                if (!SelfTest && !About.AskConsent()) { Log.Info("Niet akkoord met de voorwaarden: afgesloten"); return 0; }
                 if (!SelfTest) StartWatchdog();
                 Overlay main = new Overlay();
                 if (reclameDir != null) main.RunMarketing(reclameDir);
@@ -176,6 +185,6 @@ namespace NexusPen
             }
         }
 
-        public const string Version = "1.16.0";
+        public const string Version = "1.18.0";
     }
 }

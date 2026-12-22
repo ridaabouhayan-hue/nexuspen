@@ -1,8 +1,23 @@
-NexusPen 1.16.0 for Windows 10 and 11.
+NexusPen 1.18.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.16.0**
+**New in 1.18.0**
+- **Usage is off by default:** a new installation of NexusPen keeps no usage data at all until you turn it on yourself in Settings > Usage. If you already use NexusPen, your own choice stays as it was. While it is off, the page only shows the switch.
+- **Ready for the Microsoft Store:** the Store version never contacts GitHub; new versions arrive through the Store. The normal installer keeps updating with one click, as before.
+- **Settings file briefly locked** (by a virus scanner or OneDrive): NexusPen now waits a moment and tries again, instead of starting with empty settings.
+
+**Also in 1.17.0**
+A full check of NexusPen before it goes on sale, with these fixes:
+- **Recordings are safe:** a recording is now written in small pieces. If the computer crashes or the power goes out, everything up to that moment still plays. When the disk is almost full, the recording stops neatly and is saved. The sound no longer runs slightly behind the picture, and the pen no longer stutters while recording with the board open.
+- **Your settings and drawing survive a power cut:** NexusPen now keeps a spare copy of the previous version. If a file is empty or broken after a power cut, the spare copy is used. Before, a power cut could empty the settings file (and switch NexusPen to Dutch).
+- **Keep drawing: Never** now really keeps nothing: when you close NexusPen normally, the drawing, the previous drawing and the board pages are removed from the disk. After a crash your drawing still comes back.
+- **I'm also sharing my screen (Teams, Zoom):** a new switch in Settings > Recording. Turn it on and your students keep seeing your drawing in Teams or Zoom while you record.
+- **Screenshots** show only the screen your mouse is on (not also your laptop screen when a projector is connected), and two screenshots in the same second no longer overwrite each other.
+- **Fewer crashes and hiccups:** no crash with + and - on a picture when there are many pictures, or when Windows briefly has too little memory after sleep. Starting a recording with a Bluetooth headset no longer makes NexusPen restart. Other colour in the selection bar opens a window you can reach. NexusPen no longer opens by itself when you unplug the projector while it is collapsed. Pages with many pictures stay fast, autosave no longer interrupts a line, and the Usage page stays quick (logs older than a year are cleaned up).
+- **Small things:** Record one window says clearly when Windows refuses that window (instead of recording the whole area); a hotkey that another program already uses is shown at start; menus, the magnifier, the width tip and the timer always stay on the screen; undo and redo are more reliable when nudging groups or opening a text.
+
+**Also in 1.16.0**
 - **Glass, made by NexusPen itself:** every glass effect now has round, soft corners (no more square corners), and the glass is much stronger. Strength Little is now what Extra strong used to be, and the other settings go further from there.
 - **Three really different effects:** Frosted glass takes the colours of what is behind the toolbar, very blurred. Clear glass shows more of what is behind it, only slightly blurred, with a soft shine. Mica uses the colours of your desktop background. The colours are always pulled towards your theme, so the buttons stay easy to see. Your drawing and the board count as well.
 - **Good to know:** if the toolbar is hidden when sharing your screen (Settings > Screen sharing), the glass shows exactly what is behind it. If the toolbar is visible when sharing, Windows also sees the toolbar itself, so the glass then uses the colours around the toolbar instead.

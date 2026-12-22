@@ -150,6 +150,8 @@ namespace NexusPen
             S = Math.Max(1f, W.UiScaleAt(at));
             Rebuild();
             Rectangle wa = Screen.FromPoint(at).WorkingArea;
+            // een lang menu op een klein of sterk vergroot scherm: iets kleiner, zodat alles past
+            if (Height > wa.Height) { S *= wa.Height * 0.98f / Height; Rebuild(); }
             int x = at.X, y = at.Y;
             if (x + Width > wa.Right) x = Math.Max(wa.Left, at.X - Width);
             if (y + Height > wa.Bottom) y = Math.Max(wa.Top, at.Y - Height);

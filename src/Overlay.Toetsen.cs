@@ -177,8 +177,8 @@ namespace NexusPen
                         return delegate
                         {
                             if (selected == null) return;
-                            EditGrouped(); Render.Move(selected, dx, dy); Rebuild();
-                            if (toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect());
+                            // ingedrukt houden: alleen schuiven; opnieuw tekenen doet de volgende klok-tik (een keer, ook na veel herhalingen)
+                            EditGrouped(); Render.Move(selected, dx, dy); nudgeRebuild = true;
                         };
                     if (e.KeyCode == Keys.Delete || e.KeyCode == Keys.Back) return delegate { if (selected != null) DeleteSelected(); };
                 }

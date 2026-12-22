@@ -65,6 +65,8 @@ namespace NexusPen
                 catch (Exception ex) { Log.Error("Zelftest scherm " + name, ex); }
             };
             string[] pagesToShow = SettingsForm.PageIds;
+            makerBefore = Cfg.MakerView;
+            Cfg.MakerView = true;   // ook de pagina Gebruik op de foto (klanten zien die niet: zie 14-over-klant)
             int pageStep = 0;
             t.Interval = 500;
             bool inStep = false;
@@ -627,6 +629,38 @@ namespace NexusPen
                                     int keepTheme = Cfg.ThemeIndex; Cfg.ThemeIndex = 1; ApplySettings(); settingsForm.Rebuild(); settingsForm.ShowPage("Uiterlijk"); settingsForm.Refresh(); snap(settingsForm, "11-licht-uiterlijk");
                                     Cfg.ThemeIndex = keepTheme; ApplySettings();
                                     settingsForm.ShowPage("Knoppen"); settingsForm.ScrollToEnd(); settingsForm.Refresh(); snap(settingsForm, "11-knoppen-gescrold");
+                                    // zoals het in de Microsoft Store eruitziet: Bijwerken zonder GitHub
+                                    StorePackage.ForTest = true;
+                                    settingsForm.ShowPage("Bijwerken"); settingsForm.Refresh(); snap(settingsForm, "14-store-bijwerken");
+                                    StorePackage.ForTest = false;
+                                    // Gebruik: uit (een schone installatie) en aan
+                                    bool keepUse = Cfg.Usage;
+                                    Console.WriteLine("Gebruik bij een schone start: " + (Cfg.Usage ? "aan" : "uit") + ", bewaard " + Usage.HasData + ", pakket " + StorePackage.Active);
+                                    // Over NexusPen zoals een klant het ziet (zonder de pagina Gebruik), en alle licenties te openen
+                                    bool keepMaker = Cfg.MakerView; Cfg.MakerView = false;
+                                    settingsForm.ShowPage("Over"); settingsForm.Refresh(); snap(settingsForm, "14-over-klant");
+                                    for (int li = 0; li < About.Licenses.Length; li++)
+                                    {
+                                        string lt = About.LicenseText(About.Licenses[li][2]);
+                                        if (lt == null || lt.Length < 200) { Program.SelfTestErrors++; Console.Error.WriteLine("Licentie ontbreekt: " + About.Licenses[li][0]); }
+                                    }
+                                    settingsForm.ShowLicenseForTest(1); settingsForm.Refresh(); snap(settingsForm, "14-licentie");
+                                    Cfg.MakerView = keepMaker;
+                                    // het akkoordscherm: eerste keer (in een paar talen) en bij nieuwe voorwaarden
+                                    foreach (string code in new[] { "nl", "en", "fr", "ru", "ar", "zh" })
+                                    {
+                                        L.Set(code);
+                                        Settings cs = new Settings(); if (code == "en") { cs.TermsAccepted = "0"; cs.ThemeIndex = 1; }
+                                        using (ConsentForm cf = new ConsentForm(cs))
+                                        {
+                                            cf.Show(); cf.Refresh(); snap(cf, "14-akkoord-" + code);
+                                            if (!cf.FitsForTest || cf.Stats) { Program.SelfTestErrors++; Console.Error.WriteLine("Akkoordscherm klopt niet: " + code); }
+                                            cf.Close();
+                                        }
+                                    }
+                                    L.Set("nl");
+                                    Cfg.Usage = true; settingsForm.ShowPage("Gebruik"); settingsForm.Refresh(); snap(settingsForm, "14-gebruik-aan");
+                                    Cfg.Usage = keepUse;
                                     // de kleinste maat: elke pagina moet nog netjes passen, en de lijst links moet tot onderaan te scrollen zijn
                                     Size keepSize = settingsForm.ClientSize;
                                     for (int pi = 0; pi < pagesToShow.Length; pi++)
@@ -1267,6 +1301,7 @@ namespace NexusPen
             if (toolbar != null && toolbar.Visible) { Cfg.ToolbarX = toolbar.Left; Cfg.ToolbarY = toolbar.Top; }
         }
 
+        bool makerBefore;
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             Program.Quitting = true;   // de waakhond laat ons rustig afsluiten (bewaren kan op een schoolnetwerk even duren)
@@ -1279,13 +1314,16 @@ namespace NexusPen
             timer.Stop();
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             SyncCfg();
+            if (Program.SelfTest) Cfg.MakerView = makerBefore;
             Cfg.Save();
             SaveNow();
+            // "Tekening bewaren: Nooit": dan ook echt niets laten staan (niet bij bijwerken: dan komt je tekening na de update terug)
+            if (Cfg.KeepDrawing == 0 && !File.Exists(Updates.FlagPath)) { try { StrokeStore.WipeDrawings(); } catch (Exception ex) { Log.Error("Tekening wissen bij afsluiten", ex); } }
             Usage.ToolChanged(null);
             Usage.Log("stop", "", "");
             Usage.Flush();
             try { File.Delete(StrokeStore.LockPath); } catch { }
-            Perf.LogSummary();
+            if (Cfg.Usage || Program.SelfTest) Perf.LogSummary();   // ook tellingen in de foutlog alleen als je bijhouden aan hebt
             Log.Info("Netjes afgesloten");
             FreeBuffers();
             base.OnFormClosed(e);

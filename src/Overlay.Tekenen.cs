@@ -23,6 +23,7 @@ namespace NexusPen
 
         public void Rebuild()
         {
+            if (committed == null) return;   // geen tekenvlak (zie RetryBuffersLocked)
             // waar staat er iets op de vaste laag? (de opname kopieert alleen dat stuk)
             Rectangle ext = Rectangle.Empty;
             if (ShowStrokesNow) foreach (Stroke s0 in strokes) ext = U(ext, StrokeBounds(s0));
@@ -178,6 +179,7 @@ namespace NexusPen
 
         void CommitToLayer(Stroke s)
         {
+            if (committed == null) { dirty = true; return; }   // geen tekenvlak (zie RetryBuffersLocked): de lijn staat in de lijst en komt straks gewoon in beeld
             using (Graphics g = Graphics.FromImage(committed)) { Render.Setup(g); ClipActive(g); SafeDraw(g, s, 1f); }
             committedExtent = U(committedExtent, StrokeBounds(s));
             pendingDirty = U(pendingDirty, StrokeBounds(s));
@@ -208,6 +210,7 @@ namespace NexusPen
 
         Rectangle Clip(RectangleF r)
         {
+            if (committed == null) return Rectangle.Empty;
             Rectangle ri = Rectangle.FromLTRB((int)Math.Floor(r.Left), (int)Math.Floor(r.Top), (int)Math.Ceiling(r.Right), (int)Math.Ceiling(r.Bottom));
             ri.Intersect(new Rectangle(0, 0, committed.Width, committed.Height));
             return ri;
@@ -325,8 +328,9 @@ namespace NexusPen
                 lasers.RemoveAll(delegate(Stroke s) { return (now - s.Born).TotalMilliseconds > LaserHold(s) + LaserFadeMs; });
                 int before = fading.Count;
                 double life = Cfg.FadeSeconds * 1000.0 + 1000;
-                fading.RemoveAll(delegate(Stroke s) { return (now - s.Born).TotalMilliseconds > life; });
-                if (fading.Count != before) pendingDirty = full2();
+                Rectangle gone = Rectangle.Empty;   // alleen waar een lijn verdween opnieuw tekenen (niet het hele scherm)
+                fading.RemoveAll(delegate(Stroke s) { bool old = (now - s.Born).TotalMilliseconds > life; if (old) gone = U(gone, StrokeBounds(s)); return old; });
+                if (fading.Count != before) pendingDirty = U(pendingDirty, gone.IsEmpty ? full2() : gone);
                 // alleen opnieuw tekenen als er echt iets aan het verdwijnen is (niet tijdens de wachttijd)
                 foreach (Stroke s in lasers) if (Animating(s, true, now)) { dirty = true; break; }
                 if (!dirty) foreach (Stroke s in fading) if (Animating(s, false, now)) { dirty = true; break; }
@@ -334,6 +338,12 @@ namespace NexusPen
             if (wheelScaling && (DateTime.Now - wheelScaleAt).TotalMilliseconds > 350) EndWheelScaling(true);
             if (groupWheeling && (DateTime.Now - gWheelAt).TotalMilliseconds > 350) EndGroupLift();
             if (clickRings.Count > 0) { clickRings.RemoveAll(delegate(ClickRing cr) { return Perf.Now - cr.At > ClickRingMs; }); dirty = true; }
+            if (nudgeRebuild)
+            {
+                nudgeRebuild = false;
+                Rebuild();
+                if (selected != null && toolbar != null) toolbar.ShowMiniBar(SelectionScreenRect());
+            }
             if (dirty) RenderFrame();
 
             // Esc werkt altijd, ook als de tekenlaag niet het actieve venster is
@@ -376,7 +386,10 @@ namespace NexusPen
             if (zoomSavePending && (DateTime.Now - zoomChangedAt).TotalMilliseconds > 800) { zoomSavePending = false; Cfg.Save(); }
 
             // Automatisch bewaren, 1,5 seconde na de laatste wijziging
-            if (needSave && (DateTime.Now - changedAt).TotalMilliseconds > 1500) SaveNow();
+            // (niet midden in een lijn of terwijl je iets versleept: dan geen hapering in je pen)
+            if (current != saveWaitFor) { saveWaitFor = current; saveWaitSince = DateTime.Now; }
+            bool drawingNow = current != null && (DateTime.Now - saveWaitSince).TotalSeconds < 20;   // een lijn die nooit losgelaten werd houdt bewaren niet tegen
+            if (needSave && (DateTime.Now - changedAt).TotalMilliseconds > 1500 && !drawingNow && Control.MouseButtons == MouseButtons.None) SaveNow();
 
             CheckHold();
             // knipperend streepje tijdens het typen
@@ -473,6 +486,8 @@ namespace NexusPen
             return true;
         }
 
+        Stroke saveWaitFor; DateTime saveWaitSince;
+        bool nudgeRebuild;   // een ding met de pijltjes verschoven: in de volgende tik een keer opnieuw tekenen
         DateTime autoSavedAt = DateTime.MinValue;
 
         void SaveNow()
@@ -546,7 +561,7 @@ namespace NexusPen
                     if (File.Exists(StrokeStore.CurrentPath))
                     {
                         File.Copy(StrokeStore.CurrentPath, StrokeStore.PreviousPath, true);
-                        File.Delete(StrokeStore.CurrentPath);
+                        SafeFile.Delete(StrokeStore.CurrentPath);   // ook de reservekopie: die mag later niet als "na een crash" terugkomen
                     }
                     try { StrokeStore.ArchiveBoard(); } catch (Exception ex) { Log.Error("Vorig bord bewaren", ex); }
                     StrokeStore.SaveBoard(new List<List<Stroke>>());
@@ -725,7 +740,8 @@ namespace NexusPen
         {
             Program.Ping();   // ook tijdens druk slepen (dan komt de klok-tik soms niet aan de beurt): NexusPen leeft
             dirty = false;
-            if (!IsHandleCreated || frame == null) return;
+            if (!IsHandleCreated) return;
+            if (frame == null || committed == null) { RetryBuffersLocked(); return; }
             double t0 = Perf.Now;
             if (rebuildArea.Width > 0 && rebuildArea.Height > 0) { Rectangle rb = rebuildArea; rebuildArea = Rectangle.Empty; RebuildArea(rb); dirty = false; }
             int w = committed.Width, h = committed.Height;

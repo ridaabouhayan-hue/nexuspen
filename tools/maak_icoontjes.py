@@ -17,6 +17,7 @@ MAP = {
  "afsluiten": "power", "verplaats": "move", "krijt": "pencil-line", "kalligrafie": "pen-tool", "afbeelding": "image-plus", "zoom": "zoom-in",
  "puntjes": "ellipsis", "puntjesstaand": "ellipsis-vertical", "zandloper": "hourglass", "timer": "timer",
  "opnemen": "video", "pixel": "venetian-mask", "blokjes": "grid-2x2", "wazig": "droplet", "venster": "app-window", "stuk": "square-dashed", "microfoon": "mic", "microfoonuit": "mic-off",
+ "mail": "mail", "document": "file-text", "extern": "external-link", "schild": "shield-check", "over": "copyright",
  "klik": "mouse-pointer-click", "stop": "square", "mapopen": "folder-open", "download": "download", "pauze": "pause", "afspelen": "play", "terugzetten": "rotate-ccw", "vastzetten": "pin", "losmaken": "pin-off",
 }
 def elements(name):

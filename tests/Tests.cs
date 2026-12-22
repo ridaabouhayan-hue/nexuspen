@@ -180,6 +180,57 @@ static class Tests {
       && nb.OutlineWidth == 2 && nb.OutlineColor == 1 && Math.Abs(nb.TextSize - 48) < 0.01 && nb.Chalk && nb.Fade && nb.BarLayout == "pen,gum" && nb.UsageCats == 5 && !nb.ShowInTaskbar, "Taal, sneltoetsen, stempels, bord en tekst blijven bewaard");
     var dflt = new Settings(); Check(dflt.FontName == "Andika" && dflt.TextOutline && Math.Abs(dflt.TextSize - 36) < 0.01 && dflt.KeepDrawing == 1 && dflt.ShortcutMode == 0, "Standaard: Andika, rand aan, grootte 36, bewaren na Opslaan, Ctrl+Shift");
 
+    // Gebruik bijhouden: uit bij een schone installatie, wie NexusPen al had houdt zijn keuze
+    {
+      string up = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_gebruik_" + Guid.NewGuid().ToString("N") + ".ini");
+      Check(!Settings.Load(up).Usage, "Schone installatie: gebruik bijhouden staat uit");
+      System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\nUsage=True\r\n"); bool on = Settings.Load(up).Usage;
+      System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\nUsage=False\r\n"); bool off = Settings.Load(up).Usage;
+      System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\n"); bool leeg = Settings.Load(up).Usage;
+      Check(on && !off && !leeg, "Bestaande installatie: je eigen keuze over gebruik blijft");
+      System.IO.File.WriteAllText(up, "# NexusPen instellingen\r\nLanguage=nl\r\nUsageV2=True\r\nThem");
+      Check(!Settings.Load(up).Usage, "Afgebroken instellingenbestand zet gebruik bijhouden niet aan");
+      using (var slot = new System.IO.FileStream(up, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+        Check(!Settings.Load(up).Usage, "Instellingenbestand op slot zet gebruik bijhouden niet aan");
+      try { System.IO.File.Delete(up); } catch { }
+    }
+
+    // De versie uit de Microsoft Store kijkt nooit op GitHub
+    {
+      bool called = false; string got = "x";
+      Check(!StorePackage.Active, "Gewone versie: geen pakket van de Store");
+      StorePackage.ForTest = true;
+      try {
+        Check(!Updates.CheckLater(0, delegate(Updates.Info i) { called = true; }, delegate { called = true; }, delegate { called = true; }) && !called, "Store-versie: geen vraag aan GitHub");
+        Updates.Info si = new Updates.Info(); si.Version = "9.9.9"; si.Sha256 = new string('0', 64); si.SetupUrl = "https://github.com/x";
+        Updates.Download(si, delegate(string f) { got = f; });
+        Check(got == null, "Store-versie: geen installer ophalen");
+      } finally { StorePackage.ForTest = false; }
+    }
+
+    // Akkoord met de voorwaarden, en de pagina Gebruik alleen voor de maker
+    {
+      string ap = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_akkoord_" + Guid.NewGuid().ToString("N") + ".ini");
+      var a1 = Settings.Load(ap);
+      Check(About.NeedsConsent(a1) && !a1.MakerView, "Eerste start: akkoord nodig, en geen pagina Gebruik");
+      About.Accept(a1, false); a1.Save(ap); var a2 = Settings.Load(ap);
+      Check(!About.NeedsConsent(a2) && !a2.Usage && !a2.MakerView && a2.TermsAcceptedAt.Length > 15, "Na akkoord niet meer vragen, statistieken uit (" + a2.TermsAcceptedAt + ")");
+      a2.TermsAccepted = "0"; a2.Save(ap);
+      Check(About.NeedsConsent(Settings.Load(ap)), "Nieuwe voorwaarden: opnieuw vragen");
+      System.IO.File.WriteAllText(ap, "# NexusPen instellingen\r\nLanguage=nl\r\nUsageV2=True\r\nUsage=True\r\nUsageCats=255\r\n"); var a3 = Settings.Load(ap);
+      Check(About.NeedsConsent(a3) && a3.MakerView && a3.Usage, "Wie NexusPen al had: pagina Gebruik blijft, en een keer akkoord");
+      System.IO.File.WriteAllText(ap, "# NexusPen instellingen\r\nLanguage=nl\r\nUsageV2=True\r\n");
+      Check(!Settings.Load(ap).MakerView, "Afgebroken bestand laat de pagina Gebruik niet zien");
+      using (var slot2 = new System.IO.FileStream(ap, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+        Check(Settings.Load(ap).LoadFailed, "Bestand op slot wordt herkend");
+      Check(!Settings.Load(ap).LoadFailed, "Gewoon bestand is geen fout");
+      try { System.IO.File.Delete(ap); System.IO.File.Delete(ap + ".bak"); } catch { }
+      bool lic = true; foreach (var li in About.Licenses) { string lt = About.LicenseText(li[2]); if (lt == null || lt.Length < 200) lic = false; }
+      Check(lic, "Alle licentieteksten zitten in het programma");
+      bool pageIcons = true; foreach (string ic in new[] { "over", "mail", "document", "extern", "schild", "vraag", "rechts", "links", "oog" }) if (!Icons.Has(ic)) pageIcons = false;
+      Check(pageIcons, "Icoontjes van Over en het akkoordscherm bestaan");
+    }
+
     // 11. Stempels
     bool stOk = true;
     using (var sb = new Bitmap(200, 200, PixelFormat.Format32bppArgb)) using (var sg = Graphics.FromImage(sb)) {
@@ -530,6 +581,28 @@ static class Tests {
           Check(d.Width == 400 && d.Height == 50, "Glas echt: zo groot als het venster");
         }
       } finally { Glas.CaptureForTest = null; }
+    }
+
+    // Veilig wegschrijven: na stroomuitval (bestand vol nullen) komt de vorige versie terug
+    {
+      string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_veilig_" + Guid.NewGuid().ToString("N"));
+      System.IO.Directory.CreateDirectory(dir);
+      string f = System.IO.Path.Combine(dir, "x.ini");
+      SafeFile.Write(f, "# NexusPen\r\nA=1\r\n", true);
+      SafeFile.Write(f, "# NexusPen\r\nA=2\r\n", true);
+      Check(SafeFile.ReadLines(f)[1] == "A=2", "Veilig bewaren: de nieuwste versie");
+      System.IO.File.WriteAllBytes(f, new byte[64]);   // zoals na stroomuitval
+      Check(SafeFile.ReadLines(f).Length > 1 && SafeFile.ReadLines(f)[1] == "A=1", "Kapot bestand: de vorige versie wordt gelezen");
+      System.IO.File.WriteAllText(f, "");
+      Check(SafeFile.ReadLines(f)[1] == "A=1", "Leeg bestand: de vorige versie wordt gelezen");
+      try { System.IO.Directory.Delete(dir, true); } catch { }
+    }
+
+    // Weggegumde gaatjes gaan mee naar een ander scherm (zoals de punten)
+    {
+      Stroke h = new Stroke(); h.Tool = Tool.Pen; h.Pts.Add(new PointF(100, 100)); h.Holes = new List<RectangleF> { new RectangleF(90, 90, 20, 20) };
+      Render.MapHoles(h, -50, -50, 2f, 10, 20);
+      Check(Math.Abs(h.Holes[0].X - 90) < 0.01 && Math.Abs(h.Holes[0].Y - 100) < 0.01 && Math.Abs(h.Holes[0].Width - 40) < 0.01, "Gaatjes mee bij een ander scherm: " + h.Holes[0]);
     }
 
     Console.WriteLine(fails == 0 ? "\nALLE TESTS GESLAAGD" : "\n" + fails + " TEST(S) MISLUKT");

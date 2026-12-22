@@ -7,11 +7,16 @@ De spec staat in `docs/SPEC-verkoopversie.md`.
 
 ## Bouwen (Claude Code)
 
-Nog niet begonnen. Wacht op "begin met bouwen" van Rida.
+Stap 1 (review) en stap 2 (spec punt 3 en 4) zijn klaar. Hierna: spec punt 2 en 5.
 
-- [ ] Code review afronden en de ernstige punten herstellen
-- [ ] Spec punt 3: gebruiksstatistieken standaard uit, echt anoniem
-- [ ] Spec punt 4: updates via de Store (GitHub-controle uit in de Store-versie)
+- [x] 22-12-2026: Code review afronden en de ernstige punten herstellen (versie 1.17.0)
+  - [x] 21-12-2026: review van het hele programma gedaan, 6 ernstige, 10 middel en 13 kleine punten, plus 3 beslissingen voor Rida. Zie `docs/REVIEW-verkoopversie.md`
+  - [x] 22-12-2026: beslissingen B1 tot B3 van Rida (zijn voorstellen akkoord)
+  - [x] 22-12-2026: hersteld: alle ernstige, middel en kleine punten behalve K11 (alleen snelheid, uitgesteld)
+- [x] 22-12-2026 (versie 1.18.0): Spec punt 3: gebruiksstatistieken standaard uit, echt anoniem
+  - [ ] Het vinkje op het akkoordscherm komt bij punt 2. Er wordt niets verstuurd, dus er is nog geen installatienummer
+- [x] 22-12-2026 (versie 1.18.0): Spec punt 4: updates via de Store (GitHub-controle uit in de Store-versie)
+  - [ ] Nog nakijken in het echte Store-pakket (punt 7), ook na een herstart door NexusPen zelf
 - [ ] Spec punt 2: akkoordscherm bij de eerste start
 - [ ] Spec punt 5: scherm Over met licenties
 - [ ] Spec punt 1: Pro-slot met proef van 14 dagen (add-on `nexuspen_pro`)

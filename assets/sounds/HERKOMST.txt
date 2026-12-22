@@ -1,0 +1,7 @@
+Timer sounds in NexusPen
+
+The five timer sounds (singing bowl, three tones, piano, harp and bells) were made
+in 2026 for NexusPen by Nexus of Language, with ElevenLabs Sound Effects.
+They were shortened and evened out in volume afterwards.
+
+They are part of NexusPen and are not free sounds: please do not use them on their own.

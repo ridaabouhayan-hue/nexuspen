@@ -257,6 +257,9 @@ namespace NexusPen
             baseS = Math.Max(1f, W.UiScaleAt(new Point(wa.X + wa.Width / 2, wa.Y + wa.Height / 2)));
             S = baseS * ov.Cfg.TimerZoom;
             Rebuild();
+            // nooit groter dan het nieuwe scherm (een grote timer naar een kleine beamer)
+            float fit = Math.Min(wa.Width * 0.95f / Math.Max(1, Width), wa.Height * 0.95f / Math.Max(1, Height));
+            if (fit < 1f) { S *= fit; Rebuild(); }
             int x = wa.Left + (int)(Math.Max(0, Math.Min(1, fx)) * Math.Max(0, wa.Width - Width)), y = wa.Top + (int)(Math.Max(0, Math.Min(1, fy)) * Math.Max(0, wa.Height - Height));
             Location = new Point(x, y);
         }
@@ -463,6 +466,7 @@ namespace NexusPen
             }
             if (!running && !done) clock.Stop();
             if (done && (now - doneAt).TotalSeconds > 6) clock.Stop();   // na een paar keer knipperen blijft 00:00 gewoon staan
+            if (!Visible) return;   // verborgen (ingeklapt): niet tekenen; bij weer tonen tekent hij zich meteen opnieuw
             if (full) { string k = FullKey(); if (k == lastFullKey) return; lastFullKey = k; }
             Invalidate();
         }

@@ -233,7 +233,13 @@ namespace NexusPen
         // het balkje is versleept: het glas gaat mee
         public void FollowStrip(Point stripLoc, Size stripSize)
         {
-            Location = new Point(stripLoc.X + stripSize.Width / 2 - Width / 2, stripLoc.Y - Height - 4);
+            // boven het balkje, en altijd binnen het scherm (past het erboven niet, dan eronder)
+            Rectangle wa = Screen.FromPoint(new Point(stripLoc.X + stripSize.Width / 2, stripLoc.Y + stripSize.Height / 2)).WorkingArea;
+            int x = stripLoc.X + stripSize.Width / 2 - Width / 2, y = stripLoc.Y - Height - 4;
+            if (y < wa.Top) y = stripLoc.Y + stripSize.Height + 4;
+            x = Math.Max(wa.Left, Math.Min(wa.Right - Width, x));
+            y = Math.Max(wa.Top, Math.Min(wa.Bottom - Height, y));
+            Location = new Point(x, y);
         }
 
         protected override void WndProc(ref Message m)
