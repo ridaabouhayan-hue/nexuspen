@@ -153,6 +153,9 @@ namespace NexusPen
                         updating = false;
                         if (file == null)
                         {
+                            // misschien staat er intussen alweer een nieuwere: opnieuw kijken, anders bleef deze knop het proberen
+                            PendingUpdate = null; SetupTrayMenu(); RefreshSettingsWindow();
+                            CheckForUpdateNow(null);
                             tray.ShowBalloonTip(6000, App.Name, L.T("Bijwerken lukte niet. Probeer het later nog eens, of download hem zelf van de downloadpagina."), ToolTipIcon.Warning);
                             return;
                         }

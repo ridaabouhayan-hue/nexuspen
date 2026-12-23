@@ -8,6 +8,7 @@ Add-Type -Namespace Np -Name Win2 -MemberDefinition @'
 '@
 function Check([bool]$ok, [string]$text) { if (-not $ok) { throw "FOUT  $text" }; Write-Host "OK    $text" }
 function Run([string]$exe, [string[]]$opt) { $p = Start-Process $exe -ArgumentList $opt -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "$exe hangt" }; $p.ExitCode }
+function Wait-Box([string]$title) { for ($i = 0; $i -lt 60; $i++) { $h = [Np.Win2]::FindWindow("#32770", $title); if ($h -ne [IntPtr]::Zero) { return $h }; Start-Sleep -Milliseconds 250 }; return [IntPtr]::Zero }
 $stil = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
 $gewoon = Join-Path $env:LOCALAPPDATA "Programs\NexusPen"; $test = Join-Path $env:LOCALAPPDATA "Programs\NexusPen Test"
 $ini = Join-Path $env:APPDATA "NexusPen\instellingen.ini"; $iniTest = Join-Path $env:APPDATA "NexusPen Test\instellingen.ini"
@@ -25,6 +26,11 @@ try {
   Start-Sleep 7
   Check (-not $t.HasExited) "NexusPen Test draait"
   Check ((Get-FileHash $ini).Hash -eq $was) "De instellingen van de gewone NexusPen zijn niet aangeraakt"
+  $g = Start-Process "$gewoon\NexusPen.exe" -PassThru; $null = $g.Handle; $all += $g
+  $h = Wait-Box "NexusPen"
+  Check ($h -ne [IntPtr]::Zero) "Andersom: de gewone NexusPen zegt dat NexusPen Test nog aan staat"
+  [void][Np.Win2]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+  Check ($g.WaitForExit(10000) -and $g.ExitCode -eq 0) "Annuleren: die stopt"
   $t.Kill(); $t.WaitForExit()
 
   # de gewone draait: de testversie vraagt om die eerst af te sluiten
@@ -32,8 +38,7 @@ try {
   Start-Sleep 6
   Check (-not $g.HasExited) "De gewone NexusPen draait"
   $t = Start-Process "$test\NexusPen-Test.exe" -PassThru; $null = $t.Handle; $all += $t
-  $h = [IntPtr]::Zero
-  for ($i = 0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $h = [Np.Win2]::FindWindow("#32770", "NexusPen Test") }
+  $h = Wait-Box "NexusPen Test"
   Check ($h -ne [IntPtr]::Zero) "Samen: NexusPen Test zegt dat de gewone nog aan staat"
   [void][Np.Win2]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)   # sluiten = annuleren
   Check ($t.WaitForExit(10000) -and $t.ExitCode -eq 0) "Annuleren: NexusPen Test stopt"

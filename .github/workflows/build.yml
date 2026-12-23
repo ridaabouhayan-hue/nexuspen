@@ -209,9 +209,17 @@ jobs:
         run: |
           { echo "Om nieuwe dingen te proberen voordat ze in NexusPen komen. Staat los naast je gewone NexusPen: paars logo, eigen instellingen en eigen tekeningen."
             echo; echo "Laatste wijziging: $(printf '%s' "$BERICHT" | head -n 1)"; } > tekst.md
-          gh release delete test --cleanup-tag --yes 2>/dev/null || true
-          sleep 3
-          gh release create test out/NexusPen-Test-Setup.exe --prerelease --target "$GITHUB_SHA" --title "NexusPen Test $NUMMER" --notes-file tekst.md
+          staat=$(gh release view test --json name --jq .name 2>/dev/null | sed 's/^NexusPen Test //' || true)
+          if [ -z "$staat" ]; then
+            gh release create test out/NexusPen-Test-Setup.exe --prerelease --target "$GITHUB_SHA" --title "NexusPen Test $NUMMER" --notes-file tekst.md
+          elif [ "$staat" != "$NUMMER" ] && [ "$(printf '%s\n%s\n' "$staat" "$NUMMER" | sort -V | tail -n 1)" = "$staat" ]; then
+            echo "Er staat al een nieuwere: $staat"
+          else
+            # dezelfde plek bijwerken: eerst het bestand, dan pas het nummer
+            gh release upload test out/NexusPen-Test-Setup.exe --clobber
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/test" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release edit test --prerelease --title "NexusPen Test $NUMMER" --notes-file tekst.md
+          fi
 
   # Een Release met de setup en de losse exe. Vanzelf zodra er een nieuw versienummer op main staat en alles groen is,
   # of bij een versietag. Staat die versie er al, dan gebeurt er niets.

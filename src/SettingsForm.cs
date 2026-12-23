@@ -1805,7 +1805,7 @@ namespace NexusPen
                 {
                     if (new FileInfo(od.FileName).Length > 256 * 1024 || !Settings.LooksLikeSettings(od.FileName)) { Notice(L.T("Dit is geen bestand met NexusPen-instellingen.")); return; }
                     if (MessageBox.Show(this, L.T("Je instellingen op deze computer vervangen door die uit het bestand? Je tekeningen blijven staan."), App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                    try { File.Copy(Settings.FilePath, Settings.FilePath + ".voor-import", true); } catch { }   // voor de zekerheid: de oude bewaren
+                    if (!Viewing.On) try { File.Copy(Settings.FilePath, Settings.FilePath + ".voor-import", true); } catch { }   // voor de zekerheid: de oude bewaren
                     Settings other = Settings.Load(od.FileName);   // leest alleen bekende instellingen, met de gewone controles
                     foreach (System.Reflection.FieldInfo f in typeof(Settings).GetFields())
                         if (!f.IsStatic && !f.IsInitOnly && Array.IndexOf(PerComputer, f.Name) < 0 && (Pro.Active || Array.IndexOf(ProChoices, f.Name) < 0)) f.SetValue(Cfg, f.GetValue(other));
@@ -1936,7 +1936,7 @@ namespace NexusPen
             float colW = overview ? contentW * 0.52f : contentW;
             float y = Heading(contentTop, L.T("Gebruik"), L.T("Alleen op deze pc.")), top = y;
             if (!StorePackage.Managed)
-                y = Segments(y, L.T("Bekijk als"), L.T("Zo ziet een klant NexusPen. Je eigen instellingen komen daarna gewoon terug."), new[] { L.T("Mijn versie"), L.T("Proef"), L.T("Gratis"), "Pro" },
+                y = Segments(y, L.T("Bekijk als"), L.T("Zo ziet een klant NexusPen. Je eigen instellingen en tekeningen komen daarna gewoon terug."), new[] { L.T("Mijn versie"), L.T("Proef"), L.T("Gratis"), "Pro" },
                     delegate { return Viewing.On ? Overlay.ViewNow + 1 : 0; }, delegate(int i)
                     {
                         // dit venster gaat daarbij dicht: dus net na deze klik

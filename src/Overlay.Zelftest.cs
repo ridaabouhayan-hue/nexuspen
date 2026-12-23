@@ -1026,7 +1026,7 @@ namespace NexusPen
                 foreach (System.Reflection.FieldInfo f in typeof(Settings).GetFields()) if (!f.IsStatic && !f.IsInitOnly) sb.Append(f.Name).Append('=').Append(f.GetValue(Cfg)).Append('\n');
                 return sb.ToString();
             };
-            int keepTheme = Cfg.ThemeIndex; string keepLayout = Cfg.BarLayout; bool keepUse = Cfg.Usage;
+            int keepTheme = Cfg.ThemeIndex; string keepLayout = Cfg.BarLayout; bool keepUse = Cfg.Usage, hadUse = Usage.HasData, keepShared = Cfg.BoardShared;
             try
             {
                 // een eigen versie die er anders uitziet dan standaard
@@ -1035,12 +1035,24 @@ namespace NexusPen
                 if (settingsForm != null && settingsForm.Visible) settingsForm.Hide();
                 Usage.Log("klik", "pen", "balk"); Usage.Flush(); bool had = Usage.HasData;
                 SyncCfg(); Cfg.Save();
+                SetBoardShared(false);   // scherm en bord apart: dan kan er iets door elkaar lopen
+                Stroke pageLine = new Stroke(); pageLine.Tool = Tool.Pen; pageLine.Color = Color.Blue; pageLine.Width = 5; pageLine.Pts.Add(new PointF(300, 500)); pageLine.Pts.Add(new PointF(420, 520));
+                pages[pageIndex].Add(pageLine); SaveNow(); Cfg.Save();
                 string mine = all(), file = File.ReadAllText(Settings.FilePath); float w = PenWidth;
+                List<Stroke> myScreen = screenStrokes; int myCount = strokes.Count, myPages = pages.Count, myPage = pageIndex, myUndo = undo.Count;
+                string myFiles = File.ReadAllText(StrokeStore.CurrentPath) + File.ReadAllText(StrokeStore.BoardPath(pageIndex));
+                check(myCount > 0, "er staat een tekening");
 
                 ViewAs(0); screen("34-bekijk-proef");
                 check(Viewing.On && Pro.State == Pro.Why.Trial && Pro.DaysLeft == 14, "proef");
                 check(Cfg.ThemeIndex == 0 && Cfg.BarLayout == "" && !Cfg.MakerView && !Cfg.Usage && StorePackage.Active, "standaard zoals bij een klant");
                 SetTool(Tool.Text); check(CurrentTool == Tool.Text, "in de proef is Tekst open");
+                SetTool(Tool.Mouse);
+                check(strokes.Count == 0, "een klant begint met een leeg scherm");
+                // tekenen, het bord gebruiken, bewaren en alles wissen: niets daarvan mag bij jouw tekening komen
+                Stroke its = pageLine.Clone(); Checkpoint(); strokes.Add(its); MarkChanged(); SaveNow(); SaveExplicit();
+                SetBoard(Board.White); NewPage(); strokes.Add(its.Clone()); MarkChanged(); SaveNow(); CloseBoard(); ClearAll(); SaveNow(); RestorePrevious();
+                check(File.ReadAllText(StrokeStore.CurrentPath) + File.ReadAllText(StrokeStore.BoardPath(myPage)) == myFiles, "je tekening op de schijf blijft zoals hij was");
                 ViewAs(1); screen("34-bekijk-gratis");
                 check(Pro.State == Pro.Why.Free && !DrawMode, "gratis");
                 ProAsked = null; SetTool(Tool.Text); check(CurrentTool != Tool.Text && ProAsked != null, "Tekst op slot");
@@ -1065,15 +1077,20 @@ namespace NexusPen
                 check(!Viewing.On && !StorePackage.Active && Pro.State == Pro.Why.Own && viewPill == null, "weer je eigen versie");
                 string now = all();
                 check(now == mine && PenWidth == w, "alle instellingen terug");
+                check(ReferenceEquals(strokes, myScreen) && strokes.Count == myCount && pages.Count == myPages && pageIndex == myPage && pages[pageIndex].Contains(pageLine) && !ReferenceEquals(pages[pageIndex], strokes) && undo.Count == myUndo, "je tekening en je bord terug");
+                SaveNow(); check(File.ReadAllText(StrokeStore.CurrentPath) + File.ReadAllText(StrokeStore.BoardPath(myPage)) == myFiles, "en precies zo bewaard");
                 if (now != mine) { string[] a = mine.Split('\n'), b = now.Split('\n'); for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) Console.WriteLine("  was " + a[i] + ", nu " + b[i]); }
                 screen("34-bekijk-terug");
                 // afsluiten terwijl je kijkt: ook dan je eigen instellingen
-                ViewAs(1); ViewOwn(true); check(Cfg.ThemeIndex == 3 && Cfg.StampNext == 7 && !Viewing.On, "afsluiten tijdens het kijken");
+                ViewAs(1); ViewOwn(true); check(Cfg.ThemeIndex == 3 && Cfg.StampNext == 7 && !Viewing.On && ReferenceEquals(strokes, myScreen), "afsluiten tijdens het kijken");
+                pages[pageIndex].Remove(pageLine);
             }
             catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Bekijk als: " + ex); }
             finally
             {
                 if (Viewing.On) ViewOwn(false);
+                if (!hadUse) Usage.Clear();
+                SetBoardShared(keepShared);
                 Cfg.ThemeIndex = keepTheme; Cfg.BarLayout = keepLayout; Cfg.Chalk = false; Cfg.StampNext = 1; Cfg.Usage = keepUse; PenWidth = 4;
                 ApplySettings(); SetTool(Tool.Mouse);
             }
@@ -1569,8 +1586,8 @@ namespace NexusPen
             SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
             timer.Stop();
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
-            ViewOwn(true);   // keek je als een klant: eerst je eigen instellingen terug
-            SyncCfg();
+            // keek je als een klant: je eigen instellingen terug (die waren al bijgewerkt, ook waar je balk stond)
+            if (Viewing.On) ViewOwn(true); else SyncCfg();
             if (Program.SelfTest) Cfg.MakerView = makerBefore;
             Cfg.Save();
             SaveNow();

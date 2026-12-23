@@ -83,7 +83,7 @@ namespace NexusPen
             if (clear)
             {
                 // eerst bewaren als "vorige", zodat Vorige tekening terugzetten (Instellingen > Opslaan) het bord terugbrengt
-                try { StoreActive(); SaveNow(); StrokeStore.ArchiveBoard(); } catch (Exception ex) { Log.Error("Bord bewaren voor wissen", ex); }
+                try { StoreActive(); SaveNow(); if (!Viewing.On) StrokeStore.ArchiveBoard(); } catch (Exception ex) { Log.Error("Bord bewaren voor wissen", ex); }
             }
             SetBoard(Board.None);
             if (clear)

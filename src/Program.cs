@@ -114,16 +114,16 @@ namespace NexusPen
         }
 
         // De testversie samen met de gewone NexusPen: twee tekenlagen en dezelfde sneltoetsen, dat zit elkaar in de weg.
-        const string OwnMutex = "NexusPen_EenKeerStarten";
+        const string OwnMutex = "NexusPen_EenKeerStarten", TestMutex = "NexusPenTest_EenKeerStarten";
         static bool OtherClosed()
         {
             while (true)
             {
-                try { using (Mutex.OpenExisting(OwnMutex)) { } }
+                try { using (Mutex.OpenExisting(App.Test ? OwnMutex : TestMutex)) { } }
                 catch (WaitHandleCannotBeOpenedException) { return true; }
                 catch { return true; }
                 try { L.Set(Settings.Load().Language); } catch { }
-                if (MessageBox.Show(L.T("Je gewone NexusPen staat nog aan. Sluit die eerst af (rechtsklik op het logo) en klik dan op Opnieuw."), App.Name, MessageBoxButtons.RetryCancel, MessageBoxIcon.Information) != DialogResult.Retry) return false;
+                if (MessageBox.Show(L.F("{0} staat nog aan. Sluit die eerst af (rechtsklik op het logo) en klik dan op Opnieuw.", App.Test ? "NexusPen" : "NexusPen Test"), App.Name, MessageBoxButtons.RetryCancel, MessageBoxIcon.Information) != DialogResult.Retry) return false;
             }
         }
 
@@ -151,7 +151,7 @@ namespace NexusPen
             Overlay.StartCollapsed = Array.IndexOf(args, "--opstarten") >= 0;   // bij het opstarten van Windows: ingeklapt beginnen
             if (StorePackage.StartedByWindows()) Overlay.StartCollapsed = true;   // (in het Store-pakket kan Windows geen --opstarten meegeven)
             bool created;
-            using (Mutex m = new Mutex(true, SelfTest ? "NexusPen_Zelftest" : App.Test ? "NexusPenTest_EenKeerStarten" : OwnMutex, out created))
+            using (Mutex m = new Mutex(true, SelfTest ? "NexusPen_Zelftest" : App.Test ? TestMutex : OwnMutex, out created))
             {
                 if (!created && hi >= 0)
                 {
@@ -168,7 +168,7 @@ namespace NexusPen
                     return 0;
                 }
                 SetDpiAwareness();
-                if (App.Test && !SelfTest && hi < 0 && !OtherClosed()) return 0;
+                if (!SelfTest && hi < 0 && !Overlay.StartCollapsed && !OtherClosed()) return 0;
                 if (reclameDir != null) Reclame.BiggerScreen();
                 StartProfile();
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

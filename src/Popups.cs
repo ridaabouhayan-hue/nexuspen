@@ -986,6 +986,8 @@ namespace NexusPen
             Rebuild();
             Rectangle wa = Screen.FromPoint(Control.MousePosition).WorkingArea;
             Location = new Point(wa.Left + (wa.Width - Width) / 2, wa.Bottom - Height - (int)(40 * S));
+            ViewPill vp = ov.ViewPillNow;   // niet over het balkje "Bekijk als"
+            if (vp != null && vp.Visible && vp.Bounds.IntersectsWith(Bounds)) Top = vp.Top - Height - (int)(10 * S);
             if (!Visible) Show();
             W.KeepOnTop(Handle);
             hideTimer.Stop(); hideTimer.Start();
