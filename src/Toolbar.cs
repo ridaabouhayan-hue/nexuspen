@@ -588,7 +588,7 @@ namespace NexusPen
                     it.Paint = delegate(Graphics g, Item item, bool hv)
                     {
                         RectangleF hl = Highlight(item.R);
-                        if (o.Recording)
+                        if (o.Recording || ShowRecordingForTest)
                         {
                             using (GraphicsPath gp = Svg.RoundRect(hl, 7 * S)) using (SolidBrush b = new SolidBrush(Color.FromArgb(hv ? 220 : 239, hv ? 38 : 68, hv ? 38 : 68))) g.FillPath(b, gp);
                             float d = IconSize * 0.46f;
@@ -1650,6 +1650,8 @@ namespace NexusPen
             }
             catch (Exception ex) { Log.Error("Vensters klaarzetten", ex); }
         }
+
+        public bool ShowRecordingForTest;   // alleen voor de beelden: de opnameknop zoals hij er tijdens het opnemen uitziet
 
         // Voor de beelden op GitHub (--reclame): de balk scherp tekenen op een eigen schaal (los van het scherm)
         public Bitmap RenderAtForTest(float scale)

@@ -673,6 +673,14 @@ namespace NexusPen
             AdDraw(AdLine(830, 820, 1090, 990, 0), 250);
             AdScene("scene-shapes");
 
+            // verpixelen: het kaartnummer onleesbaar maken (een verzonnen gast en nummer)
+            SetTool(Tool.Mouse); ClearNow();
+            AdSlide("5-booking");
+            Cfg.PixelStyle = 0; SetTool(Tool.Pixel);
+            AdDraw(AdLine(205, 590, 790, 654, 0), 400);
+            AdWait(300);
+            AdScene("scene-pixelate");
+
             // het groene bord met ruitjes: een balk op twee steunpunten (12 kN in het midden, dus 6 kN per kant)
             SetTool(Tool.Mouse); ClearNow();
             Cfg.BoardBg = 2; Cfg.BoardZoom = 1.5f; Cfg.TextSize = 56;
@@ -694,14 +702,19 @@ namespace NexusPen
 
             // de staande balk met alleen de knoppen van het eerste scherm, met steeds een ander gereedschap gekozen
             AdSlide("0-wallpaper");
-            const string side = "pen,markeer,vormen|bord,loep,focus,timer|kleur";
-            Tool[] tools = { Tool.Pen, Tool.Marker, Tool.Rect, Tool.Loupe, Tool.Focus };
-            string[] names = { "pen", "highlighter", "shapes", "magnifier", "spotlight" };
+            const string side = "pen,markeer|opnemen,pixel,bord|loep,focus,timer|kleur";
+            Tool[] tools = { Tool.Pen, Tool.Marker, Tool.Pixel, Tool.Loupe, Tool.Focus };
+            string[] names = { "pen", "highlighter", "pixelate", "magnifier", "spotlight" };
             for (int i = 0; i < tools.Length; i++) { SetTool(tools[i]); AdStill("side-" + names[i], 0, true, side, 0, 0, 3f); }
             SetTool(Tool.Mouse); SetBoard(Board.Black); AdStill("side-board", 0, true, side, 0, 0, 3f); SetBoard(Board.None); SetTool(Tool.Mouse);
             if (!TimerVisible) ToggleTimer();
             AdStill("side-timer", 0, true, side, 0, 0, 3f);
             if (TimerVisible) lesTimer.Hide();
+            toolbar.ShowRecordingForTest = true; AdStill("side-record", 0, true, side, 0, 0, 3f); toolbar.ShowRecordingForTest = false;
+            // de grote balk bovenaan: met alle knoppen die eronder worden uitgelegd
+            SetTool(Tool.Pen);
+            AdStill("still-bar-hero", 0, false, "muis|pen,markeer,laser|vormen,tekst,gum,kleur|focus,loep,pixel|bord,timer,opnemen|undo|instellingen", 0, 0, 3f);
+            SetTool(Tool.Mouse);
             Cfg.BarLayout = ""; Cfg.Vertical = false; ApplySettings();
         }
 
