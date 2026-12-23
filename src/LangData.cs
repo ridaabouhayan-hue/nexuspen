@@ -248,7 +248,7 @@ namespace NexusPen
             new string[] { "Vinkje", "Check mark", "Coche", "Visto", "Visto", "Onay işareti", "Галочка", "علامة صح", "对勾" },
             new string[] { "Kruis", "Cross", "Croix", "Cruz", "Xis", "Çarpı", "Крестик", "علامة خطأ", "叉号" },
             new string[] { "Ster", "Star", "Étoile", "Estrella", "Estrela", "Yıldız", "Звезда", "نجمة", "星星" },
-            new string[] { "Vraagteken", "Question mark", "Point d'interrogation", "Interrogación", "Ponto de interrogação", "Soru işareti", "Вопросительный знак", "علامة استفهام", "问号" },
+            new string[] { "Vraagteken", "Question mark", "Point d'interrogation", "Interrogación", "Ponto de interrogação", "Soru işareti", "Вопрос", "علامة استفهام", "问号" },
             new string[] { "Zo-zo", "So-so", "Bof", "Regular", "Mais ou menos", "Şöyle böyle", "Так себе", "لا بأس", "一般般" },
             new string[] { "NexusPen instellingen", "NexusPen settings", "Paramètres de NexusPen", "Ajustes de NexusPen", "Configurações do NexusPen", "NexusPen ayarları", "Настройки NexusPen", "إعدادات NexusPen", "NexusPen 设置" },
             new string[] { "Opgeslagen", "Saved", "Enregistré", "Guardado", "Salvo", "Kaydedildi", "Сохранено", "تم الحفظ", "已保存" },

@@ -232,7 +232,7 @@ namespace NexusPen
                 {
                     // een klein beetje kleiner valt niet op; daarna liever twee regels dan heel kleine letters
                     bool may = text.IndexOf(' ') > 0 && text.IndexOf(":\\", StringComparison.Ordinal) < 0, found = false;
-                    for (float u = px; u >= px * 0.93f && !found; u -= 0.5f) if (Wide1(g, text, u, bold) <= ri.Width) { use = u; found = true; }
+                    for (float u = px; u >= px * (px > 12 ? 0.93f : 1f) && !found; u -= 0.5f) if (Wide1(g, text, u, bold) <= ri.Width) { use = u; found = true; }
                     for (float u = px; u >= px * 0.74f && !found; u -= 0.5f)
                     {
                         use = u;
@@ -1156,7 +1156,7 @@ namespace NexusPen
             if (k == "kleur") using (SolidBrush b = new SolidBrush(ov.CurrentColor)) g.FillEllipse(b, r.X + r.Width / 2 - 9 * S, r.Y + r.Height / 2 - 9 * S, 18 * S, 18 * S);
             else if (Toolbar.IsQuickColor(k)) QuickDots(g, new PointF(r.X + r.Width / 2, r.Y + r.Height / 2), 7 * S);
             else Icons.Draw(g, Toolbar.IconOf(k), r, 21 * S, t.Icon, 2f);
-            Txt(g, Toolbar.NameOf(k), new RectangleF(r.X - 9 * S, r.Bottom + 2 * S, r.Width + 18 * S, 16 * S), t.Muted, 10, false, StringAlignment.Center, false);
+            Txt(g, Toolbar.NameOf(k), new RectangleF(r.X - 13 * S, r.Bottom + 2 * S, r.Width + 26 * S, 16 * S), t.Muted, 10, false, StringAlignment.Center, false);
         }
 
         int InsertIndex(Point p)

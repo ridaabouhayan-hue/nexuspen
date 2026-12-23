@@ -35,7 +35,7 @@ Stempel | Stamp | Tampon | Sello | Carimbo | Damga | Штамп | ختم | 图�
 Vinkje | Check mark | Coche | Visto | Visto | Onay işareti | Галочка | علامة صح | 对勾
 Kruis | Cross | Croix | Cruz | Xis | Çarpı | Крестик | علامة خطأ | 叉号
 Ster | Star | Étoile | Estrella | Estrela | Yıldız | Звезда | نجمة | 星星
-Vraagteken | Question mark | Point d'interrogation | Interrogación | Ponto de interrogação | Soru işareti | Вопросительный знак | علامة استفهام | 问号
+Vraagteken | Question mark | Point d'interrogation | Interrogación | Ponto de interrogação | Soru işareti | Вопрос | علامة استفهام | 问号
 Nummer | Number | Numéro | Número | Número | Numara | Номер | رقم | 数字
 Telt vanzelf op: 1, 2, 3. Rechtsklik = weer bij 1 beginnen | Counts up by itself: 1, 2, 3. Right-click = start at 1 again | Compte tout seul : 1, 2, 3. Clic droit = recommencer à 1 | Cuenta automáticamente: 1, 2, 3. Clic derecho = volver a empezar en 1 | Conta sozinho: 1, 2, 3. Clique direito = começar do 1 de novo | Kendiliğinden artar: 1, 2, 3. Sağ tık = yeniden 1'den başla | Считает сам: 1, 2, 3. Правая кнопка = начать снова с 1 | يزيد تلقائيًا: 1، 2، 3. نقر بالزر الأيمن = البدء من 1 مجددًا | 自动递增：1、2、3。右键 = 从 1 重新开始
 Grootte van de stempel | Stamp size | Taille du tampon | Tamaño del sello | Tamanho do carimbo | Damga boyutu | Размер штампа | حجم الختم | 图章大小
