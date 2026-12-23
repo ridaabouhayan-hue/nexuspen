@@ -230,11 +230,19 @@ namespace NexusPen
                 KeyValuePair<float, bool> known;
                 if (!fits.TryGetValue(key, out known))
                 {
-                    int lineH, w1 = Wide1(g, text, px, bold, out lineH);
-                    bool may = w1 > ri.Width && lineH * 2 <= ri.Height + 4 * S && text.IndexOf(' ') > 0 && text.IndexOf(":\\", StringComparison.Ordinal) < 0;
-                    // een klein beetje kleiner valt niet op; daarna liever twee regels in de gewone grootte dan heel kleine letters
-                    while (w1 > ri.Width && use > px * (may ? 0.93f : 0.8f)) { use -= 0.5f; w1 = Wide1(g, text, use, bold, out lineH); }
-                    if (may && w1 > ri.Width) { two = true; use = px; }
+                    // een klein beetje kleiner valt niet op; daarna liever twee regels dan heel kleine letters
+                    bool may = text.IndexOf(' ') > 0 && text.IndexOf(":\\", StringComparison.Ordinal) < 0, found = false;
+                    for (float u = px; u >= px * 0.93f && !found; u -= 0.5f) if (Wide1(g, text, u, bold) <= ri.Width) { use = u; found = true; }
+                    for (float u = px; u >= px * 0.74f && !found; u -= 0.5f)
+                    {
+                        use = u;
+                        if (Wide1(g, text, u, bold) <= ri.Width) found = true;
+                        else if (may) using (Font f = F(u, bold))
+                        {
+                            Size z = TextRenderer.MeasureText(g, text, f, new Size(ri.Width, int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak);
+                            if (z.Height <= ri.Height + 4 * S && z.Width <= ri.Width) { two = true; found = true; }
+                        }
+                    }
                     if (fits.Count > 4000) fits.Clear();
                     fits[key] = known = new KeyValuePair<float, bool>(use, two);
                 }
@@ -257,13 +265,9 @@ namespace NexusPen
         readonly Dictionary<string, KeyValuePair<float, bool>> fits = new Dictionary<string, KeyValuePair<float, bool>>();
         readonly Dictionary<string, float> talls = new Dictionary<string, float>();
 
-        int Wide1(Graphics g, string text, float px, bool bold, out int height)
+        int Wide1(Graphics g, string text, float px, bool bold)
         {
-            using (Font f = F(px, bold))
-            {
-                Size z = TextRenderer.MeasureText(g, text, f, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                height = z.Height; return z.Width;
-            }
+            using (Font f = F(px, bold)) return TextRenderer.MeasureText(g, text, f, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width;
         }
 
         // Hoe hoog wordt deze tekst als hij in deze breedte over meer regels mag?
