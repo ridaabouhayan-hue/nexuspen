@@ -493,6 +493,7 @@ namespace NexusPen
 
         void SaveNow()
         {
+            if (Viewing.On) { needSave = false; return; }   // je kijkt als een klant: je eigen tekening staat aan de kant
             if (typingOld != null) return;   // je bent een tekst aan het wijzigen: pas bewaren als die klaar is
             StoreActive();
             try
@@ -510,6 +511,7 @@ namespace NexusPen
         public bool SaveExplicit()
         {
             CloseTextInput(true);
+            if (Viewing.On) { needSave = false; SavedAt = DateTime.Now; RefreshUi(); return true; }   // doen alsof
             SyncCfg();
             Cfg.Save();
             needSave = false;
@@ -593,6 +595,7 @@ namespace NexusPen
         public void RestorePrevious()
         {
             CloseTextInput(true);
+            if (Viewing.On) { if (toolbar != null) toolbar.ShowToast(L.T("Er is geen vorige tekening gevonden."), "", null, "info"); return; }
             if (previousRestored)
             {
                 if (tray != null) tray.ShowBalloonTip(2500, App.Name, L.T("De vorige tekening staat er al."), ToolTipIcon.Info);
