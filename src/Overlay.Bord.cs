@@ -202,6 +202,7 @@ namespace NexusPen
         public void CollapseAll()
         {
             if (allHidden) return;
+            if (toolbar != null) toolbar.HideProCard();
             DropTapDot("inklappen");
             collapsedTool = CurrentTool == Tool.Pixel ? pixelBackTool : CurrentTool;   // nooit terugkomen in de verpixelstand
             collapsedDraw = DrawMode && collapsedTool != Tool.Mouse && collapsedTool != Tool.Pixel;

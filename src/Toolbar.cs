@@ -1398,6 +1398,8 @@ namespace NexusPen
             if (!byKey.ContainsKey(key) && byKey.ContainsKey("meer") && key != "logo") key = "meer";
             bool same = IsOpen(proPopup) && proKey == key && proPopup.Name0 == name;
             if (IsOpen(proPopup) && proPopup.Busy) return true;
+            if (same && (DateTime.Now - proPopup.OpenedAt).TotalMilliseconds < SystemInformation.DoubleClickTime) return true;   // dubbelklik: gewoon open laten
+            clickWasDown = true;   // de klik waarmee je hem opende telt niet als "ergens anders"
             ClosePopups();
             if (same) return true;   // nog een keer op dezelfde knop: dicht
             if (proPopup == null || proPopup.IsDisposed) { proPopup = new ProPopup(ov); proPopup.Owner = this; }
@@ -1406,6 +1408,7 @@ namespace NexusPen
             proPopup.Open(name, ScreenRect(key));
             return true;
         }
+        public void HideProCard() { if (IsOpen(proPopup)) proPopup.Stop(); }
         public ProPopup ProCardForTest { get { return IsOpen(proPopup) ? proPopup : null; } }
 
         void ToggleOverflow()

@@ -830,7 +830,8 @@ namespace NexusPen
             public int Has = -1, Result = 1; public string Cost = "€ 24,99";
             public override int Owned() { return Has; }
             public override string Price() { return Cost; }
-            public override void Buy(IntPtr w, Func<bool> wanted, Action<int> done) { done(Result); }
+            public bool Silent; public Action<int> Late;
+            public override void Buy(IntPtr w, Func<bool> wanted, Action<int> done) { if (Silent) Late = done; else done(Result); }
         }
 
         // Pro: alsof dit de versie uit de Store is. Tijdens de proef alles open, daarna op slot, na kopen meteen weer open.
@@ -910,7 +911,7 @@ namespace NexusPen
                         Rectangle both = Rectangle.Intersect(Rectangle.Inflate(Rectangle.Union(toolbar.Bounds, card.Bounds), 16, 16), Screen.PrimaryScreen.Bounds);
                         using (Bitmap b = new Bitmap(both.Width, both.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(both.Location, Point.Empty, both.Size); b.Save(Path.Combine(shots, "33-pro-kaartje-" + (stand ? "staand" : "liggend") + "-" + code + ".png"), ImageFormat.Png); }
                         if (code == "nl" && !stand) { card.StateForTest("€ 24,99", L.T("Kopen lukt nu niet. Is er internet?")); pic(card, "33-pro-kaartje-mislukt"); card.StateForTest("€ 24,99", null); }
-                        ShowPro(Toolbar.NameOf("tekst")); check(toolbar.ProCardForTest == null, "nog een keer klikken sluit het kaartje");
+                        wait(25); ShowPro(Toolbar.NameOf("tekst")); check(toolbar.ProCardForTest == null, "nog een keer klikken sluit het kaartje");
                     }
                     if (Cfg.Vertical != keepV) { Cfg.Vertical = keepV; ApplySettings(); wait(5); }
                 }
@@ -950,6 +951,13 @@ namespace NexusPen
                 L.Set("nl");
                 using (CodeForm f = new CodeForm(Cfg)) { f.Show(); pic(f, "33-pro-code"); f.StateForTest("AAAA-BBBB-CCCC-DDDD"); pic(f, "33-pro-code-fout"); check(!Pro.Active && f.FitsForTest, "foute code doet niets"); f.Close(); }
 
+                // de Store antwoordt nooit: "Niet nu" en inklappen halen het kaartje weg; antwoordt hij later toch, dan is alles weer gewoon
+                shop.Silent = true; ShowPro(Toolbar.NameOf("tekst")); wait(5);
+                check(toolbar.ProCardForTest != null, "kaartje open voor kopen");
+                toolbar.ProCardForTest.BuyForTest(); wait(3); check(ChoosingImage && toolbar.ProCardForTest != null, "tijdens het betalen blijft het kaartje staan");
+                CollapseAll(); wait(5); check(toolbar.ProCardForTest == null, "inklappen haalt het kaartje weg"); ExpandAll(); wait(5);
+                shop.Late(0); wait(5); check(!ChoosingImage && !Pro.Active, "laat antwoord: alles weer gewoon");
+                shop.Silent = false;
                 // betaald, maar het venster was al dicht: toch open
                 using (ProForm f = new ProForm(Cfg, null)) { f.Show(); wait(3); shop.Result = 1; f.BuyForTest(); f.Close(); wait(5); }
                 check(Pro.State == Pro.Why.Bought, "betaald terwijl het venster dichtging");

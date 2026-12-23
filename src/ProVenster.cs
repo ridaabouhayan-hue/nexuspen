@@ -14,6 +14,7 @@ namespace NexusPen
     {
         public string Name0;      // waar je op klikte, of null
         public bool Busy;
+        public DateTime OpenedAt;
         string price, note;
         Rectangle near;
 
@@ -27,10 +28,13 @@ namespace NexusPen
 
         public void Open(string name, Rectangle anchor)
         {
-            Name0 = name; note = null; near = anchor;
+            Name0 = name; note = null; near = anchor; OpenedAt = DateTime.Now;
             Rebuild(); PlaceNear(near, true); Show();
             if (price == null) ThreadPool.QueueUserWorkItem(delegate { string p = Pro.Shop.Price(); if (p != null) Post(delegate { price = p; Again(); }); });
         }
+
+        // Weg ermee, ook als de Store nog bezig is (is er dan toch betaald, dan gaat Pro gewoon aan)
+        public void Stop() { Busy = false; Hide(); }
 
         void Post(MethodInvoker a) { try { ov.BeginInvoke((MethodInvoker)delegate { if (!IsDisposed) a(); }); } catch { } }
         void Again() { Rebuild(); if (Visible) PlaceNear(near, true); }
@@ -47,7 +51,7 @@ namespace NexusPen
             float nw = TextWidth(no, 13) + 28 * S, bw = TextWidth(BuyText, 13) + 40 * S;
             w = Math.Max(w, nw + 8 * S + bw);
             float y = pad + 28 * S + Lines.Length * 24 * S + (note != null ? 24 * S : 0) + 10 * S;
-            Item a = Add(new RectangleF(pad, y, nw, 36 * S), null, delegate { if (!Busy) Hide(); });
+            Item a = Add(new RectangleF(pad, y, nw, 36 * S), null, delegate { Stop(); });
             a.Paint = delegate(Graphics g, Item it, bool hv) { PaintChip(g, it.R, false, hv, null, null, Color.Empty); Label(g, no, it.R, T.Text, 13, true, StringAlignment.Center); };
             Item b = Add(new RectangleF(pad + nw + 8 * S, y, w - nw - 8 * S, 36 * S), null, Buy);
             b.Paint = delegate(Graphics g, Item it, bool hv)
@@ -90,6 +94,7 @@ namespace NexusPen
             });
         }
 
+        public void BuyForTest() { Buy(); }
         public void StateForTest(string p, string n) { price = p; note = n; Again(); }
     }
 
