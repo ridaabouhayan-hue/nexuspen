@@ -709,6 +709,7 @@ namespace NexusPen
             if (!sizing) return;
             sizing = false; sizingDrag = false; Capture = false;
             if (!keep) SetBarZoom(sizingFrom);
+            if (!IsDisposed) FitBarToScreen();   // nu mogen er weer knoppen bij of af
             ov.Cfg.Save();
             if (toast != null && !toast.IsDisposed && toast.HasAction(sizingDone)) toast.Hide();   // alleen onze eigen melding
             sizingDone = null;
@@ -756,10 +757,13 @@ namespace NexusPen
             int total = 0;
             foreach (string k in Layout(ov.Cfg)) if (k != "|") total++;
             int n = ov.Cfg.ShortenAt > 0 ? Math.Min(ov.Cfg.ShortenAt, total) : total;
+            int wasLimit = fitLimit;
             S = want; fitLimit = 0;
+            // tijdens Grootte aanpassen blijven dezelfde knoppen staan: alleen de maat verandert
+            if (sizing && wasLimit > 0) { n = Math.Min(n, wasLimit); fitLimit = n; }
             float len = LengthWith(n);
             if (len <= room) return;
-            if (room / len < 0.85f)
+            if (!sizing && room / len < 0.85f)
             {
                 while (n > 5 && len > room) len = LengthWith(--n);
                 fitLimit = n;
@@ -778,8 +782,8 @@ namespace NexusPen
             Rectangle wa = Screen.FromPoint(new Point(Left + 10, Top + 10)).WorkingArea;
             ov.Cfg.Vertical = standing;
             ov.ApplySettings();
-            if (vertical) Location = new Point(wa.Left + (int)(12 * S), wa.Top + (wa.Height - Height) / 2);
-            else Location = new Point(wa.Left + (wa.Width - Width) / 2, wa.Top + (int)(12 * S));
+            if (vertical) Location = new Point(wa.Left + (int)(12 * S), Math.Max(wa.Top, wa.Top + (wa.Height - Height) / 2));
+            else Location = new Point(Math.Max(wa.Left, wa.Left + (wa.Width - Width) / 2), wa.Top + (int)(12 * S));
             ov.Cfg.ToolbarX = Left; ov.Cfg.ToolbarY = Top; ov.Cfg.Save();
             Usage.Log("stand", standing ? "staand" : "liggend", "instellingen");
         }
@@ -967,6 +971,7 @@ namespace NexusPen
             if (keys.Contains(key)) return;
             int total = 0; foreach (string k in keys) if (k != "|") total++;
             int limit = ov.Cfg.ShortenAt <= 0 || ov.Cfg.ShortenAt >= total ? total : ov.Cfg.ShortenAt;
+            if (fitLimit > 0 && fitLimit <= limit) limit = Math.Max(1, fitLimit - 1);   // op een te klein scherm: voor de laatste knop die je ziet
             int at = keys.Count, placed = 0;
             for (int i = 0; i < keys.Count; i++)
             {
@@ -1747,6 +1752,7 @@ namespace NexusPen
         }
 
         // ---- wegschuiven naar de rand: de tekeningen blijven staan
+        public void DockForTest() { DockAway(); }
         void DockAway()
         {
             StopSizing(true);
@@ -1781,7 +1787,7 @@ namespace NexusPen
             }
             lipjeMoved = false;
             if (lipje != null) lipje.Hide();
-            if (!collapsed) { Show(); W.KeepOnTop(Handle); }
+            if (!collapsed) { FitBarToScreen(); Show(); W.KeepOnTop(Handle); }   // in de tussentijd gedraaid, of een ander scherm
         }
 
         // ---- inklappen: alles weg, alleen het logo blijft
@@ -1814,6 +1820,7 @@ namespace NexusPen
         public void ShowExpanded()
         {
             collapsed = false;
+            FitBarToScreen();   // in de tussentijd gedraaid, of een ander scherm
             if (tile != null && tile.Visible && logoItem != null && !docked)
             {
                 // de balk komt terug met zijn logo precies op de plek van het logo (ook als je het logo hebt versleept),
