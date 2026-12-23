@@ -547,6 +547,29 @@ namespace NexusPen
         // ---- Algemeen
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
+        // In het Store-pakket regelt Windows het starten. Vragen kan even duren: naast het venster
+        static bool startsWithWindows, startAsked;
+        void AskAutostart()
+        {
+            if (startAsked) return;
+            startAsked = true;
+            StartWork(delegate { return StorePackage.StartsWithWindows(); }, null);
+        }
+        void SetAutostart(bool on)
+        {
+            startsWithWindows = on;
+            StartWork(delegate { return StorePackage.SetStartsWithWindows(on); }, delegate { if (on && !startsWithWindows) Notice(L.T("Zet NexusPen aan bij Windows-instellingen > Apps > Opstarten.")); });
+        }
+        void StartWork(Func<bool> ask, Action after)
+        {
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                bool now = false;
+                try { now = ask(); } catch (Exception ex) { Log.Error("Starten met Windows", ex); }
+                try { BeginInvoke((MethodInvoker)delegate { startsWithWindows = now; if (IsDisposed) return; if (after != null) after(); Invalidate(); }); } catch { }
+            });
+        }
+
         static bool Autostart
         {
             get { try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("NexusPen") != null; } catch { return false; } }
@@ -569,7 +592,8 @@ namespace NexusPen
             Settings c = Cfg;
             float y = Heading(contentTop, L.T("Algemeen"), null);
             y = Section(y, L.T("Starten"));
-            y = Toggle(y, L.T("Starten met Windows"), null, delegate { return Autostart; }, delegate(bool v) { Autostart = v; });
+            if (StorePackage.Active) AskAutostart();
+            y = Toggle(y, L.T("Starten met Windows"), null, delegate { return StorePackage.Active ? startsWithWindows : Autostart; }, delegate(bool v) { if (StorePackage.Active) SetAutostart(v); else Autostart = v; });
             y = Toggle(y, L.T("Tonen in de taakbalk"), null, delegate { return c.InTaakbalk; }, delegate(bool v) { c.InTaakbalk = v; });
             y = Section(y, L.T("Tekenen"));
             y = Toggle(y, L.T("Muiswiel en touchpad veranderen de dikte"), null, delegate { return c.WheelWidth; }, delegate(bool v) { c.WheelWidth = v; });
@@ -621,6 +645,7 @@ namespace NexusPen
                 RectangleF r = new RectangleF(contentX + (i % 2) * (tw + 10 * S), y + (i / 2) * (th + 6 * S), tw, th);
                 Add(r, idx == Theme.Custom ? L.T("Klik om je eigen accentkleur te kiezen") : null, delegate
                 {
+                    if (idx != 0 && ov.NeedPro(L.T("Een ander uiterlijk"))) return;   // terug naar gewoon kan altijd
                     if (idx == Theme.Custom)
                         using (ColorDialog cd = new ColorDialog())
                         {
@@ -642,7 +667,7 @@ namespace NexusPen
                 {
                     int idx = i;
                     RectangleF r = new RectangleF(contentX + i * (ew + 10 * S), y, ew, eh);
-                    Add(r, null, delegate { bool was = c.GlassMode != 0; c.GlassMode = idx; Changed(); Usage.Log("instelling", "effect", names[idx]); if (was != (idx != 0)) { BuildItems(); Invalidate(); } }, delegate(Graphics g, Item it, bool h)
+                    Add(r, null, delegate { if (idx != 0 && ov.NeedPro(L.T("Een ander uiterlijk"))) return; bool was = c.GlassMode != 0; c.GlassMode = idx; Changed(); Usage.Log("instelling", "effect", names[idx]); if (was != (idx != 0)) { BuildItems(); Invalidate(); } }, delegate(Graphics g, Item it, bool h)
                     {
                         Theme t = T;
                         bool on = c.GlassMode == idx;
@@ -655,7 +680,7 @@ namespace NexusPen
                 }
                 y += eh + 8 * S;
                 if (c.GlassMode != 0)
-                    y = Segments(y, L.T("Sterkte"), null, new string[] { L.T("Weinig"), L.T("Normaal"), L.T("Sterk"), L.T("Extra sterk") }, delegate { return c.GlassStrength; }, delegate(int i) { c.GlassStrength = i; });
+                    y = Segments(y, L.T("Sterkte"), null, new string[] { L.T("Weinig"), L.T("Normaal"), L.T("Sterk"), L.T("Extra sterk") }, delegate { return c.GlassStrength; }, delegate(int i) { if (!ov.NeedPro(L.T("Een ander uiterlijk"))) c.GlassStrength = i; });
                 y = Toggle(y, L.T("Werkbalk en logo vervagen als je muis weggaat"), L.T("Bijna doorzichtig zolang je uitlegt; kom je er met je muis bij, dan staan ze er meteen weer"), delegate { return c.FadeBar; }, delegate(bool v) { c.FadeBar = v; });
             }
             y = Section(y, L.T("Werkbalk"));
@@ -1021,6 +1046,7 @@ namespace NexusPen
                 layout.Insert(pos, "|");
             }
             else if (!layout.Contains(k)) { if (at < 0) layout.Add(k); else layout.Insert(at, k); }
+            if (ov.NeedPro(L.T("Werkbalk aanpassen"))) return;
             Cfg.BarLayout = Toolbar.LayoutString(layout);
             Usage.Log("instelling", "erbij", k);
             Changed(); BuildItems(); Invalidate();
@@ -1030,6 +1056,7 @@ namespace NexusPen
         {
             List<string> layout = Toolbar.Layout(Cfg);
             if (idx < 0 || idx >= layout.Count || layout[idx] == "instellingen") return;
+            if (ov.NeedPro(L.T("Werkbalk aanpassen"))) return;
             Usage.Log("instelling", "verberg", layout[idx]);
             layout.RemoveAt(idx);
             List<string> clean = new List<string>();
@@ -1080,6 +1107,7 @@ namespace NexusPen
             }
             else if (ins >= 0) { layout.Insert(ins, dragKey); Usage.Log("instelling", "erbij", dragKey); }
             else return;
+            if (ov.NeedPro(L.T("Werkbalk aanpassen"))) return;
             // geen dubbele of losse strepen
             List<string> clean = new List<string>();
             foreach (string k in layout)
@@ -1189,7 +1217,7 @@ namespace NexusPen
             y = Section(y, L.T("Pen"));
             y = Toggle(y, L.T("Elk gereedschap onthoudt zijn eigen dikte"), null, delegate { return c.PerToolWidth; }, delegate(bool v) { c.PerToolWidth = v; });
             y = Segments(y, L.T("Soort pen"), L.T("Kalligrafie: dik en dun, zoals een schuine penpunt"), new string[] { L.T("Gewone pen"), L.T("Kalligrafiepen"), L.T("Krijt") },
-                delegate { return c.Chalk ? 2 : c.PenStyle == 1 ? 1 : 0; }, delegate(int i) { c.Chalk = i == 2; c.PenStyle = i == 1 ? 1 : 0; });
+                delegate { return c.Chalk ? 2 : c.PenStyle == 1 ? 1 : 0; }, delegate(int i) { if (i > 0 && ov.NeedPro(Toolbar.NameOf(i == 2 ? "krijt" : "kalligrafie"))) return; c.Chalk = i == 2; c.PenStyle = i == 1 ? 1 : 0; });
             y = Toggle(y, L.T("Vloeiende lijn (rustiger hand)"), L.T("Een trillende hand of muis geeft toch een rustige lijn"), delegate { return c.Smooth; }, delegate(bool v) { c.Smooth = v; });
             y = Toggle(y, L.T("Drukgevoeligheid (tabletpen)"), L.T("Met een pen op een tablet of touchscreen: licht drukken is dun, stevig drukken is dik. Met de muis verandert er niets."), delegate { return c.Pressure; }, delegate(bool v) { c.Pressure = v; });
             // voorbeeld: dezelfde lijn gewoon, met de kalligrafiepen en als krijt, op een bord
@@ -1219,7 +1247,7 @@ namespace NexusPen
             });
             Mark(py + ph);
             y = py + ph + 10 * S;
-            y = Toggle(y, L.T("Vervagen"), null, delegate { return c.Fade; }, delegate(bool v) { c.Fade = v; BuildItems(); });
+            y = Toggle(y, L.T("Vervagen"), null, delegate { return c.Fade; }, delegate(bool v) { if (v && ov.NeedPro(L.T("Vervagen"))) return; c.Fade = v; BuildItems(); });
             if (c.Fade) y = Segments(y, L.T("Hoe lang blijft het staan?"), null, new string[] { "3 s", "5 s", "7 s", "12 s" }, delegate { return Array.IndexOf(Settings.FadeChoices, c.FadeSeconds); }, delegate(int i) { c.FadeSeconds = Settings.FadeChoices[i]; });
             {
                 // hoe lang de laserlijn te zien is: in seconden, of blijven staan tot je een nieuwe lijn trekt
@@ -1274,6 +1302,7 @@ namespace NexusPen
 
         void SaveColors(List<Color> list, int select)
         {
+            if (ov.NeedPro(L.T("Eigen kleuren"))) return;   // (gratis zie je alleen de vijf vaste kleuren: je eigen lijst blijft bewaard)
             string text = Palette.ToText(list);
             if (text == Palette.ToText(Palette.Sets[ov.PaletteIndex])) text = "";   // weer gelijk aan de standaard
             if (ov.PaletteIndex == 0) Cfg.ColorsFel = text; else Cfg.ColorsZacht = text;
@@ -1284,6 +1313,7 @@ namespace NexusPen
 
         void AddColor()
         {
+            if (ov.NeedPro(L.T("Eigen kleuren"))) return;
             List<Color> list = OwnColors();
             if (list.Count >= Palette.MaxColors) { Notice(L.F("Hoogstens {0} kleuren.", Palette.MaxColors)); return; }
             using (ColorDialog cd = new ColorDialog())
@@ -1299,6 +1329,7 @@ namespace NexusPen
 
         void ResetColors()
         {
+            if (ov.NeedPro(L.T("Eigen kleuren"))) return;
             if (ov.PaletteIndex == 0) Cfg.ColorsFel = ""; else Cfg.ColorsZacht = "";
             ov.ChooseColorQuietly(2);
             Changed();
@@ -1340,7 +1371,7 @@ namespace NexusPen
             }
             y += ((shown + 2) / 3) * (ch + 10 * S) + 10 * S;
             y = Toggle(y, L.T("Rand om tekst"), null, delegate { return c.TextOutline; }, delegate(bool v) { c.TextOutline = v; });
-            y = Toggle(y, L.T("Rand om lijnen en vormen"), L.T("Pen, lijn, pijl, rechthoek en cirkel. Dikte en kleur zoals bij tekst."), delegate { return c.LineOutline; }, delegate(bool v) { c.LineOutline = v; });
+            y = Toggle(y, L.T("Rand om lijnen en vormen"), L.T("Pen, lijn, pijl, rechthoek en cirkel. Dikte en kleur zoals bij tekst."), delegate { return c.LineOutline; }, delegate(bool v) { if (v && ov.NeedPro(L.T("Rand om lijnen en vormen"))) return; c.LineOutline = v; });
             y = Segments(y, L.T("Dikte van de rand"), null, new string[] { L.T("Dun"), L.T("Middel"), L.T("Dik") }, delegate { return c.OutlineWidth; }, delegate(int i) { c.OutlineWidth = i; });
             y = Segments(y, L.T("Randkleur"), null, new string[] { L.T("Zwart"), L.T("Wit"), L.T("Automatisch") }, delegate { return c.OutlineColor; }, delegate(int i) { c.OutlineColor = i; });
             y = Segments(y, L.T("Standaardgrootte"), null, new string[] { "24", "36", "48", "64" }, delegate { int[] v = { 24, 36, 48, 64 }; int b = 1; for (int i = 0; i < 4; i++) if (Math.Abs(v[i] - c.TextSize) < 1) b = i; return b; },
@@ -1658,7 +1689,10 @@ namespace NexusPen
 
         // Dingen die bij deze computer horen (plek van de balk, opstarten): niet meenemen naar een andere computer
         // (en je keuzes over privacy: gebruiksgegevens en de check op een nieuwe versie blijven zoals ze hier staan)
-        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "RecordFolder", "RecordMicName", "Vertical", "Usage", "UsageCats", "UpdateCheck", "TermsAccepted", "TermsAcceptedAt", "MakerView" };
+        // keuzes die bij Pro horen: zonder Pro komen ze ook niet mee met importeren
+        static readonly string[] ProChoices = { "ThemeIndex", "CustomAccent", "GlassMode", "GlassStrength", "BarLayout", "QuickColors", "QuickStyle", "Chalk", "PenStyle", "Fade", "LineOutline", "ClickRings", "PaletteIndex", "ColorIndex", "ColorsFel", "ColorsZacht" };
+        static readonly string[] ProFields = { "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
+        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "RecordFolder", "RecordMicName", "Vertical", "Usage", "UsageCats", "UpdateCheck", "TermsAccepted", "TermsAcceptedAt", "MakerView", "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
 
         void ExportSettings()
         {
@@ -1693,7 +1727,7 @@ namespace NexusPen
                     try { File.Copy(Settings.FilePath, Settings.FilePath + ".voor-import", true); } catch { }   // voor de zekerheid: de oude bewaren
                     Settings other = Settings.Load(od.FileName);   // leest alleen bekende instellingen, met de gewone controles
                     foreach (System.Reflection.FieldInfo f in typeof(Settings).GetFields())
-                        if (!f.IsStatic && !f.IsInitOnly && Array.IndexOf(PerComputer, f.Name) < 0) f.SetValue(Cfg, f.GetValue(other));
+                        if (!f.IsStatic && !f.IsInitOnly && Array.IndexOf(PerComputer, f.Name) < 0 && (Pro.Active || Array.IndexOf(ProChoices, f.Name) < 0)) f.SetValue(Cfg, f.GetValue(other));
                     Cfg.Clamp();
                     ov.RegisterGlobalHotkeys();
                     Usage.Log("instelling", "importeren", "");
@@ -1706,7 +1740,7 @@ namespace NexusPen
 
         static void OpenFolder(string dir)
         {
-            try { Directory.CreateDirectory(dir); Process.Start(Explorer, "\"" + dir + "\""); } catch (Exception ex) { Log.Error("Map openen", ex); }
+            try { Directory.CreateDirectory(dir); Process.Start(Explorer, "\"" + StorePackage.RealPath(dir) + "\""); } catch (Exception ex) { Log.Error("Map openen", ex); }
         }
 
         public static string Explorer { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"); } }
@@ -1765,7 +1799,7 @@ namespace NexusPen
             }
             y = Section(y, L.T("In beeld"));
             y = Segments(y, L.T("Werkbalk in de opname"), null, new string[] { L.T("Verbergen"), L.T("Tonen") }, delegate { return c.RecordShowBar ? 1 : 0; }, delegate(int i) { c.RecordShowBar = i == 1; });
-            y = Toggle(y, L.T("Klikken laten zien (rode kring)"), null, delegate { return c.ClickRings; }, delegate(bool v) { c.ClickRings = v; ov.ApplyKeyHook(); });
+            y = Toggle(y, L.T("Klikken laten zien (rode kring)"), null, delegate { return c.ClickRings; }, delegate(bool v) { if (v && ov.NeedPro(L.T("Klikken laten zien (rode kring)"))) return; c.ClickRings = v; ov.ApplyKeyHook(); });
             y = Toggle(y, L.T("Ik deel ook mijn scherm (Teams, Zoom)"), null, delegate { return c.RecordWhileSharing; }, delegate(bool v) { c.RecordWhileSharing = v; });
         }
 
@@ -2066,11 +2100,12 @@ namespace NexusPen
             y = Toggle(y, L.T("Uitleg bij de knoppen"), null, delegate { return Cfg.ShowTips; }, delegate(bool v) { Cfg.ShowTips = v; }) + 8 * S;
             y = Para(y, L.T("Loopt er iets vast? Druk op Esc."), 30 * S);
             float bx = contentX;
+            bx += Button(bx, y + 6 * S, L.T("Probleem melden"), "mail", delegate { using (ReportForm f = new ReportForm(Cfg)) f.ShowDialog(this); }, true) + 10 * S;
             bx += Button(bx, y + 6 * S, L.T("Foutlog openen"), "info", delegate
             {
                 if (!File.Exists(Log.FilePath)) { Notice(L.T("Er zijn nog geen fouten gelogd.")); return; }
-                try { Process.Start(Log.FilePath); }
-                catch { try { Process.Start(Explorer, "/select,\"" + Log.FilePath + "\""); } catch (Exception ex) { Log.Error("Foutlog openen", ex); } }
+                try { Process.Start(StorePackage.RealPath(Log.FilePath)); }
+                catch { try { Process.Start(Explorer, "/select,\"" + StorePackage.RealPath(Log.FilePath) + "\""); } catch (Exception ex) { Log.Error("Foutlog openen", ex); } }
             }, false) + 10 * S;
             y += 56 * S;
             // terugzetten: hier achteraan, niet op een pagina die je vaak gebruikt
@@ -2085,10 +2120,14 @@ namespace NexusPen
             {
                 if (MessageBox.Show(this, L.T("Alle instellingen terugzetten naar standaard? Je tekeningen blijven staan."), "NexusPen", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 Settings fresh = new Settings();
+                Settings before = new Settings();
+                foreach (string n in ProFields) { System.Reflection.FieldInfo pf = typeof(Settings).GetField(n); pf.SetValue(before, pf.GetValue(c)); }
                 bool keepUsage = c.Usage, keepMaker = c.MakerView; int keepCats = c.UsageCats; string keepLang = c.Language, keepTerms = c.TermsAccepted, keepTermsAt = c.TermsAcceptedAt;
                 foreach (System.Reflection.FieldInfo f in typeof(Settings).GetFields()) if (!f.IsStatic && !f.IsInitOnly) f.SetValue(c, f.GetValue(fresh));
                 c.Usage = keepUsage; c.UsageCats = keepCats; c.Language = keepLang;   // jouw keuze over gebruik en taal blijft
                 c.TermsAccepted = keepTerms; c.TermsAcceptedAt = keepTermsAt; c.MakerView = keepMaker;   // je akkoord ook
+                foreach (string n in ProFields) { System.Reflection.FieldInfo pf = typeof(Settings).GetField(n); pf.SetValue(c, pf.GetValue(before)); }   // en Pro en de proef
+                Pro.Recheck();
                 ov.RegisterGlobalHotkeys();
                 Changed(); BuildItems(); Notice(L.T("Alles staat weer op standaard."));
             });
@@ -2137,6 +2176,22 @@ namespace NexusPen
                 }, false) + 10 * S;
             }
             y += 50 * S;
+            if (StorePackage.Active)
+            {
+                // gratis, proef of Pro; en een code invullen
+                y = Section(y, "NexusPen Pro");
+                bool bought = Pro.State == Pro.Why.Bought;
+                float sy = y;
+                Later(delegate(Graphics g) { Txt(g, Overlay.ProText(), new RectangleF(contentX + RowPad * S, sy, contentW - RowPad * S, 30 * S), T.Text, TitlePx, true, StringAlignment.Near, false); });
+                y += 38 * S;
+                float px = contentX;
+                if (!bought)
+                {
+                    px += Button(px, y, L.T("Koop Pro"), "ster", delegate { ov.ShowPro(null); }, true) + 10 * S;
+                    Button(px, y, L.T("Code invullen"), "toetsen", delegate { ov.ShowCode(); }, false);
+                    y += 46 * S;
+                }
+            }
             if (!c.MakerView)
             {
                 // klanten zien de pagina Gebruik niet; hun keuze van het akkoordscherm kunnen ze hier veranderen. Uit = ook weg.

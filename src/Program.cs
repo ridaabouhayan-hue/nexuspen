@@ -120,6 +120,8 @@ namespace NexusPen
         static int Main(string[] args)
         {
             SelfTest = Array.IndexOf(args, "--zelftest") >= 0;
+            if (Array.IndexOf(args, "--pakketkind") >= 0) return StorePackage.HasName ? 7 : 8;   // (zie StorePackage.ProveForTest)
+            if (Array.IndexOf(args, "--pakkettest") >= 0) return StorePackage.ProveForTest();
             // filmpjes voor de website (alleen op GitHub): werkt als een zelftest, maar maakt korte opnames van elk gereedschap
             int ri = Array.IndexOf(args, "--reclame");
             string reclameDir = ri >= 0 && ri + 1 < args.Length ? args[ri + 1] : null;
@@ -175,6 +177,7 @@ namespace NexusPen
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 // eerst akkoord met de voorwaarden (een keer, en opnieuw als ze veranderen); anders start NexusPen niet
+                if (StorePackage.StartedByWindows()) Overlay.StartCollapsed = true;   // (in het Store-pakket kan Windows geen --opstarten meegeven)
                 if (!SelfTest && !About.AskConsent()) { Log.Info("Niet akkoord met de voorwaarden: afgesloten"); return 0; }
                 if (!SelfTest) StartWatchdog();
                 Overlay main = new Overlay();
@@ -185,6 +188,6 @@ namespace NexusPen
             }
         }
 
-        public const string Version = "1.18.0";
+        public const string Version = "1.20.1";
     }
 }

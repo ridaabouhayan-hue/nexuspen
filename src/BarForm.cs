@@ -635,6 +635,16 @@ namespace NexusPen
             if (it.Icon != null) Icons.Draw(g, it.Icon, it.R, IconSize, c, StrokeW);
         }
 
+        // een klein slotje rechtsonder op een knop: hoort bij Pro
+        protected void PaintLock(Graphics g, RectangleF r, bool hov) { PaintLock(g, r, hov, false); }
+        protected void PaintLock(Graphics g, RectangleF r, bool hov, bool accent)
+        {
+            float d = Math.Max(11, 13 * S);
+            RectangleF b = new RectangleF((float)Math.Round(r.X + r.Width / 2 + IconSize / 2 - d * 0.55f), (float)Math.Round(r.Y + r.Height / 2 + IconSize / 2 - d * 0.55f), d, d);
+            using (SolidBrush br = new SolidBrush(T.Bar)) g.FillEllipse(br, RectangleF.Inflate(b, 1 * S, 1 * S));
+            Icons.Draw(g, "slot", b, d * 0.8f, accent ? T.Accent : hov ? T.Text : T.Muted, 2.6f);
+        }
+
         protected Item ItemAt(Point p)
         {
             for (int i = items.Count - 1; i >= 0; i--) if (!items[i].Inert && items[i].R.Contains(p)) return items[i];

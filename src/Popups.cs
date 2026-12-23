@@ -100,6 +100,7 @@ namespace NexusPen
                 int idx = i;
                 Item it = Add(new RectangleF(pad + 3 * S + i * pw, y + 3 * S, pw, 28 * S), penTips[i], delegate
                 {
+                    if (idx > 0 && o.NeedPro(Toolbar.NameOf(idx == 2 ? "krijt" : "kalligrafie"))) return;
                     o.Cfg.Chalk = idx == 2; o.Cfg.PenStyle = idx == 1 ? 1 : 0; o.Cfg.Save();
                     if (!o.HasSelection) o.SetTool(Tool.Pen);   // iets geselecteerd (om te kleuren)? Dan blijft de selectie staan
                     Invalidate(); if (o.Bar != null) o.Bar.Refresh2(); o.RefreshSettingsWindow();
@@ -114,6 +115,7 @@ namespace NexusPen
             // vervagen: gewoon aan of uit; hoe lang het blijft staan kies je in Instellingen > Pen en kleuren
             Item fade = Add(new RectangleF(pad, y, w - pad * 2, 32 * S), L.F("Wat je tekent verdwijnt vanzelf na {0} seconden. De tijd kies je in Instellingen", o.Cfg.FadeSeconds), delegate
             {
+                if (!o.Cfg.Fade && o.NeedPro(L.T("Vervagen"))) return;
                 o.Cfg.Fade = !o.Cfg.Fade; o.Cfg.Save(); Invalidate();
             });
             fade.Paint = delegate(Graphics g, Item item, bool h) { PaintChip(g, item.R, o.Cfg.Fade, h, L.T("Vervagen"), "zandloper", o.Cfg.Fade ? T.Text : T.Icon); };
@@ -501,6 +503,7 @@ namespace NexusPen
                     if (k == "kleur")
                         using (SolidBrush br = new SolidBrush(o.CurrentColor)) g.FillEllipse(br, b.X + 11 * S, b.Y + 11 * S, 18 * S, 18 * S);
                     else Icons.Draw(g, Toolbar.IconOf(k), b, 20 * S, T.Icon, 2f);
+                    if (!Pro.Active && Pro.IsPro(k)) PaintLock(g, b, hv);
                     Label(g, Toolbar.NameOf(k), new RectangleF(item.R.X, b.Bottom + 2 * S, item.R.Width, 18 * S), T.Muted, 11, false, StringAlignment.Center);
                 };
                 // rechtermuisknop: dezelfde keuzes als op de knop in de balk

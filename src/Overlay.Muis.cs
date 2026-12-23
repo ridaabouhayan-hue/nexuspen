@@ -112,7 +112,7 @@ namespace NexusPen
                 if (drawLoupe != null) { p = ClampActive(LoupePoint(e.Location)); drawLoupeSrc = drawLoupe.SourceRect; Capture = true; }
             }
             // dubbelklik op iets wat er staat (met pen, markeerstift of een vorm): meteen selecteren
-            if (e.Button == MouseButtons.Left && e.Clicks >= 2 && StrokesVisible && (CurrentTool == Tool.Pen || CurrentTool == Tool.Marker || IsShape(CurrentTool)))
+            if (Pro.Active && e.Button == MouseButtons.Left && e.Clicks >= 2 && StrokesVisible && (CurrentTool == Tool.Pen || CurrentTool == Tool.Marker || IsShape(CurrentTool)))
             {
                 // alleen als je echt iets raakt (anders is het gewoon een tweede puntje, zoals bij een trema)
                 Stroke dot = FirstClickDot();

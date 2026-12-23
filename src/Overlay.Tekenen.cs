@@ -338,6 +338,7 @@ namespace NexusPen
             if (wheelScaling && (DateTime.Now - wheelScaleAt).TotalMilliseconds > 350) EndWheelScaling(true);
             if (groupWheeling && (DateTime.Now - gWheelAt).TotalMilliseconds > 350) EndGroupLift();
             if (clickRings.Count > 0) { clickRings.RemoveAll(delegate(ClickRing cr) { return Perf.Now - cr.At > ClickRingMs; }); dirty = true; }
+            ProTick(false);
             if (nudgeRebuild)
             {
                 nudgeRebuild = false;

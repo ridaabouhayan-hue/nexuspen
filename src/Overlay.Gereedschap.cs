@@ -123,6 +123,8 @@ namespace NexusPen
 
         public void SetTool(Tool t)
         {
+            string proKey = Pro.ToolKey(t);
+            if (proKey != null && NeedPro(Toolbar.NameOf(proKey))) return;
             wheelAcc = 0;   // een half wieltje van een ander gereedschap telt niet mee
             selectByBoard = false;   // je koos zelf een gereedschap
             if (t != Tool.Mouse) tapDot = null;   // een ander tekengereedschap gekozen: dan was de stip wel bedoeld
@@ -289,6 +291,7 @@ namespace NexusPen
         public void ToggleTimer()
         {
             if (TimerVisible) { lesTimer.Hide(); RefreshUi(); return; }
+            if (NeedPro(Toolbar.NameOf("timer"))) return;
             if (lesTimer == null || lesTimer.IsDisposed) { lesTimer = new TimerForm(this); lesTimer.Owner = this; }
             Point at = toolbar != null ? new Point(toolbar.Left, toolbar.Bottom + 10) : Control.MousePosition;
             lesTimer.ShowNear(at);
@@ -353,6 +356,7 @@ namespace NexusPen
 
         public void SetPalette(int p)
         {
+            if (p != PaletteIndex && NeedPro(L.T("Meer kleuren"))) return;
             PaletteIndex = Math.Max(0, Math.Min(Palette.Sets.Length - 1, p));
             Cfg.PaletteIndex = PaletteIndex;
             ColorIndex = Math.Min(ColorIndex, ColorCount - 1); Cfg.ColorIndex = ColorIndex;   // eigen lijsten kunnen korter zijn

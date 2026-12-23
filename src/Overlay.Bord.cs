@@ -25,6 +25,7 @@ namespace NexusPen
 
         void SetBoard(Board b, bool byUser)
         {
+            if (byUser && b != Board.None && NeedPro(Toolbar.NameOf("bord"))) return;
             CloseTextInput(true);
             StoreActive();
             Deselect();
@@ -201,6 +202,7 @@ namespace NexusPen
         public void CollapseAll()
         {
             if (allHidden) return;
+            if (toolbar != null) toolbar.HideProCard();
             DropTapDot("inklappen");
             collapsedTool = CurrentTool == Tool.Pixel ? pixelBackTool : CurrentTool;   // nooit terugkomen in de verpixelstand
             collapsedDraw = DrawMode && collapsedTool != Tool.Mouse && collapsedTool != Tool.Pixel;

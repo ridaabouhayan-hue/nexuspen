@@ -108,6 +108,7 @@ namespace NexusPen
         public void BeginRecording(int area)
         {
             if (recorder != null || recordStopping) return;
+            if (NeedPro(Toolbar.NameOf("opnemen"))) return;
             if (!ScreenRecorder.Available)
             {
                 if (toolbar != null) toolbar.ShowToast(L.T("Opnemen lukt niet op deze computer: het mediapakket van Windows ontbreekt."), "", null, "info");

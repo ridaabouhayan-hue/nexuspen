@@ -1,8 +1,22 @@
-NexusPen 1.18.0 for Windows 10 and 11.
+NexusPen 1.20.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.18.0**
+**New in 1.20.1**
+- **A small card next to the button (Store version only):** click a button with a lock and a card opens right next to it, with what Pro is, the price and Buy Pro. That button opens the payment window of the Microsoft Store straight away. Click anywhere else and the card is gone.
+
+**Also in 1.20.0**
+This version prepares the Microsoft Store version. If you installed NexusPen with this installer, nothing changes: you always have everything.
+- **Free and Pro (Store version only):** you can try everything for 14 days. After that, pen, highlighter, eraser, shapes, five colours, undo, saving your drawing and screenshots to the clipboard stay free. Buttons that belong to Pro get a small lock. The lock never comes while you are working.
+- **Buy Pro once:** a short window with the price from the Microsoft Store. Pro is on straight away, also on your other computers with the same Microsoft account, and it keeps working without internet.
+- **Enter a code:** in Settings > About NexusPen.
+
+**Also in 1.19.0**
+- **Welcome screen:** at the first start NexusPen shows the license terms and the privacy statement and asks you to agree. The switch for anonymous usage statistics is off unless you turn it on. You see this screen once, and again only when the terms change. If you already use NexusPen, you see it once after this update.
+- **About NexusPen:** a new page in Settings with the version, the help address, the terms, the privacy statement and all license texts (icons, fonts and timer sounds). The texts are inside the program, so they also open without internet.
+- **Settings file locked at the start:** NexusPen no longer writes over a settings file it could not read.
+
+**Also in 1.18.0**
 - **Usage is off by default:** a new installation of NexusPen keeps no usage data at all until you turn it on yourself in Settings > Usage. If you already use NexusPen, your own choice stays as it was. While it is off, the page only shows the switch.
 - **Ready for the Microsoft Store:** the Store version never contacts GitHub; new versions arrive through the Store. The normal installer keeps updating with one click, as before.
 - **Settings file briefly locked** (by a virus scanner or OneDrive): NexusPen now waits a moment and tries again, instead of starting with empty settings.

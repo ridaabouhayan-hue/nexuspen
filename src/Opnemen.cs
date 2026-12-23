@@ -50,7 +50,7 @@ namespace NexusPen
             Item mic = Add(new RectangleF(pad, y, cw, ch), L.T("Microfoon aan of uit. Rechtermuisknop: welke microfoon"), delegate { c.RecordMic = !c.RecordMic; c.Save(); Invalidate(); });
             mic.Paint = delegate(Graphics g, Item it, bool h) { PaintChip(g, it.R, c.RecordMic, h, L.T("Microfoon"), c.RecordMic ? "microfoon" : "microfoonuit", c.RecordMic ? Color.Empty : T.Muted); };
             mic.RightClick = delegate { ShowMicMenu(PointToScreen(new Point((int)mic.R.X, (int)mic.R.Bottom))); };
-            Item clicks = Add(new RectangleF(pad + cw + 6 * S, y, cw, ch), L.T("Klikken laten zien (rode kring)"), delegate { c.ClickRings = !c.ClickRings; c.Save(); o.ApplyKeyHook(); Invalidate(); });
+            Item clicks = Add(new RectangleF(pad + cw + 6 * S, y, cw, ch), L.T("Klikken laten zien (rode kring)"), delegate { if (!c.ClickRings && o.NeedPro(L.T("Klikken laten zien (rode kring)"))) return; c.ClickRings = !c.ClickRings; c.Save(); o.ApplyKeyHook(); Invalidate(); });
             clicks.Paint = delegate(Graphics g, Item it, bool h) { PaintChip(g, it.R, c.ClickRings, h, L.T("Klikken"), "klik", Color.Empty); };
             y += ch + 6 * S;
             Item bar = Add(new RectangleF(pad, y, w - 2 * pad, ch), null, delegate { c.RecordShowBar = !c.RecordShowBar; c.Save(); o.RefreshSettingsWindow(); Invalidate(); });

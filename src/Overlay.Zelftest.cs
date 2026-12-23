@@ -646,6 +646,19 @@ namespace NexusPen
                                     }
                                     settingsForm.ShowLicenseForTest(1); settingsForm.Refresh(); snap(settingsForm, "14-licentie");
                                     Cfg.MakerView = keepMaker;
+                                    // Probleem melden: past het, en blijft de mail kort genoeg voor Windows?
+                                    foreach (string code in new[] { "nl", "ru", "ar" })
+                                    {
+                                        L.Set(code);
+                                        using (ReportForm rf = new ReportForm(Cfg))
+                                        {
+                                            rf.Show(); rf.Refresh(); snap(rf, "14-melden-" + code);
+                                            if (code == "nl") { rf.NoteForTest(); rf.Refresh(); snap(rf, "14-melden-geen-mail"); }
+                                            if (!rf.FitsForTest || Report.MailTo().Length > 2000) { Program.SelfTestErrors++; Console.Error.WriteLine("Probleem melden klopt niet: " + code + " " + Report.MailTo().Length); }
+                                            rf.Close();
+                                        }
+                                    }
+                                    L.Set("nl");
                                     // het akkoordscherm: eerste keer (in een paar talen) en bij nieuwe voorwaarden
                                     foreach (string code in new[] { "nl", "en", "fr", "ru", "ar", "zh" })
                                     {
@@ -679,6 +692,7 @@ namespace NexusPen
                             }
                             TestSharedBoard(screen);
                             TestGlassEdges(shots);
+                            TestPro(shots);
                             // Meer: de knoppen die niet in je balk staan, met scherpe letters (foto om te bekijken)
                             try
                             {
@@ -821,6 +835,161 @@ namespace NexusPen
         {
             try { DwmTiming t = new DwmTiming(); t.cbSize = Marshal.SizeOf(typeof(DwmTiming)); return DwmGetCompositionTimingInfo(IntPtr.Zero, ref t) == 0 ? (long)t.cFrame : -1; }
             catch { return -1; }
+        }
+
+        // Een nep-winkel: zegt wat we willen
+        class FakeShop : ProShop
+        {
+            public int Has = -1, Result = 1; public string Cost = "€ 24,99";
+            public override int Owned() { return Has; }
+            public override string Price() { return Cost; }
+            public bool Silent; public Action<int> Late;
+            public override void Buy(IntPtr w, Func<bool> wanted, Action<int> done) { if (Silent) Late = done; else done(Result); }
+        }
+
+        // Pro: alsof dit de versie uit de Store is. Tijdens de proef alles open, daarna op slot, na kopen meteen weer open.
+        void TestPro(string shots)
+        {
+            Func<DateTime> keepClock = Pro.Clock; ProShop keepShop = Pro.Shop;
+            Action<bool, string> check = delegate(bool ok, string what) { Console.WriteLine("Pro: " + what + " " + ok); if (!ok) { Program.SelfTestErrors++; Console.Error.WriteLine("Pro klopt niet: " + what); } };
+            Action<int> wait = delegate(int n) { for (int i = 0; i < n; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); } };
+            Action<Control, string> pic = delegate(Control c, string name)
+            {
+                wait(5);
+                Rectangle r = c.Bounds;
+                using (Bitmap b = new Bitmap(Math.Max(1, r.Width), Math.Max(1, r.Height))) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size); b.Save(Path.Combine(shots, name + ".png"), ImageFormat.Png); }
+            };
+            try
+            {
+                // de echte Store vragen (op deze computer weet die niets van NexusPen): het mag alleen nooit misgaan
+                int real = 9; ulong size = 0; string err = "", why = "";
+                string me = Application.ExecutablePath;
+                System.Threading.Thread ask = new System.Threading.Thread(delegate()
+                {
+                    try { size = StoreShop.ProveForTest(me); } catch (Exception ex) { err = ex.ToString(); }
+                    StoreShop s0 = new StoreShop(); real = s0.Owned(); why = s0.LastError;
+                });
+                ask.IsBackground = true; ask.Start();
+                for (int i = 0; i < 400 && ask.IsAlive; i++) wait(1);
+                Console.WriteLine("Pro: antwoord van de echte Store " + real + " " + why);
+                check(size == (ulong)new FileInfo(me).Length, "vragen aan Windows op dezelfde manier als aan de Store " + err);
+
+                if (settingsForm != null && settingsForm.Visible) settingsForm.Hide();
+                FakeShop shop = new FakeShop();
+                DateTime at = DateTime.Now;
+                Pro.Shop = shop; Pro.Clock = delegate { return at; };
+                StorePackage.ForTest = true;
+                Cfg.TrialStart = ""; Cfg.TrialSeen = ""; Cfg.ProKnown = false; Cfg.ProCode = "";
+                Pro.Init(Cfg); wasPro = Pro.Active;
+                check(Pro.State == Pro.Why.Trial && Pro.DaysLeft == 14, "proef van 14 dagen");
+                SetTool(Tool.Text); check(CurrentTool == Tool.Text, "in de proef is Tekst open");
+                Cfg.Chalk = true; SetBoard(Board.White);
+                check(BoardMode == Board.White, "in de proef is het bord open");
+                if (settingsForm != null) { settingsForm.Show(); settingsForm.ShowPage("Over"); settingsForm.Refresh(); pic(settingsForm, "33-pro-over-proef"); settingsForm.Hide(); }
+
+                // 15 dagen later, opnieuw gestart
+                at = at.AddDays(15); SetTool(Tool.Mouse); Pro.Init(Cfg); wasPro = true; ProTick(true);
+                check(!Pro.Active, "na 14 dagen op slot");
+                check(BoardMode == Board.None && !Cfg.Chalk && Pro.ToolKey(CurrentTool) == null, "Pro-onderdelen staan uit");
+                Tool[] locked = { Tool.Text, Tool.Select, Tool.Stamp, Tool.Laser, Tool.Focus, Tool.Loupe, Tool.Pixel };
+                foreach (Tool lt in locked) { ProAsked = null; SetTool(lt); check(CurrentTool != lt && ProAsked != null, lt + " op slot"); }
+                foreach (Tool ft in new[] { Tool.Pen, Tool.Marker, Tool.Eraser, Tool.Line, Tool.Arrow, Tool.Rect, Tool.Ellipse }) { ProAsked = null; SetTool(ft); check(CurrentTool == ft && ProAsked == null, ft + " gratis"); }
+                ProAsked = null; ToggleBoard(); check(BoardMode == Board.None && ProAsked != null, "bord op slot");
+                ProAsked = null; ToggleTimer(); check(!TimerVisible && ProAsked != null, "timer op slot");
+                ProAsked = null; ToggleRecording(); check(!Recording && ProAsked != null, "opnemen op slot");
+                ProAsked = null; ChooseImage(); check(ProAsked != null, "afbeelding op slot");
+                ProAsked = null; SetPalette(1); check(PaletteIndex == 0 && ProAsked != null && Colors.Length == 5, "vijf vaste kleuren");
+                string lay = Cfg.BarLayout; toolbar.HideKey("pen"); check(Cfg.BarLayout == lay, "werkbalk aanpassen op slot");
+                SetTool(Tool.Pen);
+                pic(toolbar, "33-pro-werkbalk");
+                Rectangle mr = toolbar.OpenMoreForTest(); wait(6);
+                if (mr.Width > 0) using (Bitmap mb = new Bitmap(mr.Width, mr.Height)) { using (Graphics mg = Graphics.FromImage(mb)) mg.CopyFromScreen(mr.Location, Point.Empty, mr.Size); mb.Save(Path.Combine(shots, "33-pro-meer.png"), ImageFormat.Png); }
+                toolbar.ClosePopups();
+                if (settingsForm != null) { settingsForm.Show(); settingsForm.ShowPage("Over"); settingsForm.Refresh(); pic(settingsForm, "33-pro-over-gratis"); settingsForm.Hide(); }
+
+                // het kaartje bij de knop: zo ziet een klant het na een klik op een knop met een slotje
+                foreach (bool stand in new[] { false, true })
+                {
+                    bool keepV = Cfg.Vertical;
+                    if (Cfg.Vertical != stand) { Cfg.Vertical = stand; ApplySettings(); wait(8); }
+                    foreach (string code in stand ? new[] { "nl" } : new[] { "nl", "ru", "ar" })
+                    {
+                        L.Set(code); toolbar.Restyle(); wait(3);
+                        ShowPro(Toolbar.NameOf("tekst")); wait(12);
+                        ProPopup card = toolbar.ProCardForTest;
+                        check(card != null, "kaartje bij de knop open " + code);
+                        if (card == null) continue;
+                        Point q = new Point(card.Left + card.Width / 2, card.Bottom - (int)(30 * card.S));
+                        check(W.WindowFromPoint(new W.POINT(q.X, q.Y)) == card.Handle && Screen.FromPoint(q).WorkingArea.Contains(card.Bounds), "kaartje staat bovenop en in beeld " + code);
+                        Rectangle both = Rectangle.Intersect(Rectangle.Inflate(Rectangle.Union(toolbar.Bounds, card.Bounds), 16, 16), Screen.PrimaryScreen.Bounds);
+                        using (Bitmap b = new Bitmap(both.Width, both.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(both.Location, Point.Empty, both.Size); b.Save(Path.Combine(shots, "33-pro-kaartje-" + (stand ? "staand" : "liggend") + "-" + code + ".png"), ImageFormat.Png); }
+                        if (code == "nl" && !stand) { card.StateForTest("€ 24,99", L.T("Kopen lukt nu niet. Is er internet?")); pic(card, "33-pro-kaartje-mislukt"); card.StateForTest("€ 24,99", null); }
+                        wait(25); ShowPro(Toolbar.NameOf("tekst")); check(toolbar.ProCardForTest == null, "nog een keer klikken sluit het kaartje");
+                    }
+                    if (Cfg.Vertical != keepV) { Cfg.Vertical = keepV; ApplySettings(); wait(5); }
+                }
+                L.Set("nl"); toolbar.Restyle();
+                // het echte venster, zoals na een klik op een knop met een slotje: het moet boven je tekening staan (en blijven)
+                {
+                    bool onTop = false, seen = false;
+                    System.Windows.Forms.Timer look = new System.Windows.Forms.Timer(); look.Interval = 2500;
+                    look.Tick += delegate
+                    {
+                        look.Stop();
+                        ProForm pf = null;
+                        foreach (Form of in Application.OpenForms) if (of is ProForm) pf = (ProForm)of;
+                        if (pf == null) return;
+                        seen = true; onTop = true;
+                        foreach (Point q in new[] { new Point(pf.Left + 80, pf.Top + 130), new Point(pf.Left + pf.Width / 2, pf.Top + pf.Height / 2), new Point(pf.Right - 60, pf.Bottom - 40) })
+                            if (W.WindowFromPoint(new W.POINT(q.X, q.Y)) != pf.Handle) onTop = false;
+                        using (Bitmap b = new Bitmap(pf.Width, pf.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(pf.Location, Point.Empty, pf.Size); b.Save(Path.Combine(shots, "33-pro-koop-echt.png"), ImageFormat.Png); }
+                        pf.DialogResult = DialogResult.Cancel;
+                    };
+                    look.Start();
+                    ShowProWindow(Toolbar.NameOf("tekst"));
+                    look.Dispose();
+                    check(seen && onTop && !Pro.Active && !ChoosingImage, "koopvenster staat boven de tekening");
+                }
+                foreach (string code in new[] { "nl", "ru", "ar", "zh" })
+                {
+                    L.Set(code);
+                    using (ProForm f = new ProForm(Cfg, Toolbar.NameOf("tekst")))
+                    {
+                        f.Show(); wait(10); pic(f, "33-pro-koop-" + code);
+                        if (code == "nl") { f.StateForTest("€ 24,99", L.T("Kopen lukt nu niet. Is er internet?")); pic(f, "33-pro-koop-mislukt"); }
+                        check(f.FitsForTest, "koopvenster past " + code);
+                        f.Close();
+                    }
+                }
+                L.Set("nl");
+                using (CodeForm f = new CodeForm(Cfg)) { f.Show(); pic(f, "33-pro-code"); f.StateForTest("AAAA-BBBB-CCCC-DDDD"); pic(f, "33-pro-code-fout"); check(!Pro.Active && f.FitsForTest, "foute code doet niets"); f.Close(); }
+
+                // de Store antwoordt nooit: "Niet nu" en inklappen halen het kaartje weg; antwoordt hij later toch, dan is alles weer gewoon
+                shop.Silent = true; ShowPro(Toolbar.NameOf("tekst")); wait(5);
+                check(toolbar.ProCardForTest != null, "kaartje open voor kopen");
+                toolbar.ProCardForTest.BuyForTest(); wait(3); check(ChoosingImage && toolbar.ProCardForTest != null, "tijdens het betalen blijft het kaartje staan");
+                CollapseAll(); wait(5); check(toolbar.ProCardForTest == null, "inklappen haalt het kaartje weg"); ExpandAll(); wait(5);
+                shop.Late(0); wait(5); check(!ChoosingImage && !Pro.Active, "laat antwoord: alles weer gewoon");
+                shop.Silent = false;
+                // betaald, maar het venster was al dicht: toch open
+                using (ProForm f = new ProForm(Cfg, null)) { f.Show(); wait(3); shop.Result = 1; f.BuyForTest(); f.Close(); wait(5); }
+                check(Pro.State == Pro.Why.Bought, "betaald terwijl het venster dichtging");
+                Cfg.ProKnown = false; Pro.Init(Cfg); wasPro = true; ProTick(true); check(!Pro.Active, "weer op slot voor de volgende proef");
+                // kopen: meteen open, zonder opnieuw te starten; daarna zonder internet nog steeds
+                shop.Has = 1; ProBought();
+                check(Pro.State == Pro.Why.Bought, "na kopen meteen open");
+                check(Cfg.Chalk, "krijt van voor het slot staat weer aan");
+                SetTool(Tool.Text); check(CurrentTool == Tool.Text, "Tekst weer open");
+                shop.Has = -1; at = at.AddDays(400); Pro.Init(Cfg); Pro.Heard(-1); check(Pro.Active, "zonder internet blijft Pro aan");
+                if (toolbar != null) pic(toolbar, "33-pro-werkbalk-open");
+            }
+            catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Pro: " + ex); }
+            finally
+            {
+                StorePackage.ForTest = false; Pro.Clock = keepClock; Pro.Shop = keepShop;
+                Cfg.TrialStart = ""; Cfg.TrialSeen = ""; Cfg.ProKnown = false; Pro.Init(Cfg); wasPro = true;
+                SetTool(Tool.Mouse); L.Set("nl"); toolbar.Restyle();
+            }
         }
 
         // Glas: vergrote foto's via de videokaart (alleen dan zie je wat Windows er echt van maakt): balk en ingeklapt logo
@@ -1264,8 +1433,8 @@ namespace NexusPen
             m.MenuItems.Add(L.T("Foutlog openen"), delegate
             {
                 if (!File.Exists(Log.FilePath)) { MessageBox.Show(L.T("Er zijn nog geen fouten gelogd."), "NexusPen"); return; }
-                try { Process.Start(Log.FilePath); }
-                catch { try { Process.Start(SettingsForm.Explorer, "/select,\"" + Log.FilePath + "\""); } catch (Exception ex) { Log.Error("Foutlog openen", ex); } }
+                try { Process.Start(StorePackage.RealPath(Log.FilePath)); }
+                catch { try { Process.Start(SettingsForm.Explorer, "/select,\"" + StorePackage.RealPath(Log.FilePath) + "\""); } catch (Exception ex) { Log.Error("Foutlog openen", ex); } }
             });
             m.MenuItems.Add(L.T("Afsluiten"), delegate { Close(); });
             ContextMenu old = tray.ContextMenu;
