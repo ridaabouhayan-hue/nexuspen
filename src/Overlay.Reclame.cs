@@ -106,7 +106,6 @@ namespace NexusPen
             AdClip("03-text", "c-diagram", AdTextPrep, AdText);
             AdClip("04-laser", "c-chart", AdLaserPrep, AdLaser);
             AdClip("05-spotlight", "c-reading", AdSpotlightPrep, AdSpotlight);
-            AdClip("06-magnifier", "c-smallprint", AdMagnifierPrep, AdMagnifier);
             AdClip("07-board", "c-chart", AdBoardPrep, AdBoard);
             AdClip("08-timer", "c-reading", AdTimerPrep, AdTimer);
             AdClip("09-stamps", "c-steps", AdStampsPrep, AdStamps);
@@ -115,6 +114,8 @@ namespace NexusPen
             try { AdScenes(); } catch (Exception ex) { Console.Error.WriteLine("Reclame scenes: " + ex); }
             try { AdSharp(); } catch (Exception ex) { Console.Error.WriteLine("Reclame scherp: " + ex); }
             finally { W.ScaleForTest = 0; Loupe.Border = 3; RecordFrame.ThickForTest = 1; if (toolbar != null && !toolbar.Visible) toolbar.Show(); }
+            // het vergrootglas als laatste: dat duurt het langst
+            AdClip("06-magnifier", "c-smallprint", AdMagnifierPrep, AdMagnifier);
         }
 
         // een filmpje: dia klaarzetten, opnemen, de handeling, stoppen, en alles weer leeg
@@ -541,21 +542,30 @@ namespace NexusPen
             AdRecStop("06-magnifier");
             // De opnamecomputer op GitHub haalt met het glas maar 3 beelden per seconde. Daarom elke stap een echte
             // foto (mag-000.png en verder); docs/marketing/vergrootglas-afwerken.sh speelt ze op normale snelheid af.
-            adStep = 0;
-            AdShotGlide(AdPt(475, 610), 24);
-            AdShotGlide(AdPt(1310, 610), 66);
+            adStep = 0; Loupe.ManualForAd = true;
+            try
+            {
+                Stopwatch tijd = Stopwatch.StartNew();
+                AdShotGlide(AdPt(475, 610), 24, tijd);
+                AdShotGlide(AdPt(1310, 610), 66, tijd);
+                Console.WriteLine("Reclame vergrootglas: " + adStep + " foto's in " + tijd.ElapsedMilliseconds + " ms");
+            }
+            finally { Loupe.ManualForAd = false; }
             SetTool(Tool.Mouse); Loupe.Border = 3;
         }
 
         int adStep;
-        void AdShotGlide(PointF to, int n)
+        void AdShotGlide(PointF to, int n, Stopwatch tijd)
         {
             Point a = System.Windows.Forms.Cursor.Position; Point b = AdScreen(to);
             for (int i = 1; i <= n; i++)
             {
+                if (tijd.ElapsedMilliseconds > 100000) return;   // nooit de rest van de opnames in de weg zitten
                 double t = Ease(i / (double)n);
                 System.Windows.Forms.Cursor.Position = new Point((int)Math.Round(a.X + (b.X - a.X) * t), (int)Math.Round(a.Y + (b.Y - a.Y) * t));
-                AdWait(120);
+                if (followLoupe != null && !followLoupe.IsDisposed) followLoupe.FollowNow();
+                try { W.DwmFlush(); W.DwmFlush(); } catch { }
+                Thread.Sleep(50);
                 AdShot("mag-" + (adStep++).ToString("000"));
             }
         }

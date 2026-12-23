@@ -38,6 +38,7 @@
 .try .typ{position:absolute;z-index:2;display:none;margin:0;padding:0;border:0;outline:none;background:transparent;font-family:Andika,sans-serif;font-weight:400;line-height:1.5;white-space:pre;box-shadow:none!important;outline:none!important;border:0!important}
 .try .typ.open{display:block}
 .trytip{min-height:28px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;text-align:center}
+@media(max-width:900px){.try .bar{top:6px}}
 @media(max-width:767px){
 .try{border-radius:16px;width:calc(100% + 16px);margin:0 -8px}
 .try canvas{aspect-ratio:343/420}

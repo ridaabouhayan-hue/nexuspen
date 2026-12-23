@@ -71,7 +71,8 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
   - 21-12-2026 (Claude Code): alle beelden en filmpjes komen uit de echte app, gemaakt op GitHub met `NexusPen.exe --reclame docs/marketing/slides` (filmpjes in OneDrive NexusPen/03 Beelden en video/Website-filmpjes).
   - 23-12-2026 (Claude Code): nieuw eerste scherm in Stitch: de werkbalk groot, daaronder uitsneden met wat elk icoon doet (pen, markeerstift, opnemen, verpixelen, bord, vergrootglas, spotlicht, timer) op een gekleurde achtergrond. Op de telefoon een staande balk die meeloopt. De beelden maakt de app zelf (`AdScenes`).
   - 23-12-2026 (Claude Code): alle voorbeelden op het eerste scherm opnieuw gemaakt en haarscherp: de app tekent ze groot (`AdSharp`, dia's `g-*`) en ze worden daarna verkleind. Ook de vormen staan er nu bij (kader, pijl en cirkel samen, elk in een eigen kleur). Staat in Stitch. Het Pen-filmpje is van dichtbij gemaakt, met een zichtbare muis (`AdCloseUp`, afwerken met `docs/marketing/filmpje-afwerken.sh`). Nog te doen: de andere filmpjes op dezelfde manier, als Rida het Pen-filmpje goed vindt.
-  - Volgende stap: de filmpjes verderop dichterbij en met een zichtbare muis.
+  - 23-12-2026 (Claude Code): alle filmpjes op de website opnieuw opgenomen, van dichtbij en met een zichtbare muis (`docs/marketing/alle-filmpjes.sh` werkt ze af, het vergrootglas apart met `vergrootglas-afwerken.sh`).
+  - 23-12-2026 (Claude Code): "Try it right here" tussen het begin en de filmpjes: bezoekers proberen de balk zelf op een voorbeelddia. Het is een kleine kopie voor de website, niet de app zelf. Bron in `docs/marketing/probeer/`.
   - Nog nodig van Rida: Store-link, btw-nummer en adres in de voettekst, en een keuze over de tekst over terugbetalen in de License Terms (de Store regelt terugbetalen, niet wij).
 - [ ] Store-pagina invullen en NexusPen indienen
 

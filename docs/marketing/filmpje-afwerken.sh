@@ -1,7 +1,7 @@
 # $1 bron, $2 naam, $3 begin, $4 eind, $5 seconden "klaar"-beeld vooraan
 S=$1; N=$2; A=$3; B=$4; R=$5; X=0.3
 # kleur: de opname maakt lichte vlakken iets roze; donkere vlakken kloppen al
-K="curves=r='0/0 0.3/0.298 0.992/0.984 1/0.996':g='0/0 0.3/0.302 0.976/0.976 1/1':b='0/0 0.3/0.299 0.98/0.967 1/0.99'"
+K="curves=r='0/0 0.3/0.298 0.992/0.984 1/0.996':g='0/0 0.3/0.302 0.976/0.976 1/1':b='0/0 0.3/0.299 0.98/0.955 1/0.99'"
 C="fps=30,scale=1280:-2:flags=lanczos:in_color_matrix=bt709:in_range=tv,format=gbrp,$K,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1"
 M=$(python3 -c "print($B-$R)")
 # deel 1: klaar (R sec), loopt over in het begin; deel 2: vanaf het begin tot aan deel 1
