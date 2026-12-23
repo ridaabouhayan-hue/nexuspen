@@ -11,6 +11,9 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.24.1", "23 December 2026",
+                I("tekst", "Nicer letters on the toolbar, in menus and in small windows, on every screen"),
+                I("over", "Settings: About and updates are now clearly together on one page")),
             V("1.24.0", "23 December 2026",
                 I("slot", "Store version: buy Pro per year, per month, or once and forever"),
                 I("ster", "Store version: About NexusPen shows until when Pro is paid, with a button to manage it")),

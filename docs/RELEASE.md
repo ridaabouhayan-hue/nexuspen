@@ -1,9 +1,12 @@
-NexusPen 1.24.0 for Windows 10 and 11.
+NexusPen 1.24.1 for Windows 10 and 11.
 
-**Install:** update with one click (Settings > About NexusPen). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
+**Install:** update with one click (Settings > About and updates; in 1.24.0 it is called About NexusPen). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.24.0**
-This version prepares the Microsoft Store version. If you installed NexusPen with this installer, nothing changes: you always have everything.
+**New in 1.24.1**
+- **Nicer letters:** text on the toolbar, in menus and in small windows keeps its true shape and spacing, on ordinary and on sharp screens. Before, bold could look thin and normal text too heavy.
+- **Settings:** the last page is now called About and updates.
+
+**Also in 1.24.0**
 - **Choose how you pay (Store version):** Pro per year, per month, or once and forever. The card shows the prices from the Microsoft Store and whether it renews.
 - **Your subscription (Store version):** About NexusPen shows until when Pro is paid, with a button to manage or cancel it. Without internet, Pro stays on for the whole paid period and a few days more, and it never switches off while you are working.
 

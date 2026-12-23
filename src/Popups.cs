@@ -554,7 +554,7 @@ namespace NexusPen
                         using (SolidBrush br = new SolidBrush(o.CurrentColor)) g.FillEllipse(br, b.X + 11 * S, b.Y + 11 * S, 18 * S, 18 * S);
                     else Icons.Draw(g, Toolbar.IconOf(k), b, 20 * S, T.Icon, 2f);
                     if (!Pro.Active && Pro.IsPro(k)) PaintLock(g, b, hv);
-                    Label(g, Toolbar.NameOf(k), new RectangleF(item.R.X, b.Bottom + 2 * S, item.R.Width, 18 * S), T.Muted, 11, false, StringAlignment.Center);
+                    Label(g, k == "afsluiten" ? L.T("Afsluiten") : Toolbar.NameOf(k), new RectangleF(item.R.X, b.Bottom + 2 * S, item.R.Width, 18 * S), T.Muted, 11, false, StringAlignment.Center);
                 };
                 // rechtermuisknop: dezelfde keuzes als op de knop in de balk
                 RectangleF rr = r;
