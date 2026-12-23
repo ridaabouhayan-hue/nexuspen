@@ -366,6 +366,25 @@ namespace NexusPen
                 ScreenRecorder.ArrowForTest = ToolCursor.Make(b);
             }
         }
+        // de balk zelf blijft vrij van de tekening, met ronde hoeken (bij een grote balk zie je anders lichte hoekjes)
+        void AdBarCovers(List<Rectangle> l)
+        {
+            Rectangle b = toolbar.Bounds; int rad = (int)Math.Round(14 * toolbar.S);
+            l.Add(new Rectangle(b.X, b.Y + rad, b.Width, b.Height - 2 * rad));
+            for (int y = 0; y < rad; y++)
+            {
+                double d = rad - y - 0.5; int inset = (int)Math.Ceiling(rad - Math.Sqrt(Math.Max(0, rad * (double)rad - d * d)));
+                l.Add(new Rectangle(b.X + inset, b.Y + y, b.Width - 2 * inset, 1));
+                l.Add(new Rectangle(b.X + inset, b.Bottom - 1 - y, b.Width - 2 * inset, 1));
+            }
+        }
+        // bij het typen verbergt Windows de muis
+        void AdNoCursor()
+        {
+            Bitmap b = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(b)) g.Clear(Color.FromArgb(1, 128, 128, 128));   // helemaal leeg wordt een zwart blokje
+            AdToolCursor(b);
+        }
         // de cursor die NexusPen zelf laat zien bij dit gereedschap
         void AdToolCursor(Bitmap b)
         {
@@ -442,16 +461,17 @@ namespace NexusPen
             List<PointF> l = AdLine(165, 768, 1615, 768, 0);
             AdGlide(l[0], 600);
             AdDraw(l, 1500);
-            AdWait(1500);
+            AdGlide(AdPt(1790, 960), 500);
+            AdWait(1300);
         }
 
-        void AdTextPrep() { SetColor(1); Cfg.OutlineColor = 1; Cfg.TextSize = 28; AdPrep("muis|pen,markeer|vormen,tekst,gum|kleur|undo"); }
+        void AdTextPrep() { SetColor(1); Cfg.OutlineColor = 1; Cfg.TextSize = 72; AdPrep("muis|pen,markeer|vormen,tekst,gum|kleur|undo"); }
         void AdText()
         {
             AdPick("tekst", AdBeam());
-            AdGlide(AdPt(215, 560), 600); AdTap(215, 560); AdType("evaporation", 85);
-            AdWait(200);
-            AdGlide(AdPt(1225, 330), 600); AdTap(1225, 330); AdType("condensation", 85);
+            AdGlide(AdPt(215, 560), 600); AdTap(215, 560); AdNoCursor(); AdType("evaporation", 85);
+            AdWait(200); AdToolCursor(AdBeam());
+            AdGlide(AdPt(1225, 330), 600); AdTap(1225, 330); AdNoCursor(); AdType("condensation", 85);
             TypingKey(new KeyEventArgs(Keys.Escape));
             AdWait(1500);
             Cfg.OutlineColor = 2; Cfg.TextSize = 40;
@@ -515,17 +535,17 @@ namespace NexusPen
             // het glas iets kleiner dan de balk, anders is de tekst eromheen niet meer te zien
             float was = W.ScaleForTest; W.ScaleForTest = 1.9f;
             toolbar.OpenForTest("loep");
-            AdToolCursor(new Bitmap(32, 32, PixelFormat.Format32bppArgb));   // bij het vergrootglas laat NexusPen geen muis zien
+            AdNoCursor();   // bij het vergrootglas laat NexusPen geen muis zien
             W.ScaleForTest = was;
             AdWait(150);
-            AdGlide(AdPt(330, 610), 800);
+            AdGlide(AdPt(475, 610), 800);
             AdWait(500);
-            AdGlide(AdPt(1130, 610), 3000);
+            AdGlide(AdPt(1310, 610), 3400);
             AdWait(1200);
             SetTool(Tool.Mouse); Loupe.Border = 3;
         }
 
-        void AdBoardPrep() { Cfg.BoardBg = 2; Cfg.BoardZoom = 1f; Cfg.TextSize = 36; SetColor(1); AdPrep("muis|pen,markeer|bord,vormen,tekst|kleur|undo"); }
+        void AdBoardPrep() { Cfg.BoardBg = 2; Cfg.BoardZoom = 2.6f; Cfg.TextSize = 92; SetColor(1); AdPrep("muis|pen,markeer|bord,vormen,tekst|kleur|undo"); }
         void AdBoard()
         {
             AdPick("bord", null);
@@ -539,11 +559,11 @@ namespace NexusPen
             SetColor(2); SetTool(Tool.Arrow); SetWidth(9); AdToolCursor(ToolCursor.Circle(PenWidth, CurrentColor));
             AdDraw(AdLine(9.5f * v, 7 * v, 13.5f * v, 7 * v, 0), 500);
             SetColor(0); SetTool(Tool.Text); AdToolCursor(AdBeam());
-            AdTap(4.9f * v, 7 * v); AdType("Idea", 90);
-            AdTap(15.9f * v, 7 * v); AdType("Test", 90);
+            AdTap(4.75f * v, 7 * v); AdNoCursor(); AdType("Idea", 90); AdWait(150); AdToolCursor(AdBeam());
+            AdTap(15.85f * v, 7 * v); AdNoCursor(); AdType("Test", 90);
             TypingKey(new KeyEventArgs(Keys.Escape));
             AdWait(1500);
-            Cfg.TextSize = 40;
+            Cfg.TextSize = 40; Cfg.BoardZoom = 1f;
         }
 
         void AdTimerPrep() { Cfg.TimerZoom = 1f; AdPrep("muis|pen,markeer|timer,tekst,gum|kleur|undo"); }
@@ -558,10 +578,11 @@ namespace NexusPen
             AdWait(700);
             W.ScaleForTest = 1.2f;
             lesTimer.FullForTest(); UpdateInkCovers();
-            AdWait(3000);
+            AdWait(250); AdGlide(AdPt(1640, 900), 600);
+            AdWait(2400);
         }
 
-        void AdStampsPrep() { Cfg.StampKind = 4; Cfg.StampNext = 1; Cfg.StampPx = 54; AdPrep("muis|pen,markeer|stempel,tekst,gum|kleur|undo"); }
+        void AdStampsPrep() { Cfg.StampKind = 4; Cfg.StampNext = 1; Cfg.StampPx = 130; AdPrep("muis|pen,markeer|stempel,tekst,gum|kleur|undo"); }
         void AdStamps()
         {
             AdPick("stempel", null);
@@ -573,7 +594,7 @@ namespace NexusPen
                 AdToolCursor(ToolCursor.Stamp(st));
                 AdGlide(AdPt(270, 340 + i * 265), 500); AdTap(270, 340 + i * 265); AdWait(250);
             }
-            AdToolCursor(new Bitmap(32, 32, PixelFormat.Format32bppArgb));
+            AdNoCursor();
             AdWait(1500);
             Cfg.StampPx = 0;
         }
