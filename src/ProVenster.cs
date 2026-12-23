@@ -68,19 +68,24 @@ namespace NexusPen
         {
             if (busy) return;
             busy = true; note = null; Again();
-            TopMost = false;   // het venster van de Store mag ervoor komen
-            Pro.Shop.Buy(Handle, delegate(int r)
+            // het venster van de Store hoort bij dit venster en komt er vanzelf bovenop; de tekenlaag laat klikken nu door
+            Overlay ov = Overlay.Instance;
+            if (ov != null) ov.StepAside();
+            Pro.Shop.Buy(Handle, delegate { return !IsDisposed && Visible; }, delegate(int r)
             {
+                // betaald: altijd aanzetten, ook als dit venster intussen dicht is
+                if (r == 1 && ov != null) { try { ov.BeginInvoke((MethodInvoker)delegate { ov.ProBought(); }); } catch { Pro.Heard(1); } }
                 Later(delegate
                 {
-                    busy = false; TopMost = true;
-                    if (r == 1) { DialogResult = DialogResult.OK; return; }
+                    busy = false;
+                    if (r == 1) { DialogResult = DialogResult.Yes; return; }
                     if (r < 0) note = L.T("Kopen lukt nu niet. Controleer je internet en probeer het nog eens.");
                     Again();
                 });
             });
         }
 
+        public void BuyForTest() { Buy(); }
         public void StateForTest(string p, string n) { price = p; note = n; Again(); }
     }
 

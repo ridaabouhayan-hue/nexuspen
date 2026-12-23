@@ -830,7 +830,7 @@ namespace NexusPen
             public int Has = -1, Result = 1; public string Cost = "€ 24,99";
             public override int Owned() { return Has; }
             public override string Price() { return Cost; }
-            public override void Buy(IntPtr w, Action<int> done) { done(Result); }
+            public override void Buy(IntPtr w, Func<bool> wanted, Action<int> done) { done(Result); }
         }
 
         // Pro: alsof dit de versie uit de Store is. Tijdens de proef alles open, daarna op slot, na kopen meteen weer open.
@@ -848,15 +848,21 @@ namespace NexusPen
             try
             {
                 // de echte Store vragen (op deze computer weet die niets van NexusPen): het mag alleen nooit misgaan
-                int real = 9;
-                System.Threading.Thread ask = new System.Threading.Thread(delegate() { real = new StoreShop().Owned(); });
+                int real = 9; ulong size = 0; string err = "", why = "";
+                string me = Application.ExecutablePath;
+                System.Threading.Thread ask = new System.Threading.Thread(delegate()
+                {
+                    try { size = StoreShop.ProveForTest(me); } catch (Exception ex) { err = ex.ToString(); }
+                    StoreShop s0 = new StoreShop(); real = s0.Owned(); why = s0.LastError;
+                });
                 ask.IsBackground = true; ask.Start();
                 for (int i = 0; i < 400 && ask.IsAlive; i++) wait(1);
-                Console.WriteLine("Pro: antwoord van de echte Store " + real);
+                Console.WriteLine("Pro: antwoord van de echte Store " + real + " " + why);
+                check(size == (ulong)new FileInfo(me).Length, "vragen aan Windows op dezelfde manier als aan de Store " + err);
 
                 if (settingsForm != null && settingsForm.Visible) settingsForm.Hide();
                 FakeShop shop = new FakeShop();
-                DateTime at = DateTime.UtcNow;
+                DateTime at = DateTime.Now;
                 Pro.Shop = shop; Pro.Clock = delegate { return at; };
                 StorePackage.ForTest = true;
                 Cfg.TrialStart = ""; Cfg.TrialSeen = ""; Cfg.ProKnown = false; Cfg.ProCode = "";
@@ -868,7 +874,7 @@ namespace NexusPen
                 if (settingsForm != null) { settingsForm.Show(); settingsForm.ShowPage("Over"); settingsForm.Refresh(); pic(settingsForm, "33-pro-over-proef"); settingsForm.Hide(); }
 
                 // 15 dagen later, opnieuw gestart
-                at = at.AddDays(15); Pro.Init(Cfg); wasPro = true; ProTick(true);
+                at = at.AddDays(15); SetTool(Tool.Mouse); Pro.Init(Cfg); wasPro = true; ProTick(true);
                 check(!Pro.Active, "na 14 dagen op slot");
                 check(BoardMode == Board.None && !Cfg.Chalk && Pro.ToolKey(CurrentTool) == null, "Pro-onderdelen staan uit");
                 Tool[] locked = { Tool.Text, Tool.Select, Tool.Stamp, Tool.Laser, Tool.Focus, Tool.Loupe, Tool.Pixel };
@@ -878,7 +884,6 @@ namespace NexusPen
                 ProAsked = null; ToggleTimer(); check(!TimerVisible && ProAsked != null, "timer op slot");
                 ProAsked = null; ToggleRecording(); check(!Recording && ProAsked != null, "opnemen op slot");
                 ProAsked = null; ChooseImage(); check(ProAsked != null, "afbeelding op slot");
-                ProAsked = null; check(!SaveExplicit() && ProAsked != null, "opslaan op slot");
                 ProAsked = null; SetPalette(1); check(PaletteIndex == 0 && ProAsked != null && Colors.Length == 5, "vijf vaste kleuren");
                 string lay = Cfg.BarLayout; toolbar.HideKey("pen"); check(Cfg.BarLayout == lay, "werkbalk aanpassen op slot");
                 SetTool(Tool.Pen);
@@ -888,6 +893,27 @@ namespace NexusPen
                 toolbar.ClosePopups();
                 if (settingsForm != null) { settingsForm.Show(); settingsForm.ShowPage("Over"); settingsForm.Refresh(); pic(settingsForm, "33-pro-over-gratis"); settingsForm.Hide(); }
 
+                // het echte venster, zoals na een klik op een knop met een slotje: het moet boven je tekening staan (en blijven)
+                {
+                    bool onTop = false, seen = false;
+                    System.Windows.Forms.Timer look = new System.Windows.Forms.Timer(); look.Interval = 2500;
+                    look.Tick += delegate
+                    {
+                        look.Stop();
+                        ProForm pf = null;
+                        foreach (Form of in Application.OpenForms) if (of is ProForm) pf = (ProForm)of;
+                        if (pf == null) return;
+                        seen = true; onTop = true;
+                        foreach (Point q in new[] { new Point(pf.Left + 80, pf.Top + 130), new Point(pf.Left + pf.Width / 2, pf.Top + pf.Height / 2), new Point(pf.Right - 60, pf.Bottom - 40) })
+                            if (W.WindowFromPoint(new W.POINT(q.X, q.Y)) != pf.Handle) onTop = false;
+                        using (Bitmap b = new Bitmap(pf.Width, pf.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(pf.Location, Point.Empty, pf.Size); b.Save(Path.Combine(shots, "33-pro-koop-echt.png"), ImageFormat.Png); }
+                        pf.DialogResult = DialogResult.Cancel;
+                    };
+                    look.Start();
+                    ShowPro(Toolbar.NameOf("tekst"));
+                    look.Dispose();
+                    check(seen && onTop && !Pro.Active && !ChoosingImage, "koopvenster staat boven de tekening");
+                }
                 foreach (string code in new[] { "nl", "ru", "ar", "zh" })
                 {
                     L.Set(code);
@@ -902,9 +928,14 @@ namespace NexusPen
                 L.Set("nl");
                 using (CodeForm f = new CodeForm(Cfg)) { f.Show(); pic(f, "33-pro-code"); f.StateForTest("AAAA-BBBB-CCCC-DDDD"); pic(f, "33-pro-code-fout"); check(!Pro.Active && f.FitsForTest, "foute code doet niets"); f.Close(); }
 
+                // betaald, maar het venster was al dicht: toch open
+                using (ProForm f = new ProForm(Cfg, null)) { f.Show(); wait(3); shop.Result = 1; f.BuyForTest(); f.Close(); wait(5); }
+                check(Pro.State == Pro.Why.Bought, "betaald terwijl het venster dichtging");
+                Cfg.ProKnown = false; Pro.Init(Cfg); wasPro = true; ProTick(true); check(!Pro.Active, "weer op slot voor de volgende proef");
                 // kopen: meteen open, zonder opnieuw te starten; daarna zonder internet nog steeds
                 shop.Has = 1; ProBought();
                 check(Pro.State == Pro.Why.Bought, "na kopen meteen open");
+                check(Cfg.Chalk, "krijt van voor het slot staat weer aan");
                 SetTool(Tool.Text); check(CurrentTool == Tool.Text, "Tekst weer open");
                 shop.Has = -1; at = at.AddDays(400); Pro.Init(Cfg); Pro.Heard(-1); check(Pro.Active, "zonder internet blijft Pro aan");
                 if (toolbar != null) pic(toolbar, "33-pro-werkbalk-open");

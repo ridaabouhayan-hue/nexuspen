@@ -20,27 +20,36 @@ namespace NexusPen
         public enum Why { Own, Bought, Code, Trial, Free }
 
         public static ProShop Shop = new StoreShop();                                  // een andere verkoper later: hier wisselen
-        public static Func<DateTime> Clock = delegate { return DateTime.UtcNow; };     // voor de tests
+        public static Func<DateTime> Clock = delegate { return DateTime.Now; };     // voor de tests
+
+        // Is er nu iets bezig (tekenen, een bord, een opname)? Dan komt er geen slot op, tot het klaar is.
+        public static Func<bool> InUse = delegate { return false; };
 
         static Settings cfg;
         static Why state = Why.Own;
-        static DateTime checkedAt = DateTime.MinValue, startedAt;
-        static bool startedPro;
+        static DateTime checkedAt = DateTime.MinValue, freeSince = DateTime.MinValue;
 
         // Bij het starten van NexusPen
         public static void Init(Settings c)
         {
             cfg = c;
-            startedAt = Clock();
-            startedPro = false; checkedAt = DateTime.MinValue;
-            if (StorePackage.Active)
-            {
-                if (Day(c.TrialStart) == DateTime.MinValue) c.TrialStart = Stamp(startedAt);
-                // stond de klok bij de eerste start ver vooruit, dan loopt de proef vanaf nu
-                if (startedAt < Day(c.TrialStart).AddDays(-1)) { c.TrialStart = Stamp(startedAt); c.TrialSeen = ""; }
-            }
-            startedPro = Active;
+            state = Why.Own; checkedAt = freeSince = DateTime.MinValue;
+            if (!StorePackage.Active) return;
+            DateTime now = Clock();
+            if (Day(c.TrialStart) == DateTime.MinValue) c.TrialStart = Stamp(now);
+            // stond de klok bij de eerste start of bij het invullen van een code ver vooruit, dan loopt de tijd vanaf nu
+            if (now.AddDays(1) < Day(c.TrialStart)) { c.TrialStart = Stamp(now); c.TrialSeen = ""; }
+            if (now.AddDays(1) < Day(c.ProCodeAt)) c.ProCodeAt = Stamp(now);
+            // een grote sprong vooruit (lang niet gebruikt, of een foute klok) telt pas bij de tweede start
+            DateTime seen = Day(c.TrialSeen), jump = Day(c.TrialJump);
+            bool far = seen != DateTime.MinValue && now > seen.AddDays(BigJump);
+            trust = !far || (jump != DateTime.MinValue && now >= jump && now < jump.AddDays(BigJump));
+            c.TrialJump = far && !trust ? Stamp(now) : "";
+            state = Compute();
+            checkedAt = now;
         }
+        const int BigJump = 45;
+        static bool trust = true;
 
         static string Stamp(DateTime d) { return d.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture); }
         static DateTime Day(string s)
@@ -53,16 +62,18 @@ namespace NexusPen
         static DateTime Latest()
         {
             DateTime now = Clock(), seen = Day(cfg.TrialSeen);
+            if (!trust) return seen;
             if (now > seen.AddHours(1)) { cfg.TrialSeen = Stamp(now); return now; }
             return seen > now ? seen : now;
         }
 
+        // Hoeveel dagen nog. Telt in hele dagen en loopt af om middernacht: nooit tijdens een les.
         static int Left(string from, int days)
         {
             DateTime a = Day(from);
             if (a == DateTime.MinValue) return 0;
-            double gone = (Latest() - a).TotalDays;
-            return gone >= days ? 0 : Math.Min(days, (int)Math.Ceiling(days - Math.Max(0, gone)));
+            int gone = (int)(Latest().Date - a.Date).TotalDays;
+            return Math.Max(0, Math.Min(days, days + 1 - gone));
         }
 
         static Why Compute()
@@ -84,8 +95,13 @@ namespace NexusPen
                 if (Math.Abs((now - checkedAt).TotalSeconds) < 60) return state;
                 checkedAt = now;
                 Why w = Compute();
-                // nooit midden in een les op slot: was het bij het starten nog open, dan blijft het die dag open
-                if (w == Why.Free && startedPro && Math.Abs((now - startedAt).TotalHours) < 12) w = Why.Trial;
+                if (w != Why.Free) freeSince = DateTime.MinValue;
+                else if (state != Why.Free)
+                {
+                    // net voorbij, maar je bent bezig: wachten tot je klaar bent (hooguit een halve dag)
+                    if (freeSince == DateTime.MinValue) freeSince = now;
+                    if (InUse() && Math.Abs((now - freeSince).TotalHours) < 12) return state;
+                }
                 return state = w;
             }
         }
@@ -105,7 +121,7 @@ namespace NexusPen
         }
 
         // ---- wat de Store zegt: 1 gekocht, 0 zeker niet, -1 niet te zeggen (geen internet, niet aangemeld)
-        // Zeggen we eerder "gekocht", dan geloven we een "niet" pas na drie verschillende dagen (bijv. geld teruggevraagd).
+        // Zeggen we eerder "gekocht", dan geloven we een "niet" pas na vijf verschillende dagen (bijv. geld teruggevraagd).
         public static void Heard(int owned)
         {
             if (cfg == null) return;
@@ -114,7 +130,7 @@ namespace NexusPen
             {
                 string today = Clock().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 if (cfg.ProMissedDay != today) { cfg.ProMissedDay = today; cfg.ProMissed++; }
-                if (cfg.ProMissed >= 3) { cfg.ProKnown = false; cfg.ProMissed = 0; cfg.ProMissedDay = ""; Log.Info("Pro: de aankoop is er volgens de Store niet meer"); }
+                if (cfg.ProMissed >= 5) { cfg.ProKnown = false; cfg.ProMissed = 0; cfg.ProMissedDay = ""; Log.Info("Pro: de aankoop is er volgens de Store niet meer"); }
             }
             Recheck();
         }
@@ -168,7 +184,7 @@ namespace NexusPen
         }
 
         // ---- wat er bij Pro hoort. De knoppen in de werkbalk:
-        static readonly string[] Keys = { "selecteer", "krijt", "kalligrafie", "laser", "tekst", "stempel", "focus", "loep", "pixel", "timer", "bord", "opnemen", "afbeelding", "opslaan" };
+        static readonly string[] Keys = { "selecteer", "krijt", "kalligrafie", "laser", "tekst", "stempel", "focus", "loep", "pixel", "timer", "bord", "opnemen", "afbeelding" };   // (Opslaan is gratis: je tekening is altijd van jou)
         public static bool IsPro(string key) { return Array.IndexOf(Keys, key) >= 0; }
 
         public static string ToolKey(Tool t)
@@ -196,7 +212,7 @@ namespace NexusPen
     {
         public abstract int Owned();                               // 1 ja, 0 zeker niet, -1 niet te zeggen. Kan even duren: niet op de schermdraad
         public abstract string Price();                            // bijvoorbeeld "€ 24,99", of null
-        public abstract void Buy(IntPtr window, Action<int> done); // vanaf de schermdraad. 1 gekocht, 0 niet gekocht, -1 lukte niet
+        public abstract void Buy(IntPtr window, Func<bool> wanted, Action<int> done); // vanaf de schermdraad; wanted: wil je het nog (venster niet gesloten). 1 gekocht, 0 niet gekocht, -1 lukte niet
     }
 
     // De Microsoft Store (Windows.Services.Store). NexusPen wordt gebouwd met de compiler die in Windows zit, zonder extra
@@ -222,9 +238,10 @@ namespace NexusPen
         static object Get(object o, string name) { return Unwrap(delegate { return o.GetType().GetProperty(name).GetValue(o, null); }); }
 
         // Een vraag aan Windows die later antwoord geeft: als gewone taak van .NET
-        static System.Threading.Tasks.Task Ask(object o, string method, Type[] types, object[] args)
+        static System.Threading.Tasks.Task Ask(object o, string method, Type[] types, object[] args) { return Ask(o.GetType(), o, method, types, args); }
+        static System.Threading.Tasks.Task Ask(Type on, object o, string method, Type[] types, object[] args)
         {
-            MethodInfo m = o.GetType().GetMethod(method, types);
+            MethodInfo m = on.GetMethod(method, types);
             if (m == null) throw new MissingMethodException(method);
             object op = Unwrap(delegate { return m.Invoke(o, args); });
             Type result = m.ReturnType.GetGenericArguments()[0];
@@ -251,8 +268,12 @@ namespace NexusPen
         // Alles in een lijst van Windows (Store ID en wat erbij hoort)
         static List<object> Values(PropertyInfo p, object owner)
         {
-            object map = Unwrap(delegate { return p.GetValue(owner, null); });
-            Type[] kv = p.PropertyType.GetGenericArguments();
+            return Values(p.PropertyType, Unwrap(delegate { return p.GetValue(owner, null); }));
+        }
+
+        static List<object> Values(Type mapType, object map)
+        {
+            Type[] kv = mapType.GetGenericArguments();
             Type pair = typeof(KeyValuePair<,>).MakeGenericType(kv);
             object en = Unwrap(delegate { return typeof(IEnumerable<>).MakeGenericType(pair).GetMethod("GetEnumerator").Invoke(map, null); });
             List<object> l = new List<object>();
@@ -282,7 +303,21 @@ namespace NexusPen
                 object p = Find("GetUserCollectionAsync", out sure);
                 return p != null ? 1 : sure ? 0 : -1;
             }
-            catch (Exception ex) { Log.Info("Pro: de Store geeft geen antwoord (" + Short(ex) + ")"); return -1; }
+            catch (Exception ex) { LastError = Short(ex); Log.Info("Pro: de Store geeft geen antwoord (" + LastError + ")"); return -1; }
+        }
+        public string LastError = "";
+
+        // Voor de zelftest: dezelfde manier van vragen (later antwoord, een lijst doorgeven en een lijst teruglezen) bij een
+        // ander onderdeel van Windows, dat ook werkt zonder de Store. Geeft de grootte van het bestand terug.
+        public static ulong ProveForTest(string file)
+        {
+            Type t = Type.GetType("Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime", true);
+            object f = Wait(Ask(t, null, "GetFileFromPathAsync", new[] { typeof(string) }, new object[] { file }));
+            object props = Get(f, "Properties");
+            MethodInfo m = props.GetType().GetMethod("RetrievePropertiesAsync", OneList);
+            object map = Wait(Ask(props, "RetrievePropertiesAsync", OneList, new object[] { new string[] { "System.Size" } }));
+            List<object> v = Values(m.ReturnType.GetGenericArguments()[0], map);
+            return v.Count == 1 ? Convert.ToUInt64(v[0]) : 0;
         }
 
         static string Short(Exception ex) { while (ex is AggregateException && ex.InnerException != null) ex = ex.InnerException; return ex.GetType().Name + " " + ex.HResult.ToString("X8"); }
@@ -302,7 +337,7 @@ namespace NexusPen
             catch (Exception ex) { Log.Info("Pro: prijs opvragen lukt niet (" + Short(ex) + ")"); return null; }
         }
 
-        public override void Buy(IntPtr window, Action<int> done)
+        public override void Buy(IntPtr window, Func<bool> wanted, Action<int> done)
         {
             SynchronizationContext ui = SynchronizationContext.Current;
             object ctx;
@@ -314,6 +349,7 @@ namespace NexusPen
                 if (storeId == null) { done(-1); return; }
                 ui.Post(delegate
                 {
+                    if (!wanted()) { done(0); return; }
                     try
                     {
                         Ask(ctx, "RequestPurchaseAsync", new[] { typeof(string) }, new object[] { storeId }).ContinueWith(delegate(System.Threading.Tasks.Task t)

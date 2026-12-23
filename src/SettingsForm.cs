@@ -621,7 +621,7 @@ namespace NexusPen
                 RectangleF r = new RectangleF(contentX + (i % 2) * (tw + 10 * S), y + (i / 2) * (th + 6 * S), tw, th);
                 Add(r, idx == Theme.Custom ? L.T("Klik om je eigen accentkleur te kiezen") : null, delegate
                 {
-                    if (ov.NeedPro(L.T("Een ander uiterlijk"))) return;
+                    if (idx != 0 && ov.NeedPro(L.T("Een ander uiterlijk"))) return;   // terug naar gewoon kan altijd
                     if (idx == Theme.Custom)
                         using (ColorDialog cd = new ColorDialog())
                         {
@@ -643,7 +643,7 @@ namespace NexusPen
                 {
                     int idx = i;
                     RectangleF r = new RectangleF(contentX + i * (ew + 10 * S), y, ew, eh);
-                    Add(r, null, delegate { if (ov.NeedPro(L.T("Een ander uiterlijk"))) return; bool was = c.GlassMode != 0; c.GlassMode = idx; Changed(); Usage.Log("instelling", "effect", names[idx]); if (was != (idx != 0)) { BuildItems(); Invalidate(); } }, delegate(Graphics g, Item it, bool h)
+                    Add(r, null, delegate { if (idx != 0 && ov.NeedPro(L.T("Een ander uiterlijk"))) return; bool was = c.GlassMode != 0; c.GlassMode = idx; Changed(); Usage.Log("instelling", "effect", names[idx]); if (was != (idx != 0)) { BuildItems(); Invalidate(); } }, delegate(Graphics g, Item it, bool h)
                     {
                         Theme t = T;
                         bool on = c.GlassMode == idx;
@@ -1665,8 +1665,10 @@ namespace NexusPen
 
         // Dingen die bij deze computer horen (plek van de balk, opstarten): niet meenemen naar een andere computer
         // (en je keuzes over privacy: gebruiksgegevens en de check op een nieuwe versie blijven zoals ze hier staan)
-        static readonly string[] ProFields = { "TrialStart", "TrialSeen", "TrialNote", "ProKnown", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
-        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "RecordFolder", "RecordMicName", "Vertical", "Usage", "UsageCats", "UpdateCheck", "TermsAccepted", "TermsAcceptedAt", "MakerView", "TrialStart", "TrialSeen", "TrialNote", "ProKnown", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
+        // keuzes die bij Pro horen: zonder Pro komen ze ook niet mee met importeren
+        static readonly string[] ProChoices = { "ThemeIndex", "CustomAccent", "GlassMode", "GlassStrength", "BarLayout", "QuickColors", "QuickStyle", "Chalk", "PenStyle", "Fade", "LineOutline", "ClickRings", "PaletteIndex", "ColorIndex", "ColorsFel", "ColorsZacht" };
+        static readonly string[] ProFields = { "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
+        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "RecordFolder", "RecordMicName", "Vertical", "Usage", "UsageCats", "UpdateCheck", "TermsAccepted", "TermsAcceptedAt", "MakerView", "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
 
         void ExportSettings()
         {
@@ -1701,7 +1703,7 @@ namespace NexusPen
                     try { File.Copy(Settings.FilePath, Settings.FilePath + ".voor-import", true); } catch { }   // voor de zekerheid: de oude bewaren
                     Settings other = Settings.Load(od.FileName);   // leest alleen bekende instellingen, met de gewone controles
                     foreach (System.Reflection.FieldInfo f in typeof(Settings).GetFields())
-                        if (!f.IsStatic && !f.IsInitOnly && Array.IndexOf(PerComputer, f.Name) < 0) f.SetValue(Cfg, f.GetValue(other));
+                        if (!f.IsStatic && !f.IsInitOnly && Array.IndexOf(PerComputer, f.Name) < 0 && (Pro.Active || Array.IndexOf(ProChoices, f.Name) < 0)) f.SetValue(Cfg, f.GetValue(other));
                     Cfg.Clamp();
                     ov.RegisterGlobalHotkeys();
                     Usage.Log("instelling", "importeren", "");

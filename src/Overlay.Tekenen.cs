@@ -509,7 +509,6 @@ namespace NexusPen
         // De knop Opslaan: tekening en instellingen vastleggen, en de tekening komt bij de volgende start terug
         public bool SaveExplicit()
         {
-            if (NeedPro(Toolbar.NameOf("opslaan"))) return false;
             CloseTextInput(true);
             SyncCfg();
             Cfg.Save();

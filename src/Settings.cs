@@ -104,7 +104,7 @@ namespace NexusPen
         // akkoord met de voorwaarden (het akkoordscherm): welke versie en wanneer. Leeg = nog niet
         public string TermsAccepted = "", TermsAcceptedAt = "";
         // Pro (alleen de versie uit de Store): sinds wanneer de proef loopt, de laatste tijd die we zagen, en wat er bekend is
-        public string TrialStart = "", TrialSeen = "", TrialNote = "";
+        public string TrialStart = "", TrialSeen = "", TrialNote = "", TrialJump = "", ProKeep = "";
         public bool ProKnown;                   // gekocht (het laatste antwoord van de Store)
         public int ProMissed; public string ProMissedDay = "";
         public string ProCode = "", ProCodeAt = "", ProCodesDone = "";

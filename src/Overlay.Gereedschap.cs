@@ -326,7 +326,7 @@ namespace NexusPen
         // Afsluiten met de knop: even vragen, dan gaat het nooit per ongeluk. De tekening wordt bewaard (SaveNow bij sluiten).
         public void AskQuit()
         {
-            string msg = Cfg.KeepDrawing == 1 && Pro.Active && StrokeCountAll() > 0
+            string msg = Cfg.KeepDrawing == 1 && StrokeCountAll() > 0
                 ? L.T("NexusPen afsluiten? Wil je je tekening de volgende keer terugzien, druk dan eerst op Opslaan.")
                 : L.T("NexusPen afsluiten?");
             if (MessageBox.Show(this, msg, "NexusPen", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1) == DialogResult.Yes)

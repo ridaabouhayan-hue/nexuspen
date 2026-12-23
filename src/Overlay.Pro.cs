@@ -50,18 +50,27 @@ namespace NexusPen
             finally { ChoosingImage = false; proOpen = false; }
         }
 
-        void ProBought()
+        public void ProBought()
         {
+            if (Pro.State == Pro.Why.Bought) return;   // al gezegd
             Pro.Heard(1);
             ProChanged();
             if (toolbar != null) toolbar.ShowToast(L.T("Bedankt! Pro staat aan."), "", null, "vink");
         }
+
+        // Het venster van de Store komt eraan: terug naar de muis, dan ligt er niets meer in de weg
+        public void StepAside() { if (DrawMode) SetTool(Tool.Mouse); }
+
+        // Bezig? Dan nu geen slot
+        bool Working() { return DrawMode || BoardMode != Board.None || current != null || typing != null || recorder != null || TimerVisible || pinnedLoupes.Count > 0; }
 
         // Bij het starten: vragen of Pro gekocht is (ook op een tweede computer), naast NexusPen
         void StartPro()
         {
             wasPro = Pro.Active;
             if (!StorePackage.Active) return;
+            Pro.InUse = Working;
+            if (!wasPro) FreeTools();   // het gereedschap van de vorige keer kan van Pro zijn
             Cfg.Save();
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -75,7 +84,7 @@ namespace NexusPen
         {
             if (!StorePackage.Active || (!now && Math.Abs((DateTime.Now - proLookAt).TotalSeconds) < 60)) return;
             proLookAt = DateTime.Now;
-            if (current != null || recorder != null || proOpen) { proLookAt = DateTime.MinValue; return; }   // niet midden in een lijn of opname
+            if (proOpen) { proLookAt = DateTime.MinValue; return; }
             if (Pro.Active != wasPro) ProChanged();
         }
 
@@ -83,7 +92,7 @@ namespace NexusPen
         {
             Pro.Recheck();
             wasPro = Pro.Active;
-            if (!wasPro) ToFree();
+            if (!wasPro) ToFree(); else Restore();
             Cfg.Save();
             if (toolbar != null) toolbar.Restyle();
             RefreshUi();
@@ -97,14 +106,36 @@ namespace NexusPen
             if (toolbar != null) toolbar.ClosePopups();
             if (BoardMode != Board.None) CloseBoard();
             CloseAllLoupes();
+            // je keuzes onthouden: koop je Pro later, dan staan ze zo weer
+            if (Cfg.ProKeep == "")
+                Cfg.ProKeep = string.Join(",", new[] { Cfg.Chalk ? "1" : "0", Cfg.PenStyle.ToString(), Cfg.Fade ? "1" : "0", Cfg.LineOutline ? "1" : "0", Cfg.ClickRings ? "1" : "0", PaletteIndex.ToString(), ColorIndex.ToString() });
             Cfg.Chalk = false; Cfg.PenStyle = 0; Cfg.Fade = false; Cfg.LineOutline = false;
             if (Cfg.ClickRings) { Cfg.ClickRings = false; ApplyKeyHook(); }
             PaletteIndex = 0; Cfg.PaletteIndex = 0;
             ColorIndex = Math.Min(ColorIndex, ColorCount - 1); Cfg.ColorIndex = ColorIndex;
+            FreeTools();
+            Rebuild();
+        }
+
+        // Weer Pro: de keuzes van voor het slot terug
+        void Restore()
+        {
+            string[] k = (Cfg.ProKeep ?? "").Split(',');
+            Cfg.ProKeep = "";
+            int[] v = new int[7];
+            if (k.Length != v.Length) return;
+            for (int i = 0; i < v.Length; i++) if (!int.TryParse(k[i], out v[i])) return;
+            Cfg.Chalk = v[0] == 1; Cfg.PenStyle = v[1] == 1 ? 1 : 0; Cfg.Fade = v[2] == 1; Cfg.LineOutline = v[3] == 1;
+            Cfg.ClickRings = v[4] == 1; ApplyKeyHook();
+            SetPalette(v[5]);
+            ChooseColorQuietly(v[6]);
+        }
+
+        void FreeTools()
+        {
             if (Pro.ToolKey(LastDrawTool) != null) LastDrawTool = Tool.Pen;
             if (Pro.ToolKey(collapsedTool) != null) collapsedTool = Tool.Pen;
             if (Pro.ToolKey(CurrentTool) != null) { if (DrawMode) SetTool(Tool.Mouse); CurrentTool = Tool.Pen; }
-            Rebuild();
         }
 
         // De laatste drie dagen: een keer per dag even zeggen
