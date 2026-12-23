@@ -93,6 +93,10 @@ namespace NexusPen
                 Updates.CheckLater(20000, delegate(Updates.Info info)
                 {
                     try { BeginInvoke((Action)delegate { UpdateFound(info, false); }); } catch { }
+                }, null, delegate
+                {
+                    // GitHub op privé: staat Instellingen open, dan meteen de goede knop
+                    if (Updates.PageOnly) try { BeginInvoke((Action)delegate { RefreshSettingsWindow(); }); } catch { }
                 });
         }
 
@@ -155,7 +159,7 @@ namespace NexusPen
                         {
                             // misschien staat er intussen alweer een nieuwere: opnieuw kijken, anders bleef deze knop het proberen
                             PendingUpdate = null; SetupTrayMenu(); RefreshSettingsWindow();
-                            CheckForUpdateNow(null);
+                            CheckForUpdateNow(delegate(int r) { RefreshSettingsWindow(); });
                             tray.ShowBalloonTip(6000, App.Name, L.T("Bijwerken lukte niet. Probeer het later nog eens, of download hem zelf van de downloadpagina."), ToolTipIcon.Warning);
                             return;
                         }

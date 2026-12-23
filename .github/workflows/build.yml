@@ -1,10 +1,14 @@
 name: Bouwen en testen
 
+# Alleen een tekst in docs veranderd? Dan hoeft er niets gebouwd te worden (op privé kost elke ronde testtijd).
+# De testbestanden blijven 3 dagen staan: de opslag bij GitHub is klein, en de installers staan bij de Releases.
 on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths-ignore: ["docs/**", "*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "*.md"]
   workflow_dispatch:
 
 # Standaard mag deze workflow alleen lezen. Alleen de stappen die echt iets op GitHub zetten krijgen schrijfrechten.
@@ -105,6 +109,7 @@ jobs:
       - name: Bestanden bewaren
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          retention-days: 3
           name: NexusPen-${{ steps.versie.outputs.nummer }}
           path: |
             out/NexusPen.exe
@@ -113,6 +118,7 @@ jobs:
       - name: Testversie bewaren
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          retention-days: 3
           name: NexusPen-Test-${{ steps.versie.outputs.nummer }}
           path: out/NexusPen-Test-Setup.exe
 
@@ -120,6 +126,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          retention-days: 3
           name: NexusPen-schermen
           path: |
             out/schermen/*.png
@@ -153,6 +160,7 @@ jobs:
       - name: Pakket bewaren
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          retention-days: 3
           name: NexusPen-Store-${{ needs.windows.outputs.nummer }}
           path: |
             out/NexusPen-Store.msix
