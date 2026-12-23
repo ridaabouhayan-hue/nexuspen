@@ -179,6 +179,6 @@ namespace NexusPen
             }
         }
 
-        public const string Version = "1.19.0";
+        public const string Version = "1.20.0";
     }
 }
