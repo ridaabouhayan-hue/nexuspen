@@ -626,13 +626,13 @@ namespace NexusPen
                                     L.Set("ar"); settingsForm.Rebuild(); settingsForm.ShowPage("Algemeen"); settingsForm.Refresh(); snap(settingsForm, "11-arabisch");
                                     // past elke tekst in elke taal, ook als het venster zo klein mogelijk is?
                                     Size sizeNow = settingsForm.ClientSize;
-                                    foreach (bool small in new[] { false, true })
+                                    foreach (int wide in new[] { 0, 1, 920, 980 })
                                     {
-                                        settingsForm.ClientSize = small ? settingsForm.MinimumSize : sizeNow;
+                                        settingsForm.ClientSize = wide == 0 ? sizeNow : wide == 1 ? settingsForm.MinimumSize : new Size(wide * settingsForm.MinimumSize.Width / SettingsForm.MinW, sizeNow.Height);
                                         foreach (string code in new[] { "nl", "en", "fr", "es", "pt", "tr", "ru", "ar", "zh" })
                                         {
                                             L.Set(code);
-                                            foreach (string cut in settingsForm.CutTextsForTest()) Console.WriteLine("Afgekapt " + (small ? "klein " : "gewoon ") + code + " " + cut);
+                                            foreach (string cut in settingsForm.CutTextsForTest()) { Program.SelfTestErrors++; Console.WriteLine("Afgekapt " + wide + " " + code + " " + cut); }
                                         }
                                     }
                                     settingsForm.ClientSize = sizeNow;

@@ -993,8 +993,13 @@ namespace NexusPen
 
         protected override void Build()
         {
-            float tw = TextWidth(text + " " + bold, 13) + 60 * S;
             float bw = folder != null ? TextWidth(L.T("Map openen"), 13) + 46 * S : action != null ? TextWidth(actionLabel, 13) + 46 * S : 0;
+            string all = (text + " " + bold).Trim();
+            float max = Math.Max(240 * S, Screen.FromPoint(Control.MousePosition).WorkingArea.Width * 0.86f - bw - 76 * S);
+            lines = TextWidth(all, 13) > max ? Break(all, max) : null;
+            float tw = 0;
+            if (lines == null) tw = TextWidth(text + " " + bold, 13); else foreach (string l in lines) tw = Math.Max(tw, TextWidth(l, 13));
+            tw += 60 * S;
             if (action != null && folder == null)
             {
                 Action a = action;
@@ -1002,7 +1007,7 @@ namespace NexusPen
                 string lab = actionLabel, ico = actionIcon;
                 act.Paint = delegate(Graphics g, Item item, bool hv) { PaintChip(g, item.R, false, hv, lab, ico, Color.Empty); };
             }
-            float w = tw + bw + 16 * S, h = 50 * S;
+            float w = tw + bw + 16 * S, h = (lines == null ? 50 : 26 + lines.Count * 20) * S;
             if (folder != null)
             {
                 Item open = Add(new RectangleF(tw, 9 * S, bw, 32 * S), folder, delegate
@@ -1013,6 +1018,22 @@ namespace NexusPen
                 open.Paint = delegate(Graphics g, Item item, bool hv) { PaintChip(g, item.R, false, hv, L.T("Map openen"), "map", Color.Empty); };
             }
             ClientSize = new Size((int)w, (int)h);
+        }
+
+        List<string> lines;   // alleen bij een lange melding op een klein scherm
+        List<string> Break(string s, float max)
+        {
+            List<string> l = new List<string>(); string cur = "";
+            string[] words = s.IndexOf(' ') > 0 ? s.Split(' ') : null;
+            if (words == null) { words = new string[s.Length]; for (int i = 0; i < s.Length; i++) words[i] = s[i].ToString(); }
+            string gap = words.Length == s.Length ? "" : " ";
+            foreach (string w in words)
+            {
+                string next = cur.Length == 0 ? w : cur + gap + w;
+                if (cur.Length > 0 && TextWidth(next, 13) > max) { l.Add(cur); cur = w; } else cur = next;
+            }
+            l.Add(cur);
+            return l;
         }
 
         protected override void PaintExtra(Graphics g)
@@ -1030,6 +1051,12 @@ namespace NexusPen
             {
                 float x = 44 * S;
                 float right = ClientSize.Width - 8 * S - (folder != null ? TextWidth(L.T("Map openen"), 13) + 46 * S : action != null ? TextWidth(actionLabel, 13) + 46 * S : 0);
+                if (lines != null)
+                {
+                    for (int i = 0; i < lines.Count; i++)
+                        Letters.Draw(g, lines[i], new RectangleF(x, (13 + i * 20) * S, right - x, 20 * S), t.Text, 13 * S, false, L.RightToLeft ? StringAlignment.Far : StringAlignment.Near);
+                    return;
+                }
                 if (L.RightToLeft)
                 {
                     // Arabisch: één zin, van rechts naar links (anders komt het tweede deel eerst)

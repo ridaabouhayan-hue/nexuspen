@@ -130,7 +130,7 @@ namespace NexusPen
 
         bool dwmCorners;
 
-        public void Rebuild() { if (dwmCorners && IsHandleCreated) W.RoundCorners(Handle, ov.Theme.Border); BuildItems(); Invalidate(); }
+        public void Rebuild() { fits.Clear(); talls.Clear(); if (dwmCorners && IsHandleCreated) W.RoundCorners(Handle, ov.Theme.Border); BuildItems(); Invalidate(); }
 
         public void ShowPage(string id)
         {
@@ -223,28 +223,39 @@ namespace NexusPen
             else fl |= TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
             Rectangle ri = Rectangle.FromLTRB((int)Math.Round(r.Left), (int)Math.Round(r.Top), (int)Math.Round(r.Right), (int)Math.Round(r.Bottom));
             // past het niet op een regel: iets kleiner, en anders over twee regels als daar plek voor is
-            float use = px; int lineH = 0; bool two = false;
+            float use = px; bool two = false;
             if (!wrap && ri.Width > 8)
             {
-                int w1 = Wide1(g, text, px, bold, out lineH);
-                while (w1 > ri.Width + 2 && use > px * 0.84f) { use -= 0.5f; w1 = Wide1(g, text, use, bold, out lineH); }
-                if (w1 > ri.Width + 2 && lineH * 2 <= ri.Height + 4 * S && text.IndexOf(' ') > 0 && text.IndexOf(":\\", StringComparison.Ordinal) < 0)
+                string key = px + "|" + bold + "|" + ri.Width + "|" + ri.Height + "|" + S + "|" + text;
+                KeyValuePair<float, bool> known;
+                if (!fits.TryGetValue(key, out known))
                 {
-                    two = true;
-                    fl = (fl & ~(TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter)) | TextFormatFlags.WordBreak;
+                    int lineH, w1 = Wide1(g, text, px, bold, out lineH);
+                    bool may = w1 > ri.Width && lineH * 2 <= ri.Height + 4 * S && text.IndexOf(' ') > 0 && text.IndexOf(":\\", StringComparison.Ordinal) < 0;
+                    // een klein beetje kleiner valt niet op; daarna liever twee regels in de gewone grootte dan heel kleine letters
+                    while (w1 > ri.Width && use > px * (may ? 0.93f : 0.8f)) { use -= 0.5f; w1 = Wide1(g, text, use, bold, out lineH); }
+                    if (may && w1 > ri.Width) { two = true; use = px; }
+                    if (fits.Count > 4000) fits.Clear();
+                    fits[key] = known = new KeyValuePair<float, bool>(use, two);
                 }
+                use = known.Key; two = known.Value;
+                if (two) fl = (fl & ~(TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter)) | TextFormatFlags.WordBreak;
             }
             using (Font f = F(use, bold))
             {
                 Size need = Size.Empty;
                 if (two || cutForTest != null)
                     need = TextRenderer.MeasureText(g, text, f, new Size(wrap || two ? Math.Max(1, ri.Width) : int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix | (wrap || two ? TextFormatFlags.WordBreak : TextFormatFlags.SingleLine));
-                if (cutForTest != null && (wrap || two ? need.Height > ri.Height + 4 * S : need.Width > ri.Width + 6 * S) && text.IndexOf(":\\", StringComparison.Ordinal) < 0)
+                if (cutForTest != null && (wrap || two ? need.Height > ri.Height + 4 * S : need.Width > ri.Width) && text.IndexOf(":\\", StringComparison.Ordinal) < 0)
                     cutForTest.Add(text + "  (" + need.Width + "x" + need.Height + " in " + ri.Width + "x" + ri.Height + ")");
                 if (two) { int dy = (ri.Height - need.Height) / 2; ri = new Rectangle(ri.X, ri.Y + Math.Max(-2, dy), ri.Width, Math.Max(ri.Height, need.Height)); }
                 TextRenderer.DrawText(g, text, f, ri, c, fl);
             }
         }
+
+        // onthouden wat past: anders wordt bij elke beweging van de muis alles opnieuw gemeten
+        readonly Dictionary<string, KeyValuePair<float, bool>> fits = new Dictionary<string, KeyValuePair<float, bool>>();
+        readonly Dictionary<string, float> talls = new Dictionary<string, float>();
 
         int Wide1(Graphics g, string text, float px, bool bold, out int height)
         {
@@ -258,7 +269,12 @@ namespace NexusPen
         // Hoe hoog wordt deze tekst als hij in deze breedte over meer regels mag?
         float Tall(string text, float px, float width)
         {
-            using (Font f = F(px, false)) return TextRenderer.MeasureText(text, f, new Size(Math.Max(1, (int)width), int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak).Height;
+            string key = px + "|" + (int)width + "|" + S + "|" + text; float h;
+            if (talls.TryGetValue(key, out h)) return h;
+            if (talls.Count > 2000) talls.Clear();
+            using (Font f = F(px, false)) h = TextRenderer.MeasureText(text, f, new Size(Math.Max(1, (int)width), int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak).Height;
+            talls[key] = h;
+            return h;
         }
 
         // Voor de zelftest: welke teksten passen niet in hun vak (in deze taal, op alle pagina's)?
@@ -1485,7 +1501,7 @@ namespace NexusPen
                     s.Text = kind == "nummer" ? "#" + c.StampNext : kind; s.Color = Render.StampColor(kind);
                     s.Pts.Add(new PointF(it.R.X + it.R.Width / 2, it.R.Y + 38 * S));
                     Render.Setup(g); Render.Draw(g, s, 1);
-                    Txt(g, L.T(Render.StampName(kind)), new RectangleF(it.R.X, it.R.Bottom - 28 * S, it.R.Width, 20 * S), t.Text, 13, true, StringAlignment.Center, false);
+                    Txt(g, L.T(Render.StampName(kind)), new RectangleF(it.R.X + 2 * S, it.R.Bottom - 34 * S, it.R.Width - 4 * S, 32 * S), t.Text, 13, true, StringAlignment.Center, false);
                 });
             }
             y += ch + 16 * S;
@@ -1526,7 +1542,7 @@ namespace NexusPen
             if (!c.BoardShared)
                 y = Segments(y, L.T("Wat er op het bord staat als je het sluit"), L.T("Sluiten: op de bordknop klikken, of Esc"), new string[] { L.T("Bewaren"), L.T("Wissen") }, delegate { return c.BoardClearOnClose ? 1 : 0; }, delegate(int i) { c.BoardClearOnClose = i == 1; });
             y = Section(y, L.T("Spotlicht en vergrootglas"));
-            y = Segments(y, L.T("Vorm van het spotlicht"), null, new string[] { L.T("Rond"), L.T("Rechthoek"), L.T("Vierkant") }, delegate { return c.FocusShape; }, delegate(int i) { c.FocusShape = i; });
+            y = Segments(y, L.T("Vorm van het spotlicht"), null, new string[] { L.T("Cirkel"), L.T("Rechthoek"), L.T("Vierkant") }, delegate { return c.FocusShape; }, delegate(int i) { c.FocusShape = i; });
             y = Toggle(y, L.T("Muisaanwijzer bij het vergrootglas"), L.T("Uit: alleen het glas laat zien waar je bent"), delegate { return c.LoupeCursor; }, delegate(bool v) { c.LoupeCursor = v; });
         }
 
@@ -1536,11 +1552,11 @@ namespace NexusPen
             Settings c = Cfg;
             float y = Heading(contentTop, L.T("Sneltoetsen"), null);
             y = Segments(y, L.T("Sneltoetsen voor gereedschap"), L.T("Met Ctrl+Shift kies je nooit per ongeluk een gereedschap als je typt"),
-                new string[] { "Ctrl+Shift + " + L.T("letter"), L.T("Alleen een letter"), L.T("Uit") }, delegate { return c.ShortcutMode; }, delegate(int i) { c.ShortcutMode = i; ov.ApplyKeyHook(); BuildItems(); });
+                new string[] { Shortcuts.Show("Ctrl+Shift") + " + " + L.T("letter"), L.T("Alleen een letter"), L.T("Uit") }, delegate { return c.ShortcutMode; }, delegate(int i) { c.ShortcutMode = i; ov.ApplyKeyHook(); BuildItems(); });
             if (c.ShortcutMode == 0)
                 y = Toggle(y, L.T("Ook in andere programma's"), L.T("Ctrl+Shift + letter kiest meteen een gereedschap, ook als je in een ander programma werkt. Let op: dan werken die toetsen niet meer in dat programma (zoals Ctrl+Shift+M in Teams). Tijdens het tekenen werken alle sneltoetsen altijd."), delegate { return c.ShortcutsEverywhere; }, delegate(bool v) { c.ShortcutsEverywhere = v; });
             y = Section(y, L.T("Werken overal, ook als je niet tekent"));
-            bool one = contentW < 620 * S;   // smal venster: alles onder elkaar
+            bool one = contentW < 740 * S;   // smal venster: alles onder elkaar
             float cw = one ? contentW : (contentW - 14 * S) / 2, rh = 38 * S;
             KeyRow(contentX, y, cw, "global:draw", "pen", L.T("Tekenen aan of uit"), delegate { return c.HotkeyDraw; });
             if (one) y += rh + 4 * S;
@@ -1618,7 +1634,7 @@ namespace NexusPen
                     Txt(g, label, new RectangleF(labelX, it.R.Y, Math.Max(10, right - 80 * S - labelX), it.R.Height), t.Text, 13, true, StringAlignment.Near, false);
                     return;
                 }
-                string[] keys = cmb.Split('+');
+                string[] keys = Shortcuts.Show(cmb).Split('+');
                 for (int i = keys.Length - 1; i >= 0; i--)
                 {
                     // de laatste toets (meestal een letter) heeft een vaste breedte: dan staan alle letters netjes in een kolom
@@ -1766,7 +1782,7 @@ namespace NexusPen
                 Settings copy = new Settings(), fresh = new Settings();
                 foreach (System.Reflection.FieldInfo f in typeof(Settings).GetFields())
                     if (!f.IsStatic && !f.IsInitOnly) f.SetValue(copy, Array.IndexOf(PerComputer, f.Name) < 0 ? f.GetValue(Cfg) : f.GetValue(fresh));
-                if (copy.TrySave(sd.FileName)) { Usage.Log("instelling", "exporteren", ""); Notice(L.T("Klaar. Zet dit bestandje op je andere computer en kies daar Importeren.")); }
+                if (copy.TrySave(sd.FileName)) { Usage.Log("instelling", "exporteren", ""); Notice(L.T("Klaar. Zet dit bestandje op je andere computer en kies daar Instellingen importeren.")); }
                 else Notice(L.T("Exporteren lukte niet."));
             }
         }
@@ -2002,7 +2018,7 @@ namespace NexusPen
                 // de naam staat er al boven: niet nog een keer aan het begin van de uitleg
                 if (tipText.StartsWith(name, StringComparison.OrdinalIgnoreCase))
                 {
-                    tipText = tipText.Substring(name.Length).TrimStart(' ', ':', ',', '.');
+                    tipText = tipText.Substring(name.Length).TrimStart(' ', '\u00A0', ':', ',', '.', '：', '，', '。', '،');
                     if (tipText.Length > 0) tipText = char.ToUpper(tipText[0]) + tipText.Substring(1);
                 }
                 Later(delegate(Graphics g)
