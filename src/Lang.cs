@@ -63,6 +63,15 @@ namespace NexusPen
             return Array.IndexOf(Codes, two) >= 0 ? two : "en";
         }
 
+        // Een datum voluit, bijvoorbeeld 24 december 2027 (altijd de gewone kalender)
+        public static string Date(DateTime d)
+        {
+            if (Code == "zh") return d.Year + "年" + d.Month + "月" + d.Day + "日";
+            string culture = Code == "ar" ? "ar-EG" : Code == "en" ? "en-GB" : Code == "pt" ? "pt-BR" : Code;
+            string pattern = Code == "es" || Code == "pt" ? "d 'de' MMMM 'de' yyyy" : "d MMMM yyyy";
+            try { return d.ToString(pattern, System.Globalization.CultureInfo.GetCultureInfo(culture)); } catch { return d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture); }
+        }
+
         // Talen die van rechts naar links gaan (Arabisch)
         public static bool RightToLeft { get { return Code == "ar"; } }
     }

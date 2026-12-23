@@ -107,8 +107,8 @@ namespace NexusPen
             look("veilig bewaren", delegate { string f = Path.Combine(dir, "proef.ini"); SafeFile.Write(f, "a", true); SafeFile.Write(f, "b", true); return SafeFile.ReadLines(f)[0] == "b" && File.Exists(f + ".bak") ? "met reservekopie" : null; });
             look("lijst van Windows lezen", delegate { return StoreShop.ProveForTest(Path.Combine(dir, "proef.txt")) == 1 ? "1 byte" : null; });
             StoreShop shop = new StoreShop();
-            look("de Store vragen", delegate { return shop.Owned() + " " + shop.LastError; });
-            look("prijs vragen", delegate { return shop.Price() ?? "geen"; });
+            look("de Store vragen", delegate { return shop.Owned().Answer + " " + shop.LastError; });
+            look("prijs vragen", delegate { return shop.Offers() == null ? "geen" : "ja"; });
             // opnieuw starten door NexusPen zelf: hoort die nog bij het pakket?
             look("tweede NexusPen", delegate
             {
@@ -198,6 +198,18 @@ namespace NexusPen
             System.Collections.IEnumerator e = (System.Collections.IEnumerator)en;
             PropertyInfo value = pair.GetProperty("Value");
             while (e.MoveNext()) l.Add(value.GetValue(e.Current, null));
+            return l;
+        }
+
+        // Een gewone lijst van Windows
+        public static List<object> Items(PropertyInfo p, object owner)
+        {
+            object list = Unwrap(delegate { return p.GetValue(owner, null); });
+            List<object> l = new List<object>();
+            if (list == null) return l;
+            Type of = typeof(IEnumerable<>).MakeGenericType(p.PropertyType.GetGenericArguments());
+            System.Collections.IEnumerator e = (System.Collections.IEnumerator)Unwrap(delegate { return of.GetMethod("GetEnumerator").Invoke(list, null); });
+            while (e.MoveNext()) l.Add(e.Current);
             return l;
         }
 

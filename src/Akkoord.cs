@@ -15,6 +15,7 @@ namespace NexusPen
         public const string Mail = "nexuspen@nexusoflanguage.com";
         public const string SupportUrl = "https://nexusoflanguage.com/nexuspen";
         public const string TermsUrl = "https://nexusoflanguage.com/nexuspen/terms";
+        public const string SubscriptionUrl = "https://account.microsoft.com/services";   // hier zeg je een abonnement van de Store op
         public const string PrivacyUrl = "https://nexusoflanguage.com/nexuspen/privacy";
 
         // Zijn de voorwaarden of de privacyverklaring echt veranderd, maak dit dan "2": iedereen ziet het akkoordscherm dan nog een keer.

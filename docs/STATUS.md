@@ -64,7 +64,11 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
   - `nexuspen_maand`: abonnement, periode 1 maand, €2,50 (of €2,49 als de Store geen €2,50 kent)
   - `nexuspen_pro`: duurzaam, eenmalig, voor altijd, €49,99
   - Let op: van een abonnement kun je de prijs na het publiceren niet meer verhogen (verlagen wel) en de periode niet meer veranderen. Kortingsacties en promotiecodes werken er niet voor. Geen proefperiode van de Store kiezen: NexusPen heeft zelf de proef van 14 dagen, zonder betaalgegevens
-  - [ ] Claude Code: Pro-kaartje met drie keuzes en het bijhouden van abonnementen (nog niet gebouwd, wacht op akkoord van Rida)
+  - [ ] Claude Code: Pro-kaartje met drie keuzes en het bijhouden van abonnementen. Gebouwd op 23-12-2026, staat in NexusPen Test; Rida probeert het eerst
+    - Zonder internet blijft een abonnement tot 5 dagen na de betaalde periode aan. Pro gaat nooit uit terwijl je bezig bent
+    - Bij Over NexusPen staat tot wanneer er betaald is, met een knop naar het Microsoft-account om op te zeggen
+    - Van abonnement naar voor altijd kan in NexusPen; het abonnement moet de klant dan zelf opzeggen (dat staat erbij)
+    - [ ] Echt kopen testen met alle drie de add-ons, ook verlengen en opzeggen, zodra Partner Center er is
   - [ ] Claude in de chat: voorwaarden, website en Store-tekst aanpassen (abonnement, verlengen, opzeggen, geen geld terug voor de rest van de periode)
 - [ ] Na de lancering: weggeefcodes liever in Partner Center maken (promotiecodes: per persoon een keer te gebruiken, tot 1600 per half jaar, ook voor de add-on)
 - [ ] Pakketidentiteit (Identity Name, Publisher CN) uit Partner Center hier invullen (de Store ID van de add-on is niet meer nodig)

@@ -909,11 +909,11 @@ namespace NexusPen
         // Een nep-winkel: zegt wat we willen
         class FakeShop : ProShop
         {
-            public int Has = -1, Result = 1; public string Cost = "€ 24,99";
-            public override int Owned() { return Has; }
-            public override string Price() { return Cost; }
+            public Held Has = Held.Unknown; public int Result = 1; public Plan Asked;
+            public override Held Owned() { return Has; }
+            public override Offer[] Offers() { return new[] { new Offer("€ 49,99", 49.99), new Offer("€ 19,99", 19.99), new Offer("€ 2,50", 2.5) }; }
             public bool Silent; public Action<int> Late;
-            public override void Buy(IntPtr w, Func<bool> wanted, Action<int> done) { if (Silent) Late = done; else done(Result); }
+            public override void Buy(Plan plan, IntPtr w, Func<bool> wanted, Action<int> done) { Asked = plan; if (Silent) Late = done; else done(Result); }
         }
 
         // Pro: alsof dit de versie uit de Store is. Tijdens de proef alles open, daarna op slot, na kopen meteen weer open.
@@ -936,7 +936,7 @@ namespace NexusPen
                 System.Threading.Thread ask = new System.Threading.Thread(delegate()
                 {
                     try { size = StoreShop.ProveForTest(me); } catch (Exception ex) { err = ex.ToString(); }
-                    StoreShop s0 = new StoreShop(); real = s0.Owned(); why = s0.LastError;
+                    StoreShop s0 = new StoreShop(); real = s0.Owned().Answer; why = s0.LastError;
                 });
                 ask.IsBackground = true; ask.Start();
                 for (int i = 0; i < 400 && ask.IsAlive; i++) wait(1);
@@ -1006,7 +1006,13 @@ namespace NexusPen
                         check(W.WindowFromPoint(new W.POINT(q.X, q.Y)) == card.Handle && Screen.FromPoint(q).WorkingArea.Contains(card.Bounds), "kaartje staat bovenop en in beeld " + code);
                         Rectangle both = Rectangle.Intersect(Rectangle.Inflate(Rectangle.Union(toolbar.Bounds, card.Bounds), 16, 16), Screen.PrimaryScreen.Bounds);
                         using (Bitmap b = new Bitmap(both.Width, both.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(both.Location, Point.Empty, both.Size); b.Save(Path.Combine(shots, "33-pro-kaartje-" + (stand ? "staand" : "liggend") + "-" + code + ".png"), ImageFormat.Png); }
-                        if (code == "nl" && !stand) { card.StateForTest("€ 24,99", L.T("Kopen lukt nu niet. Is er internet?")); pic(card, "33-pro-kaartje-mislukt"); card.StateForTest("€ 24,99", null); }
+                        if (code == "nl" && !stand) 
+                        {
+                            card.StateForTest(L.T("Kopen lukt nu niet. Is er internet?")); pic(card, "33-pro-kaartje-mislukt"); card.StateForTest(null);
+                            check(card.ChosenForTest == Plan.Year, "per jaar staat vooraf gekozen");
+                            Size wasSize = card.Size;
+                            foreach (Plan pl in new[] { Plan.Month, Plan.Forever }) { card.ChooseForTest(pl); check(card.ChosenForTest == pl && card.Size == wasSize && toolbar.ProCardForTest != null, "kiezen " + pl); pic(card, "33-pro-kaartje-" + pl); }
+                        }
                         wait(25); ShowPro(Toolbar.NameOf("tekst")); check(toolbar.ProCardForTest == null, "nog een keer klikken sluit het kaartje");
                     }
                     if (Cfg.Vertical != keepV) { Cfg.Vertical = keepV; ApplySettings(); wait(5); }
@@ -1039,7 +1045,7 @@ namespace NexusPen
                     using (ProForm f = new ProForm(Cfg, Toolbar.NameOf("tekst")))
                     {
                         f.Show(); wait(10); pic(f, "33-pro-koop-" + code);
-                        if (code == "nl") { f.StateForTest("€ 24,99", L.T("Kopen lukt nu niet. Is er internet?")); pic(f, "33-pro-koop-mislukt"); }
+                        if (code == "nl") { f.StateForTest(null, Plan.Forever, L.T("Kopen lukt nu niet. Is er internet?")); pic(f, "33-pro-koop-mislukt"); }
                         check(f.FitsForTest, "koopvenster past " + code);
                         f.Close();
                     }
@@ -1057,20 +1063,41 @@ namespace NexusPen
                 // betaald, maar het venster was al dicht: toch open
                 using (ProForm f = new ProForm(Cfg, null)) { f.Show(); wait(3); shop.Result = 1; f.BuyForTest(); f.Close(); wait(5); }
                 check(Pro.State == Pro.Why.Bought, "betaald terwijl het venster dichtging");
+                check(shop.Asked == Plan.Year && Pro.Subscribed && Pro.PlanNow == Plan.Year && Pro.Until.Date == at.AddYears(1).Date, "een jaar gekocht, tot " + Pro.Until);
+                // Over NexusPen met een abonnement, in elke taal
+                if (settingsForm != null)
+                {
+                    settingsForm.Show();
+                    foreach (string code in new[] { "nl", "en", "fr", "es", "pt", "tr", "ru", "ar", "zh" })
+                    {
+                        L.Set(code); foreach (string cut in settingsForm.CutTextsForTest()) check(false, "afgekapt met abonnement " + code + " " + cut);
+                        settingsForm.ShowPage("Over"); settingsForm.Refresh(); if (code == "nl" || code == "ar") pic(settingsForm, "33-pro-over-abonnement-" + code);
+                    }
+                    L.Set("nl"); settingsForm.Rebuild(); settingsForm.Hide();
+                }
+                // naar "voor altijd": alleen die keuze, met de tip over het abonnement
+                using (ProForm f = new ProForm(Cfg, null)) { f.Show(); wait(6); pic(f, "33-pro-koop-altijd"); f.BuyForTest(); f.Close(); wait(5); }
+                check(shop.Asked == Plan.Forever && Pro.State == Pro.Why.Bought && Pro.PlanNow == Plan.Forever && !Pro.Subscribed, "van abonnement naar voor altijd");
+                // een maand, en die loopt af
+                Cfg.ProKnown = false; Pro.Init(Cfg); wasPro = true; ProTick(true);
+                shop.Has = Held.Yes(Plan.Month, at.AddMonths(1)); ProBought(shop.Has); check(Pro.Active && Pro.PlanNow == Plan.Month, "een maand gekocht");
+                shop.Has = Held.No; at = at.AddMonths(1).AddDays(2); Pro.Recheck(); ProTick(true); wait(8);
+                check(!Pro.Active && Pro.Ended && !Cfg.Chalk, "abonnement afgelopen: weer gratis");
+                shop.Has = Held.Unknown;
                 Cfg.ProKnown = false; Pro.Init(Cfg); wasPro = true; ProTick(true); check(!Pro.Active, "weer op slot voor de volgende proef");
                 // kopen: meteen open, zonder opnieuw te starten; daarna zonder internet nog steeds
-                shop.Has = 1; ProBought();
+                shop.Has = Held.Yes(Plan.Forever); ProBought(shop.Has);
                 check(Pro.State == Pro.Why.Bought, "na kopen meteen open");
                 check(Cfg.Chalk, "krijt van voor het slot staat weer aan");
                 SetTool(Tool.Text); check(CurrentTool == Tool.Text, "Tekst weer open");
-                shop.Has = -1; at = at.AddDays(400); Pro.Init(Cfg); Pro.Heard(-1); check(Pro.Active, "zonder internet blijft Pro aan");
+                shop.Has = Held.Unknown; at = at.AddDays(400); Pro.Init(Cfg); Pro.Heard(Held.Unknown); check(Pro.Active, "zonder internet blijft Pro aan");
                 if (toolbar != null) pic(toolbar, "33-pro-werkbalk-open");
             }
             catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Pro: " + ex); }
             finally
             {
                 StorePackage.ForTest = false; Pro.Clock = keepClock; Pro.Shop = keepShop;
-                Cfg.TrialStart = ""; Cfg.TrialSeen = ""; Cfg.ProKnown = false; Pro.Init(Cfg); wasPro = true;
+                Cfg.TrialStart = ""; Cfg.TrialSeen = ""; Cfg.ProKnown = false; Cfg.ProPlan = 0; Cfg.ProUntil = ""; Pro.Init(Cfg); wasPro = true;
                 SetTool(Tool.Mouse); L.Set("nl"); toolbar.Restyle();
             }
         }

@@ -85,7 +85,7 @@ namespace NexusPen
                 CopySettings(viewKeep, customer, delegate(string n) { return Array.IndexOf(ViewSame, n) >= 0; });
                 CopySettings(customer, Cfg, null);
             }
-            Cfg.ProKnown = who == 2; Cfg.ProMissed = 0; Cfg.ProMissedDay = ""; Cfg.ProCode = ""; Cfg.ProCodeAt = "";
+            Cfg.ProKnown = who == 2; Cfg.ProPlan = 0; Cfg.ProUntil = ""; Cfg.ProMissed = 0; Cfg.ProMissedDay = ""; Cfg.ProCode = ""; Cfg.ProCodeAt = "";
             Cfg.TrialSeen = ""; Cfg.TrialJump = "";
             Cfg.TrialStart = Pro.Stamp(Pro.Clock().AddDays(who == 1 ? -(Pro.TrialDays + 2) : 0));
             Pro.Init(Cfg);
@@ -168,9 +168,9 @@ namespace NexusPen
     {
         sealed class Win : IWin32Window { readonly IntPtr h; public Win(IntPtr h0) { h = h0; } public IntPtr Handle { get { return h; } } }
 
-        public override int Owned() { return -1; }
-        public override string Price() { return "\u20AC 24,99"; }
-        public override void Buy(IntPtr window, Func<bool> wanted, Action<int> done)
+        public override Held Owned() { return Held.Unknown; }
+        public override Offer[] Offers() { return new[] { new Offer("\u20AC 49,99", 49.99), new Offer("\u20AC 19,99", 19.99), new Offer("\u20AC 2,50", 2.5) }; }
+        public override void Buy(Plan plan, IntPtr window, Func<bool> wanted, Action<int> done)
         {
             bool yes = Program.SelfTest || MessageBox.Show(new Win(window), L.T("Dit is om te oefenen: je betaalt niets. Bij een klant opent hier het venster van de Microsoft Store.\n\nDoen alsof je betaalt?"), App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
             done(yes ? 1 : 0);

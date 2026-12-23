@@ -15,7 +15,9 @@ namespace NexusPen
     // Zonder internet geldt wat het laatst bekend was: een koper raakt Pro nooit kwijt omdat de Store niet te bereiken is.
     static class Pro
     {
-        public const string ProductId = "nexuspen_pro";   // zo heet de aankoop in Partner Center
+        // zo heten de aankopen in Partner Center (volgorde van Plan)
+        public static readonly string[] ProductIds = { "nexuspen_pro", "nexuspen_jaar", "nexuspen_maand" };
+        const int Grace = 5;   // zoveel dagen blijft een abonnement nog open als de Store niet te bereiken is
         public const int TrialDays = 14, CodeDays = 90;
         public enum Why { Own, Bought, Code, Trial, Free }
 
@@ -33,7 +35,7 @@ namespace NexusPen
         public static void Init(Settings c)
         {
             cfg = c;
-            state = Why.Own; checkedAt = freeSince = DateTime.MinValue;
+            state = Why.Own; checkedAt = freeSince = askedAt = DateTime.MinValue;
             if (!StorePackage.Active) return;
             DateTime now = Clock();
             if (Day(c.TrialStart) == DateTime.MinValue) c.TrialStart = Stamp(now);
@@ -79,10 +81,33 @@ namespace NexusPen
         static Why Compute()
         {
             if (!StorePackage.Active || cfg == null) return Why.Own;
-            if (cfg.ProKnown) return Why.Bought;
+            if (cfg.ProKnown && Paid()) return Why.Bought;
             int kind = KindOf(cfg.ProCode);
             if (kind == 1 || (kind == 2 && Left(cfg.ProCodeAt, CodeDays) > 0)) return Why.Code;
             return Left(cfg.TrialStart, TrialDays) > 0 ? Why.Trial : Why.Free;
+        }
+
+        // Voor altijd gekocht, of een abonnement dat nog loopt. Ook een abonnement eindigt om middernacht.
+        static bool Paid()
+        {
+            if (cfg.ProPlan == (int)Plan.Forever) return true;
+            DateTime until = Day(cfg.ProUntil);
+            return until == DateTime.MinValue || Latest().Date <= until.Date.AddDays(Grace);
+        }
+        // Wat er gekocht is en tot wanneer (MinValue = geen einde)
+        public static Plan PlanNow { get { return cfg == null || cfg.ProPlan < 0 || cfg.ProPlan > 2 ? Plan.Forever : (Plan)cfg.ProPlan; } }
+        public static DateTime Until { get { return cfg == null || PlanNow == Plan.Forever ? DateTime.MinValue : Day(cfg.ProUntil); } }
+        public static bool Subscribed { get { return State == Why.Bought && PlanNow != Plan.Forever; } }
+        // Er was een abonnement, en dat is afgelopen
+        public static bool Ended { get { return State == Why.Free && Until != DateTime.MinValue; } }
+
+        // Loopt de betaalde periode af? Dan de Store nog eens vragen (hooguit elke zes uur): is hij verlengd?
+        static DateTime askedAt = DateTime.MinValue;
+        public static bool AskAgain()
+        {
+            if (!Subscribed || Until == DateTime.MinValue || Clock() < Until.AddDays(-1) || Math.Abs((Clock() - askedAt).TotalHours) < 6) return false;
+            askedAt = Clock();
+            return true;
         }
 
         // Hoe het nu staat (hooguit eens per minuut opnieuw uitgerekend: dit wordt bij elke knop gevraagd)
@@ -122,17 +147,35 @@ namespace NexusPen
 
         // ---- wat de Store zegt: 1 gekocht, 0 zeker niet, -1 niet te zeggen (geen internet, niet aangemeld)
         // Zeggen we eerder "gekocht", dan geloven we een "niet" pas na vijf verschillende dagen (bijv. geld teruggevraagd).
-        public static void Heard(int owned)
+        // Is de betaalde periode van een abonnement voorbij, dan geloven we het meteen.
+        public static void Heard(Held h)
         {
-            if (cfg == null) return;
-            if (owned == 1) { cfg.ProKnown = true; cfg.ProMissed = 0; cfg.ProMissedDay = ""; }
-            else if (owned == 0 && cfg.ProKnown)
+            if (cfg == null || h == null) return;
+            DateTime now = Clock();
+            if (h.Answer == 1 && cfg.ProKnown && cfg.ProPlan == (int)Plan.Forever && h.Plan != Plan.Forever && !Missed()) { }   // "voor altijd" niet meteen inruilen voor een abonnement dat nog loopt
+            else if (h.Answer == 1)
             {
-                string today = Clock().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                if (cfg.ProMissedDay != today) { cfg.ProMissedDay = today; cfg.ProMissed++; }
-                if (cfg.ProMissed >= 5) { cfg.ProKnown = false; cfg.ProMissed = 0; cfg.ProMissedDay = ""; Log.Info("Pro: de aankoop is er volgens de Store niet meer"); }
+                cfg.ProKnown = true; cfg.ProPlan = (int)h.Plan; cfg.ProMissed = 0; cfg.ProMissedDay = "";
+                DateTime until = h.Until;
+                // de einddatum weten we nog niet (net gekocht): een periode vanaf nu
+                if (until == DateTime.MinValue) until = h.Plan == Plan.Month ? now.AddMonths(1) : now.AddYears(1);
+                if (until < now) until = now.AddDays(1);   // de Store zegt dat hij loopt
+                cfg.ProUntil = h.Plan == Plan.Forever ? "" : Stamp(until);
+            }
+            else if (h.Answer == 0 && cfg.ProKnown)
+            {
+                bool over = PlanNow != Plan.Forever && Until != DateTime.MinValue && Latest() > Until.AddDays(1);
+                if (over || Missed()) { cfg.ProKnown = false; cfg.ProMissed = 0; cfg.ProMissedDay = ""; Log.Info("Pro: " + (over ? "het abonnement is afgelopen" : "de aankoop is er volgens de Store niet meer")); }
             }
             Recheck();
+        }
+
+        // Weer een dag dat de Store de aankoop niet kent. Waar na vijf verschillende dagen.
+        static bool Missed()
+        {
+            string today = Clock().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (cfg.ProMissedDay != today) { cfg.ProMissedDay = today; cfg.ProMissed++; }
+            return cfg.ProMissed >= 5;
         }
 
         // ---- codes: in het programma zitten alleen controlegetallen (ProCodes.cs), de codes zelf niet
@@ -211,11 +254,38 @@ namespace NexusPen
     }
 
     // ------------------------------------------------------------------ De winkel waar Pro te koop is
+    enum Plan { Forever = 0, Year = 1, Month = 2 }
+
+    // Een prijs zoals de winkel hem laat zien ("€ 19,99"), en hetzelfde als getal (0 = weten we niet)
+    class Offer
+    {
+        public string Price; public double Amount;
+        public Offer(string price, double amount) { Price = price; Amount = amount; }
+    }
+
+    // Het antwoord op: is Pro gekocht? 1 ja, 0 zeker niet, -1 niet te zeggen. Bij ja: wat, en tot wanneer (MinValue = weten we niet, of geen einde).
+    class Held
+    {
+        public int Answer; public Plan Plan; public DateTime Until;
+        public static Held No { get { return new Held { Answer = 0 }; } }
+        public static Held Unknown { get { return new Held { Answer = -1 }; } }
+        public static Held Yes(Plan plan) { return Yes(plan, DateTime.MinValue); }
+        public static Held Yes(Plan plan, DateTime until) { return new Held { Answer = 1, Plan = plan, Until = until }; }
+
+        // De beste van twee: voor altijd wint, en anders wat het langst loopt
+        public static Held Best(Held a, Held b)
+        {
+            if (a == null || a.Answer != 1) return b;
+            if (b == null || b.Answer != 1 || a.Plan == Plan.Forever) return a;
+            return b.Plan == Plan.Forever || b.Until > a.Until ? b : a;
+        }
+    }
+
     abstract class ProShop
     {
-        public abstract int Owned();                               // 1 ja, 0 zeker niet, -1 niet te zeggen. Kan even duren: niet op de schermdraad
-        public abstract string Price();                            // bijvoorbeeld "€ 24,99", of null
-        public abstract void Buy(IntPtr window, Func<bool> wanted, Action<int> done); // vanaf de schermdraad; wanted: wil je het nog (venster niet gesloten). 1 gekocht, 0 niet gekocht, -1 lukte niet
+        public abstract Held Owned();       // kan even duren: niet op de schermdraad
+        public abstract Offer[] Offers();   // de prijzen (volgorde van Plan; null = niet te koop), of null als het niet lukt. Kan ook even duren.
+        public abstract void Buy(Plan plan, IntPtr window, Func<bool> wanted, Action<int> done); // vanaf de schermdraad; wanted: wil je het nog (venster niet gesloten). 1 gekocht, 0 niet gekocht, -1 lukte niet
     }
 
     // De Microsoft Store (Windows.Services.Store). De onderdelen van Windows worden op naam gevraagd (zie WinRt).
@@ -233,27 +303,58 @@ namespace NexusPen
         static readonly Type[] OneList = { typeof(IEnumerable<string>) };
         static object[] Durable { get { return new object[] { new string[] { "Durable" } }; } }
 
-        static object Find(string method, out bool sure)
+        // De aankopen van NexusPen in dit antwoord van de Store (volgorde van Plan)
+        static object[] Find(string method, out bool sure)
         {
             object r = WinRt.Wait(WinRt.Ask(Context(), method, OneList, Durable));
             sure = WinRt.Get(r, "ExtendedError") == null;   // een fout (niet aangemeld, geen internet): dan weten we het niet
+            object[] found = new object[Pro.ProductIds.Length];
             foreach (object p in WinRt.Values(r.GetType().GetProperty("Products"), r))
-                if ((string)WinRt.Get(p, "InAppOfferToken") == Pro.ProductId) return p;
-            return null;
+            {
+                int i = Array.IndexOf(Pro.ProductIds, (string)WinRt.Get(p, "InAppOfferToken"));
+                if (i >= 0) found[i] = p;
+            }
+            return found;
         }
 
-        public override int Owned()
+        static DateTime Local(object date) { return ((DateTimeOffset)date).LocalDateTime; }
+
+        public override Held Owned()
         {
             try
             {
+                // 1. wat op deze computer geldig is (ook zonder internet). Een abonnement dat voorbij is staat er niet meer bij.
+                Held best = null;
                 object lic = WinRt.Wait(WinRt.Ask(Context(), "GetAppLicenseAsync", Type.EmptyTypes, null));
                 foreach (object a in WinRt.Values(lic.GetType().GetProperty("AddOnLicenses"), lic))
-                    if ((string)WinRt.Get(a, "InAppOfferToken") == Pro.ProductId && (bool)WinRt.Get(a, "IsActive")) return 1;
+                {
+                    int i = Array.IndexOf(Pro.ProductIds, (string)WinRt.Get(a, "InAppOfferToken"));
+                    if (i < 0 || !(bool)WinRt.Get(a, "IsActive")) continue;
+                    best = Held.Best(best, Held.Yes((Plan)i, i == 0 ? DateTime.MinValue : Local(WinRt.Get(a, "ExpirationDate"))));
+                }
+                if (best != null) return best;
+                // 2. wat bij je account hoort (gekocht op een andere computer)
                 bool sure;
-                object p = Find("GetUserCollectionAsync", out sure);
-                return p != null ? 1 : sure ? 0 : -1;
+                object[] mine = Find("GetUserCollectionAsync", out sure);
+                if (mine[0] != null) return Held.Yes(Plan.Forever);
+                for (int i = 1; i < mine.Length; i++)
+                {
+                    if (mine[i] == null) continue;
+                    // een abonnement kan ook afgelopen zijn: alleen de einddatum telt. Is die er niet, dan weten we het niet.
+                    DateTime until = DateTime.MinValue;
+                    foreach (object sku in WinRt.Items(mine[i].GetType().GetProperty("Skus"), mine[i]))
+                    {
+                        object data = WinRt.Get(sku, "CollectionData");
+                        if (data == null) continue;
+                        DateTime end = Local(WinRt.Get(data, "EndDate"));
+                        if (end > until) until = end;
+                    }
+                    if (until == DateTime.MinValue) sure = false;
+                    else if (until > DateTime.Now) best = Held.Best(best, Held.Yes((Plan)i, until));
+                }
+                return best ?? (sure ? Held.No : Held.Unknown);
             }
-            catch (Exception ex) { LastError = WinRt.Short(ex); Log.Info("Pro: de Store geeft geen antwoord (" + LastError + ")"); return -1; }
+            catch (Exception ex) { LastError = WinRt.Short(ex); Log.Info("Pro: de Store geeft geen antwoord (" + LastError + ")"); return Held.Unknown; }
         }
         public string LastError = "";
 
@@ -267,25 +368,49 @@ namespace NexusPen
             MethodInfo m = props.GetType().GetMethod("RetrievePropertiesAsync", OneList);
             object map = WinRt.Wait(WinRt.Ask(props, "RetrievePropertiesAsync", OneList, new object[] { new string[] { "System.Size" } }));
             List<object> v = WinRt.Values(m.ReturnType.GetGenericArguments()[0], map);
+            // ook een gewone lijst en een datum, zoals bij een abonnement
+            Type lang = WinRt.Find("Windows.System.UserProfile.GlobalizationPreferences");
+            if (WinRt.Items(lang.GetProperty("Languages"), null).Count == 0 || Math.Abs((Local(WinRt.Get(f, "DateCreated")) - System.IO.File.GetCreationTime(file)).TotalMinutes) > 1) return 0;
             return v.Count == 1 ? Convert.ToUInt64(v[0]) : 0;
         }
 
-        string price, storeId;
-        public override string Price()
+        Offer[] offers; readonly string[] storeIds = new string[3];
+        public override Offer[] Offers()
         {
             try
             {
-                if (price != null) return price;
+                if (offers != null) return offers;
                 bool sure;
-                object p = Find("GetAssociatedStoreProductsAsync", out sure);
-                if (p == null) return null;
-                storeId = (string)WinRt.Get(p, "StoreId");
-                return price = (string)WinRt.Get(WinRt.Get(p, "Price"), "FormattedPrice");
+                object[] all = Find("GetAssociatedStoreProductsAsync", out sure);
+                Offer[] o = new Offer[all.Length];
+                bool any = false;
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] == null) continue;
+                    object price = WinRt.Get(all[i], "Price");
+                    o[i] = new Offer(Word(price, "Formatted", i > 0), Number(Word(price, "Unformatted", i > 0)));
+                    storeIds[i] = (string)WinRt.Get(all[i], "StoreId");
+                    any = true;
+                }
+                return any ? offers = o : null;
             }
             catch (Exception ex) { Log.Info("Pro: prijs opvragen lukt niet (" + WinRt.Short(ex) + ")"); return null; }
         }
 
-        public override void Buy(IntPtr window, Func<bool> wanted, Action<int> done)
+        // De prijs per keer (abonnement) of de gewone prijs. Oudere versies van Windows kennen niet elke soort.
+        static string Word(object price, string kind, bool again)
+        {
+            foreach (string n in again ? new[] { "RecurrencePrice", "Price" } : new[] { "Price" })
+                try { string s = (string)WinRt.Get(price, kind + n); if (!string.IsNullOrEmpty(s)) return s; } catch { }
+            return null;
+        }
+        static double Number(string s)
+        {
+            double d;
+            return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out d) && d > 0 ? d : 0;
+        }
+
+        public override void Buy(Plan plan, IntPtr window, Func<bool> wanted, Action<int> done)
         {
             SynchronizationContext ui = SynchronizationContext.Current;
             object ctx;
@@ -293,7 +418,8 @@ namespace NexusPen
             catch (Exception ex) { Log.Error("Pro kopen: de Store openen", ex); done(-1); return; }
             ThreadPool.QueueUserWorkItem(delegate
             {
-                if (storeId == null) Price();
+                string storeId = storeIds[(int)plan];
+                if (storeId == null) { Offers(); storeId = storeIds[(int)plan]; }
                 if (storeId == null) { done(-1); return; }
                 ui.Post(delegate
                 {
@@ -309,7 +435,7 @@ namespace NexusPen
                                 object res = t.GetType().GetProperty("Result").GetValue(t, null);
                                 string s = WinRt.Get(res, "Status").ToString();
                                 r = s == "Succeeded" || s == "AlreadyPurchased" ? 1 : s == "NotPurchased" ? 0 : -1;
-                                Log.Info("Pro kopen: " + s);
+                                Log.Info("Pro kopen: " + plan + " " + s);
                             }
                             catch (Exception ex) { Log.Error("Pro kopen", ex); }
                             done(r);

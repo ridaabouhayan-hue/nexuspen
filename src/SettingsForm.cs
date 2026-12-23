@@ -1813,8 +1813,8 @@ namespace NexusPen
         // (en je keuzes over privacy: gebruiksgegevens en de check op een nieuwe versie blijven zoals ze hier staan)
         // keuzes die bij Pro horen: zonder Pro komen ze ook niet mee met importeren
         static readonly string[] ProChoices = { "ThemeIndex", "CustomAccent", "GlassMode", "GlassStrength", "BarLayout", "QuickColors", "QuickStyle", "Chalk", "PenStyle", "Fade", "LineOutline", "ClickRings", "PaletteIndex", "ColorIndex", "ColorsFel", "ColorsZacht" };
-        static readonly string[] ProFields = { "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
-        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "RecordFolder", "RecordMicName", "Vertical", "Usage", "UsageCats", "UpdateCheck", "TermsAccepted", "TermsAcceptedAt", "MakerView", "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
+        static readonly string[] ProFields = { "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProPlan", "ProUntil", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
+        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "RecordFolder", "RecordMicName", "Vertical", "Usage", "UsageCats", "UpdateCheck", "TermsAccepted", "TermsAcceptedAt", "MakerView", "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProPlan", "ProUntil", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
 
         void ExportSettings()
         {
@@ -2296,6 +2296,12 @@ namespace NexusPen
                 Later(delegate(Graphics g) { Txt(g, Overlay.ProText(), new RectangleF(contentX + RowPad * S, sy, contentW - RowPad * S, 30 * S), T.Text, TitlePx, true, StringAlignment.Near, false); });
                 y += 38 * S;
                 float px = contentX;
+                if (Pro.Subscribed)
+                {
+                    px += Button(px, y, L.T("Abonnement beheren"), "extern", delegate { if (!About.Open(About.SubscriptionUrl)) Notice(About.SubscriptionUrl); }, false) + 10 * S;
+                    Button(px, y, L.T("Voor altijd kopen"), "ster", delegate { ov.ShowPro(null); }, false);
+                    y += 46 * S;
+                }
                 if (!bought)
                 {
                     px += Button(px, y, L.T("Koop Pro"), "ster", delegate { ov.ShowPro(null); }, true) + 10 * S;

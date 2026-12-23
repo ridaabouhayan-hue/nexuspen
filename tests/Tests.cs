@@ -262,10 +262,29 @@ static class Tests {
         Check(Pro.UseCode("DDDDEEEEFFFF2222") == 1 && Pro.DaysLeft == -1, "Een korte code vervangt een code voor altijd niet");
         var ps2 = new Settings(); ps2.TrialStart = ps.TrialStart; ps2.TrialSeen = ps.TrialSeen; ps2.ProCode = "AAAABBBBCCCC0012"; Pro.Init(ps2); Check(!Pro.Active, "Een ingetrokken of verzonnen code in het bestand telt niet");
         // kopen en offline
-        Pro.Heard(1); Check(Pro.State == Pro.Why.Bought && ps2.ProKnown, "Gekocht: meteen Pro");
-        for (int i = 0; i < 50; i++) { now = now.AddDays(1); Pro.Heard(-1); } Check(Pro.Active, "Geen internet: een koper houdt Pro");
-        Pro.Heard(0); Pro.Heard(0); Pro.Heard(0); Check(Pro.Active, "Een keer 'niet gekocht' op een dag telt niet zwaar");
-        for (int i = 0; i < 4; i++) { now = now.AddDays(1); Pro.Heard(0); } Check(!ps2.ProKnown, "Vijf dagen zeker niet gekocht: Pro uit");
+        Pro.Heard(Held.Yes(Plan.Forever)); Check(Pro.State == Pro.Why.Bought && ps2.ProKnown, "Gekocht: meteen Pro");
+        for (int i = 0; i < 50; i++) { now = now.AddDays(1); Pro.Heard(Held.Unknown); } Check(Pro.Active, "Geen internet: een koper houdt Pro");
+        Pro.Heard(Held.No); Pro.Heard(Held.No); Pro.Heard(Held.No); Check(Pro.Active, "Een keer 'niet gekocht' op een dag telt niet zwaar");
+        for (int i = 0; i < 4; i++) { now = now.AddDays(1); Pro.Heard(Held.No); } Check(!ps2.ProKnown, "Vijf dagen zeker niet gekocht: Pro uit");
+        // abonnementen
+        Pro.Heard(Held.Yes(Plan.Month)); Check(Pro.Subscribed && Pro.Until == now.AddMonths(1), "Maand gekocht: een maand vanaf nu, tot de Store de datum zegt");
+        DateTime end = now.AddDays(30); Pro.Heard(Held.Yes(Plan.Month, end)); Check(Pro.Until == end, "Maand: de einddatum van de Store telt");
+        now = end.AddDays(5); Pro.Init(ps2); Check(Pro.Active, "Abonnement zonder internet: een paar dagen speling");
+        now = end.AddDays(6); Pro.Init(ps2); Check(Pro.State == Pro.Why.Free && Pro.Ended, "Abonnement zonder internet: na de speling gratis");
+        Pro.Heard(Held.Yes(Plan.Month, now.AddDays(25))); Check(Pro.Active && !Pro.Ended, "Verlengd: weer Pro");
+        Check(!Pro.AskAgain(), "Halverwege hoeven we de Store niets te vragen"); now = now.AddDays(24).AddHours(12); Pro.Recheck();
+        Check(Pro.AskAgain() && !Pro.AskAgain(), "Bijna afgelopen: een keer vragen"); now = now.AddHours(7); Pro.Recheck(); Check(Pro.AskAgain(), "En later nog eens");
+        Pro.Heard(Held.No); Check(Pro.Active, "Een keer nee tijdens de betaalde periode telt niet zwaar");
+        now = now.AddDays(3); Pro.Recheck(); Pro.Heard(Held.No); Check(!Pro.Active && !ps2.ProKnown && Pro.Ended, "Periode voorbij en de Store zegt nee: meteen gratis");
+        Pro.Heard(Held.Yes(Plan.Year, now.AddDays(300))); Pro.Heard(Held.Yes(Plan.Forever)); Check(!Pro.Subscribed && Pro.Until == DateTime.MinValue, "Van jaar naar voor altijd");
+        Pro.Heard(Held.Yes(Plan.Year, now.AddDays(300))); Check(Pro.PlanNow == Plan.Forever, "Een lopend abonnement haalt voor altijd niet meteen weg");
+        for (int i = 0; i < 5; i++) { now = now.AddDays(1); Pro.Heard(Held.Yes(Plan.Year, now.AddDays(200))); } Check(Pro.PlanNow == Plan.Year && Pro.Active, "Geld terug voor altijd: na vijf dagen telt het abonnement");
+        Check(Held.Best(Held.Yes(Plan.Month, now), Held.Yes(Plan.Year, now.AddDays(9))).Plan == Plan.Year && Held.Best(Held.Yes(Plan.Year, now), Held.Yes(Plan.Forever)).Plan == Plan.Forever && Held.Best(null, null) == null, "De beste aankoop wint");
+        var pc = new PlanChoice(); Check(pc.List().Count == (Pro.Subscribed ? 1 : 3) && pc.Badge(Plan.Year) == null && pc.Price(Plan.Year) == null, "Zonder prijzen: geen korting bedenken");
+        ps2.ProKnown = false; Pro.Recheck();
+        pc.Offers = new Offer[] { new Offer("49", 49.99), new Offer("19", 19.99), new Offer("2", 2.5) }; pc.Chosen = Plan.Year; Check(pc.List().Count == 3 && pc.Badge(Plan.Year).StartsWith("33") && pc.Badge(Plan.Month) == null, "Per jaar 33% voordeliger");
+        pc.Offers = new Offer[] { new Offer("49", 49.99), null, null }; Check(pc.List().Count == 1 && pc.Chosen == Plan.Forever, "Alleen wat te koop is");
+        foreach (string dc in L.Codes) { L.Set(dc); if (!L.Date(new DateTime(2027, 12, 24)).Contains("2027")) Check(false, "Datum in " + dc + ": " + L.Date(new DateTime(2027, 12, 24))); } L.Set("nl"); Check(L.Date(new DateTime(2027, 12, 24)) == "24 december 2027", "Datum voluit");
         string psPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_pro_" + Guid.NewGuid().ToString("N") + ".ini"); ps.Save(psPath); var pb = Settings.Load(psPath);
         Check(pb.TrialStart == ps.TrialStart && pb.TrialSeen == ps.TrialSeen && pb.ProCode == ps.ProCode && pb.ProCodesDone == ps.ProCodesDone, "Proef en code blijven bewaard");
         System.IO.File.Delete(psPath);

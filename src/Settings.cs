@@ -107,6 +107,8 @@ namespace NexusPen
         // Pro (alleen de versie uit de Store): sinds wanneer de proef loopt, de laatste tijd die we zagen, en wat er bekend is
         public string TrialStart = "", TrialSeen = "", TrialNote = "", TrialJump = "", ProKeep = "";
         public bool ProKnown;                   // gekocht (het laatste antwoord van de Store)
+        public int ProPlan;                     // wat er gekocht is: 0 voor altijd, 1 per jaar, 2 per maand (zie Plan)
+        public string ProUntil = "";            // abonnement: tot wanneer er betaald is
         public int ProMissed; public string ProMissedDay = "";
         public string ProCode = "", ProCodeAt = "", ProCodesDone = "";
         public bool MakerView;                  // de pagina Gebruik in Instellingen: alleen voor de maker (zeven keer klikken op de versie bij Over NexusPen)

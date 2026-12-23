@@ -35,17 +35,17 @@ namespace NexusPen
 
         // Betalen: het venster van de Microsoft Store, bij 'window'. after krijgt 1 gekocht, 0 niet, -1 lukte niet.
         DateTime buyingSince; bool buying;
-        public void BuyPro(IntPtr window, Func<bool> wanted, Action<int> after)
+        public void BuyPro(Plan plan, IntPtr window, Func<bool> wanted, Action<int> after)
         {
             StepAside();
             ChoosingImage = true;   // de balk en de tekenlaag duwen het venster van de Store niet weg
             buying = true; buyingSince = DateTime.Now;
             W.SetForegroundWindow(window);
-            Pro.Shop.Buy(window, wanted, delegate(int r)
+            Pro.Shop.Buy(plan, window, wanted, delegate(int r)
             {
                 // betaald: altijd aanzetten, ook als het kaartje intussen dicht is
-                try { BeginInvoke((MethodInvoker)delegate { if (buying) { buying = false; ChoosingImage = proOpen; } after(r); if (r == 1) ProBought(); }); }
-                catch { if (r == 1) Pro.Heard(1); }
+                try { BeginInvoke((MethodInvoker)delegate { if (buying) { buying = false; ChoosingImage = proOpen; } after(r); if (r == 1) { ProBought(Held.Yes(plan)); AskStore(false); } }); }
+                catch { if (r == 1) Pro.Heard(Held.Yes(plan)); }
             });
         }
 
@@ -56,7 +56,7 @@ namespace NexusPen
             ChoosingImage = true;   // de tekenlaag duwt het venster niet weg, en Esc is voor het venster
             try
             {
-                using (ProForm f = new ProForm(Cfg, name)) if (f.ShowDialog() == DialogResult.OK) ProBought();
+                using (ProForm f = new ProForm(Cfg, name)) if (f.ShowDialog() == DialogResult.OK && f.Found != null) ProBought(f.Found);
             }
             catch (Exception ex) { Log.Error("Pro-venster", ex); }
             finally { ChoosingImage = false; proOpen = false; }
@@ -74,11 +74,18 @@ namespace NexusPen
             finally { ChoosingImage = false; proOpen = false; }
         }
 
-        public void ProBought()
+        public void ProBought(Held h)
         {
-            if (Pro.State == Pro.Why.Bought) return;   // al gezegd
-            Pro.Heard(1);
+            bool had = Pro.Subscribed;
+            if (Pro.State == Pro.Why.Bought && Pro.PlanNow == h.Plan) return;   // al gezegd
+            Pro.Heard(h);
             ProChanged();
+            if (toolbar != null && had && h.Plan == Plan.Forever)
+            {
+                // het oude abonnement loopt anders gewoon door
+                toolbar.ShowToastAction(L.T("Pro is nu voor altijd van jou. Zeg je abonnement nog op."), L.T("Abonnement beheren"), "extern", delegate { About.Open(About.SubscriptionUrl); });
+                return;
+            }
             if (toolbar != null) toolbar.ShowToast(L.T("Bedankt! Pro staat aan."), "", null, "vink");
         }
 
@@ -96,10 +103,29 @@ namespace NexusPen
             Pro.InUse = Working;
             if (!wasPro) FreeTools();   // het gereedschap van de vorige keer kan van Pro zijn
             Cfg.Save();
+            AskStore(true);
+        }
+
+        // De Store vragen of Pro gekocht is, en tot wanneer (naast NexusPen: dat kan even duren)
+        void AskStore(bool starting)
+        {
+            ProShop shop = Pro.Shop;
             ThreadPool.QueueUserWorkItem(delegate
             {
-                int owned = Pro.Shop.Owned();
-                try { BeginInvoke((MethodInvoker)delegate { Pro.Heard(owned); if (!Pro.Active) wasPro = true; ProTick(true); ProNote(); }); } catch { }
+                Held owned = shop.Owned();
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        if (shop != Pro.Shop) return;   // intussen "Bekijk als" aan of uit: dit antwoord hoort er niet meer bij
+                        Pro.Heard(owned);
+                        if (starting && !Pro.Active) wasPro = true;
+                        ProTick(true);
+                        if (starting) ProNote();
+                        else RefreshSettingsWindow();
+                    });
+                }
+                catch { }
             });
         }
 
@@ -111,6 +137,7 @@ namespace NexusPen
             if (buying && !proOpen && (DateTime.Now - buyingSince).TotalMinutes > 10) { buying = false; ChoosingImage = false; if (toolbar != null) toolbar.HideProCard(); }   // de Store zei nooit meer iets: gewoon verder
             if (proOpen) { proLookAt = DateTime.MinValue; return; }
             if (Pro.Active != wasPro) ProChanged();
+            if (Pro.AskAgain()) AskStore(false);   // een abonnement dat bijna afloopt: is het verlengd?
         }
 
         void ProChanged()
@@ -180,10 +207,12 @@ namespace NexusPen
             int n = Pro.DaysLeft;
             switch (Pro.State)
             {
-                case Pro.Why.Bought: return L.T("Pro staat aan. Bedankt!");
+                case Pro.Why.Bought:
+                    if (!Pro.Subscribed || Pro.Until == DateTime.MinValue) return L.T("Pro staat aan. Bedankt!");
+                    return L.F(Pro.PlanNow == Plan.Year ? "Pro staat aan, per jaar. Betaald tot {0}." : "Pro staat aan, per maand. Betaald tot {0}.", L.Date(Pro.Until)); // vertaal
                 case Pro.Why.Code: return n < 0 ? L.T("Pro staat aan met je code.") : n == 1 ? L.T("Pro staat aan met je code, vandaag voor het laatst.") : L.F("Pro staat aan met je code, nog {0} dagen.", n);
                 case Pro.Why.Trial: return n == 1 ? L.T("Je kunt vandaag nog alles proberen.") : L.F("Je kunt nog {0} dagen alles proberen.", n);
-                default: return L.T("Je gebruikt de gratis versie.");
+                default: return Pro.Ended ? L.T("Je abonnement is afgelopen. Je gebruikt nu de gratis versie.") : L.T("Je gebruikt de gratis versie.");
             }
         }
     }
