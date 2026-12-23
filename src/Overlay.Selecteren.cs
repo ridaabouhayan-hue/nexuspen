@@ -359,6 +359,7 @@ namespace NexusPen
         // Ctrl+V tijdens het tekenen: een gekopieerde afbeelding, een schermknipsel of een gekopieerd plaatjesbestand
         public void PasteImage()
         {
+            if (NeedPro(Toolbar.NameOf("afbeelding"))) return;
             try
             {
                 Bitmap bmp = null;
@@ -413,6 +414,7 @@ namespace NexusPen
         public bool ChoosingImage;
         public void ChooseImage()
         {
+            if (NeedPro(Toolbar.NameOf("afbeelding"))) return;
             if (ChoosingImage) return;
             ChoosingImage = true;
             Form owner = null;

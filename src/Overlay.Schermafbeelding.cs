@@ -85,6 +85,13 @@ namespace NexusPen
                     if (Program.SelfTest) Console.WriteLine("Schermafbeelding: scherm gekopieerd " + r.Size);
                     bool onClipboard = false;
                     try { Clipboard.SetImage(bmp); onClipboard = true; } catch (Exception ex) { Log.Error("Schermafbeelding naar klembord", ex); }   // eerst op het klembord: dat lukt ook als de map niet werkt
+                    if (!Pro.Active)
+                    {
+                        // gratis: naar het klembord (plakken met Ctrl+V); in een map bewaren hoort bij Pro
+                        if (onClipboard && toolbar != null) toolbar.ShowToast(L.T("Schermafbeelding gekopieerd. Plakken met Ctrl+V."), "", null, "vink");
+                        else if (!onClipboard) ShotFailed(false);
+                        return;
+                    }
                     string name = "NexusPen_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".png";
                     if (Cfg.ShotAsk && !Program.SelfTest)
                     {

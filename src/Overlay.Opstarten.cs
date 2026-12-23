@@ -78,6 +78,7 @@ namespace NexusPen
             warm.Interval = 400;
             warm.Tick += delegate { warm.Stop(); warm.Dispose(); WarmUp(); };
             warm.Start();
+            if (!Program.SelfTest) StartPro();
             if (StartCollapsed) CollapseAll();
             if (updateFailed)
                 tray.ShowBalloonTip(5000, "NexusPen", L.T("Bijwerken is niet gelukt. Je werkt nog met de vorige versie. Probeer het later nog eens."), ToolTipIcon.Warning);

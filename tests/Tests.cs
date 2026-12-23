@@ -231,6 +231,45 @@ static class Tests {
       Check(pageIcons, "Icoontjes van Over en het akkoordscherm bestaan");
     }
 
+    // Pro: proef, codes, kopen en offline
+    {
+      DateTime now = new DateTime(2027, 1, 1, 10, 0, 0, DateTimeKind.Utc); var keepClock = Pro.Clock; Pro.Clock = delegate { return now; };
+      string keepF = ProCodes.Forever[0], keepT = ProCodes.Days90[0];
+      try {
+        var own = new Settings(); Pro.Init(own); Check(Pro.State == Pro.Why.Own && own.TrialStart == "", "Eigen installer: altijd volledig, geen proef");
+        StorePackage.ForTest = true;
+        var ps = new Settings(); Pro.Init(ps);
+        Check(Pro.State == Pro.Why.Trial && Pro.DaysLeft == 14, "Pro: proef begint met 14 dagen");
+        now = now.AddDays(13.5); Pro.Init(ps); Check(Pro.State == Pro.Why.Trial && Pro.DaysLeft == 1, "Pro: laatste dag van de proef");
+        now = now.AddHours(11); Pro.Recheck(); Check(Pro.State == Pro.Why.Trial, "Pro: vlak voor het einde nog open");
+        now = now.AddHours(4); Pro.Init(ps); Check(Pro.State == Pro.Why.Free && !Pro.Active, "Pro: na 14 dagen op slot");
+        DateTime later = now; now = now.AddDays(-10); Pro.Init(ps); Check(Pro.State == Pro.Why.Free, "Pro: klok terugzetten helpt niet"); now = later;
+        // midden in een les niet op slot
+        var ls = new Settings(); Pro.Init(ls); now = now.AddDays(14).AddHours(-1); Pro.Init(ls); now = now.AddHours(2); Pro.Recheck(); Check(Pro.Active, "Pro: midden in een les niet op slot");
+        now = now.AddHours(12); Pro.Recheck(); Check(!Pro.Active, "Pro: later die dag wel");
+        // codes
+        ProCodes.Forever[0] = Pro.Hash("AAAABBBBCCCC0011"); ProCodes.Days90[0] = Pro.Hash("DDDDEEEEFFFF2222");
+        Pro.Init(ps);
+        Check(Pro.UseCode("rommel") == 0 && Pro.UseCode("") == 0 && Pro.UseCode("AAAA-BBBB-CCCC-0012") == 0 && !Pro.Active, "Code: een foute code doet niets");
+        Check(Pro.UseCode(" dddd-eeee ffff-2222 ") == 1 && Pro.State == Pro.Why.Code && Pro.DaysLeft == 90, "Code voor 90 dagen, ook met kleine letters en spaties");
+        now = now.AddDays(91); Pro.Init(ps); Check(!Pro.Active && Pro.UseCode("DDDDEEEEFFFF2222") == -1 && !Pro.Active, "Code van 90 dagen verloopt en kan niet nog een keer");
+        Check(Pro.UseCode("aaaabbbbccccooIl") == 1 && Pro.Active && Pro.DaysLeft == -1, "Code voor altijd, en O I L worden goed gelezen");
+        now = now.AddDays(2000); Pro.Init(ps); Check(Pro.Active, "Code voor altijd blijft werken");
+        Check(Pro.UseCode("DDDDEEEEFFFF2222") == 1 && Pro.DaysLeft == -1, "Een korte code vervangt een code voor altijd niet");
+        var ps2 = new Settings(); ps2.TrialStart = ps.TrialStart; ps2.TrialSeen = ps.TrialSeen; ps2.ProCode = "AAAABBBBCCCC0012"; Pro.Init(ps2); Check(!Pro.Active, "Een ingetrokken of verzonnen code in het bestand telt niet");
+        // kopen en offline
+        Pro.Heard(1); Check(Pro.State == Pro.Why.Bought && ps2.ProKnown, "Gekocht: meteen Pro");
+        for (int i = 0; i < 50; i++) { now = now.AddDays(1); Pro.Heard(-1); } Check(Pro.Active, "Geen internet: een koper houdt Pro");
+        Pro.Heard(0); Pro.Heard(0); Pro.Heard(0); Check(Pro.Active, "Een keer 'niet gekocht' op een dag telt niet zwaar");
+        now = now.AddDays(1); Pro.Heard(0); now = now.AddDays(1); Pro.Heard(0); Check(!ps2.ProKnown, "Drie dagen zeker niet gekocht: Pro uit");
+        string psPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_pro_" + Guid.NewGuid().ToString("N") + ".ini"); ps.Save(psPath); var pb = Settings.Load(psPath);
+        Check(pb.TrialStart == ps.TrialStart && pb.TrialSeen == ps.TrialSeen && pb.ProCode == ps.ProCode && pb.ProCodesDone == ps.ProCodesDone, "Proef en code blijven bewaard");
+        System.IO.File.Delete(psPath);
+      } finally { StorePackage.ForTest = false; Pro.Clock = keepClock; ProCodes.Forever[0] = keepF; ProCodes.Days90[0] = keepT; Pro.Init(new Settings()); }
+      foreach (string k in new[] { "pen", "markeer", "gum", "vormen", "lijn", "pijl", "rechthoek", "cirkel", "undo", "redo", "wis", "foto", "kleur", "muis", "instellingen", "afsluiten" }) if (Pro.IsPro(k)) Check(false, "Gratis knop staat bij Pro: " + k);
+      Check(ProCodes.Forever.Length > 0 && ProCodes.Days90.Length > 0 && Array.TrueForAll(ProCodes.Forever, delegate(string h) { return h.Length == 64; }), "Er zitten controlegetallen van codes in");
+    }
+
     // 11. Stempels
     bool stOk = true;
     using (var sb = new Bitmap(200, 200, PixelFormat.Format32bppArgb)) using (var sg = Graphics.FromImage(sb)) {

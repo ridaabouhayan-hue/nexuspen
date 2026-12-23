@@ -103,6 +103,11 @@ namespace NexusPen
         // algemeen
         // akkoord met de voorwaarden (het akkoordscherm): welke versie en wanneer. Leeg = nog niet
         public string TermsAccepted = "", TermsAcceptedAt = "";
+        // Pro (alleen de versie uit de Store): sinds wanneer de proef loopt, de laatste tijd die we zagen, en wat er bekend is
+        public string TrialStart = "", TrialSeen = "", TrialNote = "";
+        public bool ProKnown;                   // gekocht (het laatste antwoord van de Store)
+        public int ProMissed; public string ProMissedDay = "";
+        public string ProCode = "", ProCodeAt = "", ProCodesDone = "";
         public bool MakerView;                  // de pagina Gebruik in Instellingen: alleen voor de maker (zeven keer klikken op de versie bij Over NexusPen)
         public string Language = "en";   // nieuwe installatie: de taal van Windows (zie Load), anders Engels
         public bool ShowInTaskbar = true, UpdateCheck = true;   // ShowInTaskbar: oud, niet meer gebruikt

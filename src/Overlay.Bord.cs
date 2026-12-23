@@ -25,6 +25,7 @@ namespace NexusPen
 
         void SetBoard(Board b, bool byUser)
         {
+            if (byUser && b != Board.None && NeedPro(Toolbar.NameOf("bord"))) return;
             CloseTextInput(true);
             StoreActive();
             Deselect();

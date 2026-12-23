@@ -83,39 +83,25 @@ namespace NexusPen
         }
     }
 
-    // ------------------------------------------------------------------ Het akkoordscherm
+    // ------------------------------------------------------------------ Klein venster met een logo, een paar regels en knoppen
     // Zelfde kleuren, knoppen en schakelaar als Instellingen. Werkt ook met het toetsenbord: Tab, spatie of Enter, en Esc.
-    class ConsentForm : Form
+    abstract class CardForm : Form
     {
-        class Part { public RectangleF R; public Action Click; public Action<Graphics, Part, bool> Paint; }
+        protected class Part { public RectangleF R; public Action Click; public Action<Graphics, Part, bool> Paint; }
 
-        readonly Theme t;
-        readonly bool again;      // eerder al akkoord met een oudere versie
-        readonly List<Part> parts = new List<Part>();
-        readonly List<Action<Graphics>> texts = new List<Action<Graphics>>();
-        float S;
+        protected readonly Theme t;
+        protected readonly List<Part> parts = new List<Part>();
+        protected readonly List<Action<Graphics>> texts = new List<Action<Graphics>>();
+        protected float S;
         Part hover, focus;
         bool dwmCorners;
-        public bool Stats;
 
-        const float WidePx = 540, Pad = 32;
-        const string Title = "NexusPen (start)";
+        protected const float WidePx = 540, Pad = 32;
 
-        // NexusPen nog een keer gestart terwijl dit scherm open staat (misschien achter je browser): naar voren halen
-        public static bool ShowExisting()
-        {
-            IntPtr h = W.FindWindow(null, Title);
-            if (h == IntPtr.Zero) return false;
-            W.SetForegroundWindow(h);
-            return true;
-        }
-
-        public ConsentForm(Settings s)
+        protected CardForm(Settings s, string title)
         {
             t = Theme.Get(s);
-            again = !string.IsNullOrEmpty(s.TermsAccepted);
-            Stats = s.Usage;      // nieuw: uit. Had je NexusPen al, dan zoals je het had
-            Text = Title;
+            Text = title;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = true;
@@ -123,15 +109,56 @@ namespace NexusPen
             KeyPreview = true;
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
             BackColor = t.Bar;
+        }
+
+        // Opbouwen en midden op het scherm van de muis zetten (aan het einde van de constructor van het venster zelf)
+        protected void Arrange()
+        {
             Rectangle wa = Screen.FromPoint(Control.MousePosition).WorkingArea;
             S = W.UiScaleAt(new Point(wa.X + wa.Width / 2, wa.Y + wa.Height / 2));
-            float h = Build();
+            float h = Fresh();
             float fit = Math.Min((wa.Height - 20) / h, (wa.Width - 20) / (WidePx * S));
-            if (fit < 1) { S *= fit; h = Build(); }   // klein scherm: alles iets kleiner, dan blijven de knoppen in beeld
+            if (fit < 1) { S *= fit; h = Fresh(); }   // klein scherm: alles iets kleiner, dan blijven de knoppen in beeld
             ClientSize = new Size((int)Math.Round(WidePx * S), (int)Math.Ceiling(h));
             Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + Math.Max(0, (wa.Height - Height) / 2));
             using (GraphicsPath gp = Svg.RoundRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), 14 * S)) Region = new Region(gp);
             try { Icon = Logo.MakeIcon(32, t.Accent, Logo.LetterColor(t.Accent, t.OnAccent)); } catch { }
+        }
+
+        // Dezelfde plek, andere inhoud
+        protected void Again()
+        {
+            int had = parts.IndexOf(focus);
+            ClientSize = new Size(ClientSize.Width, (int)Math.Ceiling(Fresh()));
+            if (had >= 0 && had < parts.Count) focus = parts[had];
+            if (!dwmCorners) using (GraphicsPath gp = Svg.RoundRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), 14 * S)) Region = new Region(gp);
+            Invalidate();
+        }
+
+        float Fresh() { parts.Clear(); texts.Clear(); hover = null; focus = null; pressed = null; return Build(); }
+
+        protected virtual bool Typing { get { return false; } }
+        protected virtual void Submit() { }
+
+        // geeft de hoogte terug
+        protected abstract float Build();
+
+        // Logo en titel; geeft terug waar de inhoud begint
+        protected float Top0(string title)
+        {
+            float x = Pad * S, y = Pad * S;
+            texts.Add(delegate(Graphics g) { Logo.Draw(g, new RectangleF(x, y, 44 * S, 44 * S), t.Accent, Logo.LetterColor(t.Accent, t.OnAccent)); });
+            Words(title, x + 60 * S, y, (WidePx - 2 * Pad - 60) * S, 44 * S, 22, true, t.Text, false);
+            return y + 64 * S;
+        }
+
+        // Twee knoppen rechtsonder; geeft de hoogte van het venster terug
+        protected float Buttons(float y, string no, Action onNo, string yes, Action onYes)
+        {
+            float right = (WidePx - Pad) * S, yw = Wide(yes, 13, true) + 48 * S, nw = Wide(no, 13, true) + 32 * S;
+            Button(new RectangleF(right - yw - 10 * S - nw, y, nw, 38 * S), no, false, onNo);
+            Button(new RectangleF(right - yw, y, yw, 38 * S), yes, true, onYes);
+            return y + 38 * S + 26 * S;
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -150,49 +177,7 @@ namespace NexusPen
             if (At(p) == null) m.Result = (IntPtr)2;           // HTCAPTION
         }
 
-        // ---- opbouw: geeft de hoogte terug
-        float Build()
-        {
-            parts.Clear(); texts.Clear(); hover = null; focus = null;
-            float x = Pad * S, w = (WidePx - 2 * Pad) * S, y = Pad * S;
-            float ly = y;
-            texts.Add(delegate(Graphics g) { Logo.Draw(g, new RectangleF(x, ly, 44 * S, 44 * S), t.Accent, Logo.LetterColor(t.Accent, t.OnAccent)); });
-            string title = again ? L.T("De voorwaarden zijn veranderd") : L.T("Welkom bij NexusPen");
-            Words(title, x + 60 * S, y, w - 60 * S, 44 * S, 22, true, t.Text, false);
-            y += 64 * S;
-            y = Point1(x, y, w, "schild", L.T("Wat je tekent, typt en opneemt blijft op je eigen computer."));
-            y = Point1(x, y, w, "oog", L.T("Je gebruik wordt niet bijgehouden, tenzij je dat zelf aanzet."));
-            y += 10 * S;
-            y = Link(x, y, w, L.T("Licentievoorwaarden"), About.TermsUrl);
-            y = Link(x, y, w, L.T("Privacyverklaring"), About.PrivacyUrl);
-            y += 8 * S;
-            // het vinkje voor de statistieken: dezelfde schakelaar als in Instellingen
-            string st = L.T("Help NexusPen beter maken met anonieme gebruiksstatistieken");
-            float tw = w - 74 * S, th = High(st, 14, true, tw), rh = Math.Max(52 * S, th + 20 * S);
-            Add(new RectangleF(x, y, w, rh), delegate { Stats = !Stats; Invalidate(); }, delegate(Graphics g, Part p, bool h)
-            {
-                if (h) Fill(g, p.R, t.Hover, 8);
-                Txt(g, st, new RectangleF(p.R.X + 10 * S, p.R.Y + (rh - th) / 2, tw, th + 2 * S), t.Text, 14, true, true);
-                RectangleF sw = new RectangleF(p.R.Right - 54 * S, p.R.Y + (rh - 24 * S) / 2, 44 * S, 24 * S);
-                Fill(g, sw, Stats ? t.Accent : (t.IsLight ? ColorTranslator.FromHtml("#D4D4D8") : ColorTranslator.FromHtml("#3F3F46")), 12);
-                float d = sw.Height - 6 * S;
-                using (SolidBrush b = new SolidBrush(Stats ? t.OnAccent : (t.IsLight ? Color.White : ColorTranslator.FromHtml("#A1A1AA"))))
-                    g.FillEllipse(b, Stats ? sw.Right - d - 3 * S : sw.X + 3 * S, sw.Y + 3 * S, d, d);
-            });
-            y += rh + 14 * S;
-            string agree = L.T("Met Akkoord ga je akkoord met de licentievoorwaarden en de privacyverklaring.");
-            float ah = High(agree, 13, false, w);
-            Words(agree, x, y, w, ah + 2 * S, 13, false, t.Muted, true);
-            y += ah + 18 * S;
-            // knoppen rechts
-            string yes = L.T("Akkoord"), no = L.T("Afsluiten");
-            float yw = Wide(yes, 13, true) + 48 * S, nw = Wide(no, 13, true) + 32 * S;
-            Button(new RectangleF(x + w - yw - 10 * S - nw, y, nw, 38 * S), no, false, delegate { DialogResult = DialogResult.Cancel; });
-            Button(new RectangleF(x + w - yw, y, yw, 38 * S), yes, true, delegate { DialogResult = DialogResult.OK; });
-            return y + 38 * S + 26 * S;
-        }
-
-        float Point1(float x, float y, float w, string icon, string text)
+        protected float Point1(float x, float y, float w, string icon, string text)
         {
             float h = Math.Max(22 * S, High(text, 14, false, w - 34 * S));
             texts.Add(delegate(Graphics g) { Icons.Draw(g, icon, new RectangleF(x, y, 22 * S, 22 * S), 19 * S, t.Accent, 2f); });
@@ -200,7 +185,7 @@ namespace NexusPen
             return y + h + 10 * S;
         }
 
-        float Link(float x, float y, float w, string label, string url)
+        protected float Link(float x, float y, float w, string label, string url)
         {
             Add(new RectangleF(x, y, w, 42 * S), delegate
             {
@@ -216,7 +201,7 @@ namespace NexusPen
             return y + 50 * S;
         }
 
-        void Button(RectangleF r, string label, bool primary, Action click)
+        protected void Button(RectangleF r, string label, bool primary, Action click)
         {
             Add(r, click, delegate(Graphics g, Part p, bool h)
             {
@@ -227,12 +212,12 @@ namespace NexusPen
             });
         }
 
-        void Add(RectangleF r, Action click, Action<Graphics, Part, bool> paint) { Part p = new Part(); p.R = r; p.Click = click; p.Paint = paint; parts.Add(p); }
+        protected void Add(RectangleF r, Action click, Action<Graphics, Part, bool> paint) { Part p = new Part(); p.R = r; p.Click = click; p.Paint = paint; parts.Add(p); }
 
         // ---- tekenen
-        Color Raised { get { return t.IsLight ? ColorTranslator.FromHtml("#E4E4E7") : ColorTranslator.FromHtml("#2E2E33"); } }
+        protected Color Raised { get { return t.IsLight ? ColorTranslator.FromHtml("#E4E4E7") : ColorTranslator.FromHtml("#2E2E33"); } }
 
-        void Words(string s, float x, float y, float w, float h, float px, bool bold, Color c, bool wrap)
+        protected void Words(string s, float x, float y, float w, float h, float px, bool bold, Color c, bool wrap)
         {
             texts.Add(delegate(Graphics g) { Txt(g, s, new RectangleF(x, y, w, h), c, px, bold, wrap); });
         }
@@ -242,19 +227,19 @@ namespace NexusPen
             TextFormatFlags f = TextFormatFlags.NoPrefix | TextFormatFlags.Left | (wrap ? TextFormatFlags.WordBreak | TextFormatFlags.Top : TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             return L.RightToLeft ? f | TextFormatFlags.RightToLeft : f;
         }
-        void Txt(Graphics g, string s, RectangleF r, Color c, float px, bool bold, bool wrap)
+        protected void Txt(Graphics g, string s, RectangleF r, Color c, float px, bool bold, bool wrap)
         {
             using (Font f = UiFont.Make(px * S, bold)) TextRenderer.DrawText(g, s, f, Rectangle.Round(r), c, Flags(wrap));
         }
-        float High(string s, float px, bool bold, float w)
+        protected float High(string s, float px, bool bold, float w)
         {
             using (Font f = UiFont.Make(px * S, bold)) return TextRenderer.MeasureText(s, f, new Size(Math.Max(1, (int)w), int.MaxValue), Flags(true)).Height;
         }
-        float Wide(string s, float px, bool bold)
+        protected float Wide(string s, float px, bool bold)
         {
             using (Font f = UiFont.Make(px * S, bold)) return TextRenderer.MeasureText(s, f, new Size(int.MaxValue, int.MaxValue), Flags(false)).Width;
         }
-        void Fill(Graphics g, RectangleF r, Color c, float rad)
+        protected void Fill(Graphics g, RectangleF r, Color c, float rad)
         {
             using (SolidBrush b = new SolidBrush(c)) using (GraphicsPath gp = Svg.RoundRect(Rectangle.Round(r), rad * S)) g.FillPath(b, gp);
         }
@@ -299,6 +284,13 @@ namespace NexusPen
         protected override bool ProcessCmdKey(ref Message msg, Keys k)
         {
             if (k == Keys.Escape) { DialogResult = DialogResult.Cancel; return true; }
+            if (Typing)
+            {
+                // je typt in een vakje: Enter is klaar, Tab gaat naar de knoppen, de rest is voor het vakje
+                if (k == Keys.Enter) { Submit(); return true; }
+                if (k != Keys.Tab && k != (Keys.Tab | Keys.Shift)) return base.ProcessCmdKey(ref msg, k);
+                ActiveControl = null;
+            }
             if (k == Keys.Tab || k == (Keys.Tab | Keys.Shift))
             {
                 int i = parts.IndexOf(focus), n = parts.Count;
@@ -316,5 +308,60 @@ namespace NexusPen
         {
             get { foreach (Part p in parts) if (p.R.Bottom > ClientSize.Height || p.R.Right > ClientSize.Width || p.R.X < 0) return false; return true; }
         }
+    }
+
+    // ------------------------------------------------------------------ Het akkoordscherm
+    class ConsentForm : CardForm
+    {
+        readonly bool again;      // eerder al akkoord met een oudere versie
+        public bool Stats;
+        const string Title = "NexusPen (start)";
+
+        // NexusPen nog een keer gestart terwijl dit scherm open staat (misschien achter je browser): naar voren halen
+        public static bool ShowExisting()
+        {
+            IntPtr h = W.FindWindow(null, Title);
+            if (h == IntPtr.Zero) return false;
+            W.SetForegroundWindow(h);
+            return true;
+        }
+
+        public ConsentForm(Settings s) : base(s, Title)
+        {
+            again = !string.IsNullOrEmpty(s.TermsAccepted);
+            Stats = s.Usage;      // nieuw: uit. Had je NexusPen al, dan zoals je het had
+            Arrange();
+        }
+
+        protected override float Build()
+        {
+            float x = Pad * S, w = (WidePx - 2 * Pad) * S, y = Top0(again ? L.T("De voorwaarden zijn veranderd") : L.T("Welkom bij NexusPen"));
+            y = Point1(x, y, w, "schild", L.T("Wat je tekent, typt en opneemt blijft op je eigen computer."));
+            y = Point1(x, y, w, "oog", L.T("Je gebruik wordt niet bijgehouden, tenzij je dat zelf aanzet."));
+            y += 10 * S;
+            y = Link(x, y, w, L.T("Licentievoorwaarden"), About.TermsUrl);
+            y = Link(x, y, w, L.T("Privacyverklaring"), About.PrivacyUrl);
+            y += 8 * S;
+            // het vinkje voor de statistieken: dezelfde schakelaar als in Instellingen
+            string st = L.T("Help NexusPen beter maken met anonieme gebruiksstatistieken");
+            float tw = w - 74 * S, th = High(st, 14, true, tw), rh = Math.Max(52 * S, th + 20 * S);
+            Add(new RectangleF(x, y, w, rh), delegate { Stats = !Stats; Invalidate(); }, delegate(Graphics g, Part p, bool h)
+            {
+                if (h) Fill(g, p.R, t.Hover, 8);
+                Txt(g, st, new RectangleF(p.R.X + 10 * S, p.R.Y + (rh - th) / 2, tw, th + 2 * S), t.Text, 14, true, true);
+                RectangleF sw = new RectangleF(p.R.Right - 54 * S, p.R.Y + (rh - 24 * S) / 2, 44 * S, 24 * S);
+                Fill(g, sw, Stats ? t.Accent : (t.IsLight ? ColorTranslator.FromHtml("#D4D4D8") : ColorTranslator.FromHtml("#3F3F46")), 12);
+                float d = sw.Height - 6 * S;
+                using (SolidBrush b = new SolidBrush(Stats ? t.OnAccent : (t.IsLight ? Color.White : ColorTranslator.FromHtml("#A1A1AA"))))
+                    g.FillEllipse(b, Stats ? sw.Right - d - 3 * S : sw.X + 3 * S, sw.Y + 3 * S, d, d);
+            });
+            y += rh + 14 * S;
+            string agree = L.T("Met Akkoord ga je akkoord met de licentievoorwaarden en de privacyverklaring.");
+            float ah = High(agree, 13, false, w);
+            Words(agree, x, y, w, ah + 2 * S, 13, false, t.Muted, true);
+            y += ah + 18 * S;
+            return Buttons(y, L.T("Afsluiten"), delegate { DialogResult = DialogResult.Cancel; }, L.T("Akkoord"), delegate { DialogResult = DialogResult.OK; });
+        }
+
     }
 }

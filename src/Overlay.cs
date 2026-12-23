@@ -92,7 +92,7 @@ namespace NexusPen
         DateTime changedAt = DateTime.MinValue, lastErrorBalloon = DateTime.MinValue;
         int tickCount;
 
-        public Color[] Colors { get { return Palette.Get(Cfg, PaletteIndex); } }
+        public Color[] Colors { get { return Pro.Active ? Palette.Get(Cfg, PaletteIndex) : Pro.FreeColors; } }
         public Color CurrentColor { get { Color[] cs = Colors; return cs[Math.Max(0, Math.Min(cs.Length - 1, ColorIndex))]; } }
         public int ColorCount { get { return Colors.Length; } }
         public Theme Theme { get { return Theme.Get(Cfg); } }
@@ -107,6 +107,7 @@ namespace NexusPen
             L.Set(Cfg.Language);
             Usage.Init(Cfg);
             Shortcuts.Cfg = Cfg;
+            Pro.Init(Cfg);
             StartSession();
             ColorIndex = Cfg.ColorIndex;
             PaletteIndex = Cfg.PaletteIndex;

@@ -297,6 +297,7 @@ namespace NexusPen
         // hoeveel snelle kleuren in de balk (0 = geen); ze komen achter de kleurknop
         public void SetQuickColors(int n)
         {
+            if (ov.NeedPro(L.T("Werkbalk aanpassen"))) return;
             n = Math.Max(0, Math.Min(Settings.MaxQuickColors, n));
             List<string> keys = Layout(ov.Cfg);
             if (n == 0) keys.Remove("snel");
@@ -623,6 +624,17 @@ namespace NexusPen
             }
             if (it == null) it = Add(r, key, null);
             it.Key = key;
+            if (Pro.IsPro(key) && it.Click != null)
+            {
+                // na de proef: een Pro-knop laat het Pro-venster zien (stoppen met opnemen en de timer wegdoen kan altijd)
+                Action real = it.Click;
+                it.Click = delegate
+                {
+                    bool closing = (key == "opnemen" && o.Recording) || (key == "timer" && o.TimerVisible);
+                    if (!closing && !Pro.Active) { ClosePopups(); o.NeedPro(NameOf(key)); return; }
+                    real();
+                };
+            }
             if (key == "undo") it.RightClick = delegate { o.Redo(); };
             else it.RightClick = delegate { ShowButtonMenu(it); };
             byKey[key] = it;
@@ -638,6 +650,13 @@ namespace NexusPen
         }
 
         void Use(string key) { Usage.Log("klik", key, "balk"); }
+
+        // een klein slotje op de knoppen van Pro (alleen als Pro er niet is)
+        protected override void PaintOverlay(Graphics g)
+        {
+            if (Pro.Active) return;
+            foreach (Item it in items) if (it.Key != null && Pro.IsPro(it.Key)) PaintLock(g, it.R, it == hover);
+        }
 
         protected override void PaintExtra(Graphics g)
         {
@@ -891,6 +910,7 @@ namespace NexusPen
         // Een knop uit Meer in je balk zetten: achteraan het zichtbare deel (dus meteen te zien), voor Afsluiten en Instellingen
         public void AddToBar(string key)
         {
+            if (ov.NeedPro(L.T("Werkbalk aanpassen"))) return;
             List<string> keys = Layout(ov.Cfg);
             if (keys.Contains(key)) return;
             int total = 0; foreach (string k in keys) if (k != "|") total++;
@@ -1129,6 +1149,7 @@ namespace NexusPen
                 // klikken laten zien: handig bij uitleg en opnames (ook voor wie meekijkt via Zoom of Teams)
                 m.AddCheck(L.T("Klikken laten zien (rode kring)"), ov.Cfg.ClickRings, delegate
                 {
+                    if (!ov.Cfg.ClickRings && ov.NeedPro(L.T("Klikken laten zien (rode kring)"))) return;
                     ov.Cfg.ClickRings = !ov.Cfg.ClickRings; ov.Cfg.Save(); ov.ApplyKeyHook();
                     Usage.Log("instelling", "klikken laten zien", ov.Cfg.ClickRings ? "aan" : "uit");
                 });
@@ -1142,8 +1163,10 @@ namespace NexusPen
                 m.AddSeparator();
             }
             bool inBar = Layout(ov.Cfg).Contains(it.Key);
+            bool locked = !Pro.Active && Pro.IsPro(it.Key);   // geen keuzes van een knop die op slot zit
+            if (locked) { m.AddIcon(L.T("Koop Pro"), "ster", delegate { ov.ShowPro(NameOf(it.Key)); }); m.AddSeparator(); }
             // snelle kleuren die niet in je balk staan: geen keuzes die ze er juist in zetten
-            if (!(it.Key == "snel" && !inBar) && AddToolMenu(m, it.Key)) m.AddSeparator();
+            if (!locked && !(it.Key == "snel" && !inBar) && AddToolMenu(m, it.Key)) m.AddSeparator();
             if (it.Key != "instellingen" && inBar) m.AddIcon(L.T("Verbergen uit de balk"), "oog", delegate { HideKey(it.Key); });
             m.AddIcon(L.T("Werkbalk aanpassen..."), "instellingen", delegate { ov.ShowSettings("Werkbalk"); });
             m.Anchor = anchor;
@@ -1160,12 +1183,12 @@ namespace NexusPen
                 case "pen": case "krijt": case "kalligrafie":
                     // soort pen: gewoon, kalligrafie (dik en dun zoals een schuine penpunt) of krijt
                     m.AddCheck(L.T("Gewone pen"), "pen", !c.Chalk && c.PenStyle == 0, delegate { c.Chalk = false; c.PenStyle = 0; save(); o.SetTool(Tool.Pen); });
-                    m.AddCheck(L.T("Kalligrafiepen"), "kalligrafie", !c.Chalk && c.PenStyle == 1, delegate { c.Chalk = false; c.PenStyle = 1; save(); o.SetTool(Tool.Pen); });
-                    m.AddCheck(L.T("Krijt"), "krijt", c.Chalk, delegate { c.Chalk = true; c.PenStyle = 0; save(); o.SetTool(Tool.Pen); });
+                    m.AddCheck(L.T("Kalligrafiepen"), "kalligrafie", !c.Chalk && c.PenStyle == 1, delegate { if (o.NeedPro(NameOf("kalligrafie"))) return; c.Chalk = false; c.PenStyle = 1; save(); o.SetTool(Tool.Pen); });
+                    m.AddCheck(L.T("Krijt"), "krijt", c.Chalk, delegate { if (o.NeedPro(NameOf("krijt"))) return; c.Chalk = true; c.PenStyle = 0; save(); o.SetTool(Tool.Pen); });
                     m.AddSeparator();
                     m.AddCheck(L.T("Vloeiende lijn (rustiger hand)"), c.Smooth, delegate { c.Smooth = !c.Smooth; save(); });
                     m.AddCheck(L.T("Drukgevoeligheid (tabletpen)"), c.Pressure, delegate { c.Pressure = !c.Pressure; save(); });
-                    m.AddCheck(L.T("Rand om lijnen en vormen"), c.LineOutline, delegate { c.LineOutline = !c.LineOutline; save(); });
+                    m.AddCheck(L.T("Rand om lijnen en vormen"), c.LineOutline, delegate { if (!c.LineOutline && o.NeedPro(L.T("Rand om lijnen en vormen"))) return; c.LineOutline = !c.LineOutline; save(); });
                     m.AddSeparator();
                     AddWidths(m, Tool.Pen, new float[] { 2, 4, 8, 14 });
                     m.AddSeparator();
@@ -1204,7 +1227,7 @@ namespace NexusPen
                 }
                 case "vormen": case "lijn": case "pijl": case "rechthoek": case "cirkel":
                 {
-                    m.AddCheck(L.T("Rand om lijnen en vormen"), c.LineOutline, delegate { c.LineOutline = !c.LineOutline; save(); });
+                    m.AddCheck(L.T("Rand om lijnen en vormen"), c.LineOutline, delegate { if (!c.LineOutline && o.NeedPro(L.T("Rand om lijnen en vormen"))) return; c.LineOutline = !c.LineOutline; save(); });
                     m.AddSeparator();
                     // dikte van de lijn van de vorm (net als bij de pen); hoe groot de vorm wordt, bepaal je met slepen
                     Tool st = key == "lijn" ? Tool.Line : key == "pijl" ? Tool.Arrow : key == "rechthoek" ? Tool.Rect : key == "cirkel" ? Tool.Ellipse
@@ -1320,6 +1343,7 @@ namespace NexusPen
         public void HideKey(string key)
         {
             if (key == "instellingen") return;   // blijft altijd in de balk
+            if (ov.NeedPro(L.T("Werkbalk aanpassen"))) return;
             List<string> keys = Layout(ov.Cfg);
             keys.Remove(key);
             ov.Cfg.BarLayout = LayoutString(keys);
@@ -1441,7 +1465,7 @@ namespace NexusPen
 
         void StopHoverOpen() { if (hoverOpen != null) hoverOpen.Stop(); hoverKey = null; }
 
-        static bool HasPopup(string k) { return k == "vormen" || k == "kleur" || k == "stempel" || k == "bord"; }
+        static bool HasPopup(string k) { return (Pro.Active || !Pro.IsPro(k)) && (k == "vormen" || k == "kleur" || k == "stempel" || k == "bord"); }
 
         void HoverCheck()
         {

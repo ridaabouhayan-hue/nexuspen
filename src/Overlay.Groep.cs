@@ -116,6 +116,7 @@ namespace NexusPen
         // gaat zoals bij een afbeelding.
         public void PixelateArea(RectangleF rf)
         {
+            if (NeedPro(Toolbar.NameOf("pixel"))) return;
             if (committed == null) return;
             Rectangle r = Rectangle.Round(rf);
             r.Intersect(new Rectangle(0, 0, committed.Width, committed.Height));
@@ -246,6 +247,7 @@ namespace NexusPen
 
         public void SelectAll()
         {
+            if (NeedPro(Toolbar.NameOf("selecteer"))) return;
             if (!DrawMode || !StrokesVisible) return;
             CloseTextInput(true);
             if (CurrentTool != Tool.Select) SetTool(Tool.Select);

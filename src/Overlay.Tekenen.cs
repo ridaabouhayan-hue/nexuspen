@@ -338,6 +338,7 @@ namespace NexusPen
             if (wheelScaling && (DateTime.Now - wheelScaleAt).TotalMilliseconds > 350) EndWheelScaling(true);
             if (groupWheeling && (DateTime.Now - gWheelAt).TotalMilliseconds > 350) EndGroupLift();
             if (clickRings.Count > 0) { clickRings.RemoveAll(delegate(ClickRing cr) { return Perf.Now - cr.At > ClickRingMs; }); dirty = true; }
+            ProTick(false);
             if (nudgeRebuild)
             {
                 nudgeRebuild = false;
@@ -508,6 +509,7 @@ namespace NexusPen
         // De knop Opslaan: tekening en instellingen vastleggen, en de tekening komt bij de volgende start terug
         public bool SaveExplicit()
         {
+            if (NeedPro(Toolbar.NameOf("opslaan"))) return false;
             CloseTextInput(true);
             SyncCfg();
             Cfg.Save();
