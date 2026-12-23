@@ -20,6 +20,7 @@ namespace NexusPen
     {
         public RectangleF R;
         public string Tip, Icon, Key;
+        public string TestName;   // alleen voor de zelftest (Key hoort bij slepen)
         public bool PlainCursor;   // geen handje (niet te zien dat je erop kunt klikken)
         public Action Click, RightClick;
         public Func<bool> Active, Lit;

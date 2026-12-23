@@ -590,7 +590,7 @@ namespace NexusPen
                     }
                     Txt(g, options[idx], it.R, fg, 12, true, StringAlignment.Center, false, under);
                 });
-                seg.Key = "seg:" + title + ":" + idx;
+                seg.TestName = title + ":" + idx;
             }
             return y + h + 2 * S;
         }
@@ -1202,7 +1202,7 @@ namespace NexusPen
             if (k == "kleur") using (SolidBrush b = new SolidBrush(ov.CurrentColor)) g.FillEllipse(b, r.X + r.Width / 2 - 9 * S, r.Y + r.Height / 2 - 9 * S, 18 * S, 18 * S);
             else if (Toolbar.IsQuickColor(k)) QuickDots(g, new PointF(r.X + r.Width / 2, r.Y + r.Height / 2), 7 * S);
             else Icons.Draw(g, Toolbar.IconOf(k), r, 21 * S, t.Icon, 2f);
-            Txt(g, Toolbar.NameOf(k), new RectangleF(r.X - 13 * S, r.Bottom + 2 * S, r.Width + 26 * S, 16 * S), t.Muted, 10, false, StringAlignment.Center, false);
+            Txt(g, k == "afsluiten" ? L.T("Afsluiten") : Toolbar.NameOf(k), new RectangleF(r.X - 13 * S, r.Bottom + 2 * S, r.Width + 26 * S, 16 * S), t.Muted, 10, false, StringAlignment.Center, false);
         }
 
         int InsertIndex(Point p)
@@ -2237,6 +2237,7 @@ namespace NexusPen
             c.Usage = keepUsage; c.UsageCats = keepCats; c.Language = keepLang;   // jouw keuze over gebruik en taal blijft
             c.TermsAccepted = keepTerms; c.TermsAcceptedAt = keepTermsAt; c.MakerView = keepMaker;   // je akkoord ook
             foreach (string n in ProFields) { System.Reflection.FieldInfo pf = typeof(Settings).GetField(n); pf.SetValue(c, pf.GetValue(before)); }   // en Pro en de proef
+            c.TimerBigger = true;   // de timer heeft al de nieuwe maat
             Pro.Recheck();
             ov.RegisterGlobalHotkeys();
             Changed(); BuildItems(); Notice(L.T("Alles staat weer op standaard."));
@@ -2353,10 +2354,22 @@ namespace NexusPen
             ShowPage("Pen");
             Func<string> names = delegate { string s = ""; foreach (Item i in items) if (i.Key != null && i.Key.StartsWith("col:")) s += i.Tip + ","; return s; };
             int keep = ov.PaletteIndex; string a = names();
-            foreach (Item i in items) if (i.Key == "seg:" + L.T("Kleurenset") + ":" + (1 - keep)) { i.Click(); break; }
+            ClickForTest(L.T("Kleurenset"), 1 - keep);
             string b = names(); int now = ov.PaletteIndex;
             ov.SetPalette(keep); BuildItems();
             return now == 1 - keep && a.Length > 0 && b.Length > 0 && a != b;
+        }
+        // een echte muisklik op een keuzeknop (via dezelfde weg als jouw muis)
+        public bool ClickForTest(string title, int option)
+        {
+            foreach (Item i in items)
+                if (i.TestName == title + ":" + option)
+                {
+                    MouseEventArgs m = new MouseEventArgs(MouseButtons.Left, 1, (int)(i.R.X + i.R.Width / 2), (int)(i.R.Y + i.R.Height / 2), 0);
+                    OnMouseDown(m); OnMouseUp(m);
+                    return true;
+                }
+            return false;
         }
         public void LookForTest(int set) { ShowPage("Pen"); lookSet = set; BuildItems(); Refresh(); }
         public void NewsForTest() { ShowPage("Over"); showNews = true; BuildItems(); Refresh(); }

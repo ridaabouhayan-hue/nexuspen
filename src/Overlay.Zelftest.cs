@@ -798,7 +798,9 @@ namespace NexusPen
                     foreach (bool stand in new[] { true, false })
                     {
                         string n = (stand ? "staand" : "liggend") + (all ? " vol" : "");
-                        toolbar.Turn(stand);
+                        // met een echte klik in Instellingen
+                        settingsForm.ShowPage("Werkbalk");
+                        if (!settingsForm.ClickForTest(L.T("Stand"), stand ? 1 : 0)) fail("de keuze Stand staat niet in Instellingen");
                         Rectangle wa = Screen.FromControl(toolbar).WorkingArea;
                         Console.WriteLine("Stand " + n + ": balk " + toolbar.Bounds + " op " + wa + ", grens " + toolbar.FitLimitForTest);
                         if (Cfg.Vertical != stand || (toolbar.Height > toolbar.Width) != stand) fail(n + ": draait niet");
@@ -812,6 +814,11 @@ namespace NexusPen
                         ToggleTimer();
                     }
                 }
+                // weggeschoven, en dan staand: komt hij heel terug, en op het scherm?
+                toolbar.DockForTest(); toolbar.Turn(true); toolbar.Undock();
+                if (!Screen.FromControl(toolbar).WorkingArea.Contains(toolbar.Bounds)) fail("na wegschuiven past de balk niet: " + toolbar.Bounds);
+                toolbar.ShowCollapsed(); toolbar.Turn(false); toolbar.Turn(true); toolbar.ShowExpanded();
+                if (!Screen.FromControl(toolbar).WorkingArea.Contains(toolbar.Bounds)) fail("na inklappen past de balk niet: " + toolbar.Bounds);
             }
             catch (Exception ex) { fail(ex.ToString()); }
             finally

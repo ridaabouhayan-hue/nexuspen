@@ -37,7 +37,7 @@ namespace NexusPen
             gapX = 10 * S; rowGap = 10 * S;
             float w = pad * 2 + sw * perRow + gapX * (perRow - 1);
             string[] penNames = { L.T("Pen"), L.T("Kalligrafie"), L.T("Krijt") };
-            float penSeg = 0; foreach (string pn in penNames) penSeg = Math.Max(penSeg, TextWidth(pn, 12) + 20 * S);
+            float penSeg = 0; foreach (string pn in penNames) penSeg = Math.Max(penSeg, TextWidth(pn, 12) + (locked ? 36 : 20) * S);
             w = Math.Max(w, pad * 2 + 6 * S + penSeg * 3);
             float y = pad;
             titleRow = new RectangleF(pad, y, w - pad * 2, 16 * S);
@@ -46,7 +46,7 @@ namespace NexusPen
             {
                 bool pinned = o.Bar.HasQuickColors;
                 string lab = L.T("In de balk");
-                float pinW = TextWidth(lab, 11) + 46 * S;
+                float pinW = TextWidth(lab, 11) + (locked ? 62 : 46) * S;
                 Item pin = Add(new RectangleF(w - pad - pinW, y - 5 * S, pinW, 24 * S), L.T("Je eerste kleuren als kleine rondjes in de werkbalk"), delegate { if (o.Bar != null) { o.Bar.ToggleQuickColors(); Rebuild(); } });
                 pin.Paint = delegate(Graphics g, Item it, bool hv)
                 {
@@ -55,6 +55,7 @@ namespace NexusPen
                     Color[] qc = o.Colors;
                     for (int qi = 0; qi < 4 && qi < qc.Length; qi++) using (SolidBrush b = new SolidBrush(qc[qi])) g.FillEllipse(b, it.R.X + 8 * S + qi * 5 * S, it.R.Y + it.R.Height / 2 - 4 * S, 8 * S, 8 * S);
                     Label(g, lab, new RectangleF(it.R.X + 37 * S, it.R.Y, it.R.Width - 41 * S, it.R.Height), on ? T.Text : T.Muted, 11, true, StringAlignment.Near);
+                    if (locked) Icons.Draw(g, "slot", new RectangleF(it.R.Right - 20 * S, it.R.Y, 12 * S, it.R.Height), 12 * S, T.Muted, 2.4f);
                 };
             }
             y += 24 * S;
@@ -96,7 +97,7 @@ namespace NexusPen
                 // een eigen kleur erbij: dat gaat in Instellingen
                 float gx = (w - pad * 2 - sw * perRow) / (perRow - 1);
                 RectangleF r = new RectangleF(pad + (cols.Length % perRow) * (sw + gx), y + (cols.Length / perRow) * (sw + rowGap), sw, sw);
-                Item plus = Add(RectangleF.Inflate(r, 4 * S, 4 * S), L.T("Kleur toevoegen"), delegate { if (!o.NeedPro(L.T("Eigen kleuren"))) o.ShowSettings("Pen"); });
+                Item plus = Add(RectangleF.Inflate(r, 4 * S, 4 * S), L.T("Kleur toevoegen"), delegate { if (o.NeedPro(L.T("Eigen kleuren"))) return; if (o.Bar != null) o.Bar.ClosePopups(); o.ShowSettings("Pen"); });
                 plus.Paint = delegate(Graphics g, Item item, bool h)
                 {
                     RectangleF rr = RectangleF.Inflate(item.R, -5 * S, -5 * S);
@@ -128,7 +129,7 @@ namespace NexusPen
                 it.Paint = delegate(Graphics g, Item item, bool h)
                 {
                     int cur = o.Cfg.Chalk ? 2 : o.Cfg.PenStyle == 1 ? 1 : 0;
-                    PaintSegment(g, item.R, cur == idx, h, penNames[idx]);
+                    PaintSegment(g, item.R, cur == idx, h, penNames[idx], locked && idx > 0);
                 };
             }
             y += 34 * S + 10 * S;
@@ -138,7 +139,7 @@ namespace NexusPen
                 if (!o.Cfg.Fade && o.NeedPro(L.T("Vervagen"))) return;
                 o.Cfg.Fade = !o.Cfg.Fade; o.Cfg.Save(); Invalidate();
             });
-            fade.Paint = delegate(Graphics g, Item item, bool h) { PaintChip(g, item.R, o.Cfg.Fade, h, L.T("Vervagen"), "zandloper", o.Cfg.Fade ? T.Text : T.Icon); };
+            fade.Paint = delegate(Graphics g, Item item, bool h) { PaintChip(g, item.R, o.Cfg.Fade, h, L.T("Vervagen"), "zandloper", o.Cfg.Fade ? T.Text : T.Icon); if (locked) Icons.Draw(g, "slot", new RectangleF(item.R.Right - 26 * S, item.R.Y, 14 * S, item.R.Height), 14 * S, T.Muted, 2.4f); };
             y += 32 * S + pad;
             ClientSize = new Size((int)Math.Ceiling(w), (int)Math.Ceiling(y));
         }
@@ -156,7 +157,8 @@ namespace NexusPen
         }
 
         // een keuze in een rij (Fel / Zacht, of Pen / Kalligrafie / Krijt): de gekozen staat op een licht vlakje met een accentrand
-        void PaintSegment(Graphics g, RectangleF r, bool on, bool hover, string text)
+        void PaintSegment(Graphics g, RectangleF r, bool on, bool hover, string text) { PaintSegment(g, r, on, hover, text, false); }
+        void PaintSegment(Graphics g, RectangleF r, bool on, bool hover, string text, bool locked)
         {
             Theme t = T;
             if (on)
@@ -167,6 +169,14 @@ namespace NexusPen
                 using (GraphicsPath gp = Svg.RoundRect(RectangleF.Inflate(r, -0.75f * S, -0.75f * S), 8 * S)) g.DrawPath(p, gp);
             }
             else if (hover) using (SolidBrush b = new SolidBrush(t.Hover)) using (GraphicsPath gp = Svg.RoundRect(r, 8 * S)) g.FillPath(b, gp);
+            if (locked)
+            {
+                // een slotje voor de naam
+                float tw = TextWidth(text, 12), x0 = r.X + (r.Width - tw - 16 * S) / 2;
+                Icons.Draw(g, "slot", new RectangleF(x0, r.Y, 12 * S, r.Height), 12 * S, t.Muted, 2.4f);
+                Label(g, text, new RectangleF(x0 + 16 * S, r.Y, r.Right - x0 - 16 * S, r.Height), t.Muted, 12, true, StringAlignment.Near);
+                return;
+            }
             Label(g, text, r, on ? t.Text : t.Muted, 12, true, StringAlignment.Center);
         }
         string TipName(int i)
@@ -499,13 +509,16 @@ namespace NexusPen
             {
                 y = Heading(L.T("Achter het randje"), pad, y, w, head);
                 y = Tiles(Keys, false, pad, y, cols, cw, ch);
-                Item all = Add(new RectangleF(pad, y, w - pad * 2, 32 * S), L.T("Het sleeprandje gaat weer naar het einde"), delegate { if (o.Bar != null) o.Bar.ShowAllButtons(); });
-                all.Paint = delegate(Graphics g, Item item, bool hv)
+                if (o.Cfg.ShortenAt > 0)   // zelf ingekort. Is alleen het scherm te klein, dan helpt deze knop niet.
                 {
-                    using (SolidBrush br = new SolidBrush(hv ? T.Hover : T.Chip)) using (GraphicsPath gp = Svg.RoundRect(item.R, 9 * S)) g.FillPath(br, gp);
-                    Label(g, L.T("Alles weer tonen"), item.R, T.Text, 13, true, StringAlignment.Center);
-                };
-                y += 32 * S + 10 * S;
+                    Item all = Add(new RectangleF(pad, y, w - pad * 2, 32 * S), L.T("Het sleeprandje gaat weer naar het einde"), delegate { if (o.Bar != null) o.Bar.ShowAllButtons(); });
+                    all.Paint = delegate(Graphics g, Item item, bool hv)
+                    {
+                        using (SolidBrush br = new SolidBrush(hv ? T.Hover : T.Chip)) using (GraphicsPath gp = Svg.RoundRect(item.R, 9 * S)) g.FillPath(br, gp);
+                        Label(g, L.T("Alles weer tonen"), item.R, T.Text, 13, true, StringAlignment.Center);
+                    };
+                    y += 32 * S + 10 * S;
+                }
             }
             if (Extra.Count > 0)
             {
