@@ -624,6 +624,19 @@ namespace NexusPen
                                     // Chinees en Arabisch: komen de letters goed op het scherm?
                                     L.Set("zh"); settingsForm.Rebuild(); settingsForm.ShowPage("Taal"); settingsForm.Refresh(); snap(settingsForm, "11-chinees");
                                     L.Set("ar"); settingsForm.Rebuild(); settingsForm.ShowPage("Algemeen"); settingsForm.Refresh(); snap(settingsForm, "11-arabisch");
+                                    // past elke tekst in elke taal, ook als het venster zo klein mogelijk is?
+                                    Size sizeNow = settingsForm.ClientSize;
+                                    foreach (bool small in new[] { false, true })
+                                    {
+                                        settingsForm.ClientSize = small ? settingsForm.MinimumSize : sizeNow;
+                                        foreach (string code in new[] { "nl", "en", "fr", "es", "pt", "tr", "ru", "ar", "zh" })
+                                        {
+                                            L.Set(code);
+                                            foreach (string cut in settingsForm.CutTextsForTest()) Console.WriteLine("Afgekapt " + (small ? "klein " : "gewoon ") + code + " " + cut);
+                                        }
+                                    }
+                                    settingsForm.ClientSize = sizeNow;
+                                    foreach (string code in new[] { "fr", "tr", "es" }) { L.Set(code); settingsForm.Rebuild(); settingsForm.ShowPage("Bord"); settingsForm.Refresh(); snap(settingsForm, "11-bord-" + code); }
                                     L.Set("nl"); settingsForm.Rebuild();
                                     // licht thema: zijn de letters rechts ook scherp?
                                     int keepTheme = Cfg.ThemeIndex; Cfg.ThemeIndex = 1; ApplySettings(); settingsForm.Rebuild(); settingsForm.ShowPage("Uiterlijk"); settingsForm.Refresh(); snap(settingsForm, "11-licht-uiterlijk");
@@ -647,7 +660,7 @@ namespace NexusPen
                                     settingsForm.ShowLicenseForTest(1); settingsForm.Refresh(); snap(settingsForm, "14-licentie");
                                     Cfg.MakerView = keepMaker;
                                     // Probleem melden: past het, en blijft de mail kort genoeg voor Windows?
-                                    foreach (string code in new[] { "nl", "ru", "ar" })
+                                    foreach (string code in new[] { "nl", "en", "fr", "es", "pt", "tr", "ru", "ar", "zh" })
                                     {
                                         L.Set(code);
                                         using (ReportForm rf = new ReportForm(Cfg))
@@ -660,7 +673,7 @@ namespace NexusPen
                                     }
                                     L.Set("nl");
                                     // het akkoordscherm: eerste keer (in een paar talen) en bij nieuwe voorwaarden
-                                    foreach (string code in new[] { "nl", "en", "fr", "ru", "ar", "zh" })
+                                    foreach (string code in new[] { "nl", "en", "fr", "es", "pt", "tr", "ru", "ar", "zh" })
                                     {
                                         L.Set(code);
                                         Settings cs = new Settings(); if (code == "en") { cs.TermsAccepted = "0"; cs.ThemeIndex = 1; }
@@ -950,7 +963,7 @@ namespace NexusPen
                     look.Dispose();
                     check(seen && onTop && !Pro.Active && !ChoosingImage, "koopvenster staat boven de tekening");
                 }
-                foreach (string code in new[] { "nl", "ru", "ar", "zh" })
+                foreach (string code in new[] { "nl", "en", "fr", "es", "pt", "tr", "ru", "ar", "zh" })
                 {
                     L.Set(code);
                     using (ProForm f = new ProForm(Cfg, Toolbar.NameOf("tekst")))

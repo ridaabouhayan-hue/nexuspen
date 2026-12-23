@@ -222,7 +222,28 @@ namespace NexusPen
             if (wrap) fl |= TextFormatFlags.WordBreak | TextFormatFlags.Top | TextFormatFlags.EndEllipsis;
             else fl |= TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
             Rectangle ri = Rectangle.FromLTRB((int)Math.Round(r.Left), (int)Math.Round(r.Top), (int)Math.Round(r.Right), (int)Math.Round(r.Bottom));
-            using (Font f = F(px, bold)) TextRenderer.DrawText(g, text, f, ri, c, fl);
+            using (Font f = F(px, bold))
+            {
+                TextRenderer.DrawText(g, text, f, ri, c, fl);
+                if (cutForTest == null) return;
+                Size need = TextRenderer.MeasureText(g, text, f, new Size(wrap ? Math.Max(1, ri.Width) : int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix | (wrap ? TextFormatFlags.WordBreak : TextFormatFlags.SingleLine));
+                if ((wrap ? need.Height > ri.Height + 4 * S : need.Width > ri.Width + 6 * S) && text.IndexOf(":\\", StringComparison.Ordinal) < 0) cutForTest.Add(text + "  (" + need.Width + "x" + need.Height + " in " + ri.Width + "x" + ri.Height + ")");
+            }
+        }
+
+        // Voor de zelftest: welke teksten passen niet in hun vak (in deze taal, op alle pagina's)?
+        static List<string> cutForTest;
+        public List<string> CutTextsForTest()
+        {
+            List<string> l = new List<string>(), all = new List<string>();
+            Rebuild();
+            foreach (string id in PageIds)
+            {
+                cutForTest = new List<string>();
+                try { ShowPage(id); Refresh(); l = cutForTest; } finally { cutForTest = null; }
+                foreach (string x in l) if (!all.Contains(id + ": " + x)) all.Add(id + ": " + x);
+            }
+            return all;
         }
 
         // een doorzichtige kleur over een dekkende: wat je echt ziet
@@ -1751,7 +1772,7 @@ namespace NexusPen
         {
             Settings c = Cfg;
             float y = Heading(contentTop, L.T("Opnemen"), null);
-            y = Section(y, L.T("Bewaren"));
+            y = Section(y, L.T("Opname bewaren"));
             string dir = ov.RecordDir;
             Add(new RectangleF(contentX, y, contentW - 96 * S, 40 * S), L.T("Map openen"), delegate { try { Directory.CreateDirectory(ov.RecordDir); } catch { } OpenFolder(ov.RecordDir); }, delegate(Graphics g, Item it, bool h)
             {
