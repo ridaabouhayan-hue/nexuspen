@@ -1,8 +1,12 @@
-NexusPen 1.21.1 for Windows 10 and 11.
+NexusPen 1.22.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.21.1**
+**New in 1.22.0**
+- **Behind the scenes:** better ways to try out the Microsoft Store version before it goes live. Your own settings and drawings stay as they were.
+- **Updates:** if an update could not be downloaded, NexusPen looks again for the newest version straight away.
+
+**Also in 1.21.1**
 - **Better wording in 8 languages:** more than 700 texts are clearer or sound more natural, using Microsoft's own word lists. Turkish is now polite throughout and Portuguese is Brazilian throughout.
 - **Nothing cut off:** long texts in Settings get slightly smaller or continue on the next line, also in a small window.
 

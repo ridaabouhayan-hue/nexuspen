@@ -1962,14 +1962,14 @@ namespace NexusPen
                 RoundFill(g, card, Card, 12);
                 Txt(g, L.T("Deze week"), new RectangleF(rx + 16 * S, ry + 14 * S, rw, 20 * S), t.Text, 14, true, StringAlignment.Near, false);
                 string[] vals = { sm.Lessons.ToString(), Math.Round(sm.DrawMinutes).ToString(), sm.Screenshots.ToString() };
-                string[] labs = { L.T("keer gestart"), L.T("minuten getekend"), L.T("schermafbeeldingen") };
+                string[] labs = { L.T("keer gestart"), L.T("minuten getekend"), L.T("foto's van je scherm") };
                 float bw = (rw - 32 * S - 16 * S) / 3;
                 for (int i = 0; i < 3; i++)
                 {
-                    RectangleF b = new RectangleF(rx + 16 * S + i * (bw + 8 * S), ry + 44 * S, bw, 58 * S);
+                    RectangleF b = new RectangleF(rx + 16 * S + i * (bw + 8 * S), ry + 44 * S, bw, 64 * S);
                     RoundFill(g, b, Field, 8);
                     Txt(g, vals[i], new RectangleF(b.X + 10 * S, b.Y + 6 * S, b.Width, 26 * S), t.Text, 20, true, StringAlignment.Near, false);
-                    Txt(g, labs[i], new RectangleF(b.X + 10 * S, b.Y + 32 * S, b.Width - 12 * S, 26 * S), t.Muted, 10, false, StringAlignment.Near, true);
+                    Txt(g, labs[i], new RectangleF(b.X + 10 * S, b.Y + 31 * S, b.Width - 12 * S, 30 * S), t.Muted, 10, false, StringAlignment.Near, true);
                 }
                 Txt(g, L.T("Meest gebruikt"), new RectangleF(rx + 16 * S, ry + 118 * S, rw, 18 * S), t.Text, 12, true, StringAlignment.Near, false);
                 int max = sm.TopClicks.Count > 0 ? sm.TopClicks[0].Value : 1;

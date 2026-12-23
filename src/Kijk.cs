@@ -142,7 +142,7 @@ namespace NexusPen
             if (allHidden) ExpandAll();
             CancelRecordSetup();
             CloseTextInput(true); Deselect();
-            if (toolbar != null) toolbar.ClosePopups();
+            if (toolbar != null) { toolbar.ClosePopups(); toolbar.HideToast(); }   // (een knop in een oude melding hoort bij de vorige tekening)
             if (BoardMode != Board.None) SetBoard(Board.None, false);   // (niet CloseBoard: die kan het bord wissen)
             if (DrawMode) SetTool(Tool.Mouse);
             CloseAllLoupes();

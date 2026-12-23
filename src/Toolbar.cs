@@ -1671,6 +1671,8 @@ namespace NexusPen
             ShowToast(back ? L.T("Opgeslagen. Je tekening en instellingen staan er de volgende keer weer.") : L.T("Opgeslagen."), "", null, "vink");
         }
 
+        public void HideToast() { if (toast != null && !toast.IsDisposed && toast.Visible) toast.Hide(); }
+
         public void ShowToastAction(string text, string label, string icon, Action click)
         {
             if (collapsed) return;
