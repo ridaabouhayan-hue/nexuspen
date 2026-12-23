@@ -685,9 +685,9 @@ namespace NexusPen
 
             // de staande balk met alleen de knoppen van het eerste scherm, met steeds een ander gereedschap gekozen
             AdSlide("0-wallpaper");
-            const string side = "pen,markeer|opnemen,pixel,bord|loep,focus,timer|kleur";
-            Tool[] tools = { Tool.Pen, Tool.Marker, Tool.Pixel, Tool.Loupe, Tool.Focus };
-            string[] names = { "pen", "highlighter", "pixelate", "magnifier", "spotlight" };
+            const string side = "pen,markeer,vormen|opnemen,pixel,bord|loep,focus,timer|kleur";
+            Tool[] tools = { Tool.Pen, Tool.Marker, Tool.Rect, Tool.Pixel, Tool.Loupe, Tool.Focus };
+            string[] names = { "pen", "highlighter", "shapes", "pixelate", "magnifier", "spotlight" };
             for (int i = 0; i < tools.Length; i++) { SetTool(tools[i]); AdStill("side-" + names[i], 0, true, side, 0, 0, 3f); }
             SetTool(Tool.Mouse); SetBoard(Board.Black); AdStill("side-board", 0, true, side, 0, 0, 3f); SetBoard(Board.None); SetTool(Tool.Mouse);
             if (!TimerVisible) ToggleTimer();
@@ -724,6 +724,15 @@ namespace NexusPen
             SetColor(4); SetTool(Tool.Marker); SetWidth(50);
             AdDraw(AdLine(165, 668, 1615, 668, 0), 500);
             AdScene("hi-highlighter");
+            // vormen: rechthoek, pijl en cirkel samen op een dia, elk in een andere kleur
+            AdSharpSlide("g-shapes");
+            SetColor(1); SetTool(Tool.Rect); SetWidth(16);
+            AdDraw(AdLine(140, 420, 780, 680, 0), 250);
+            SetColor(2); SetTool(Tool.Arrow); SetWidth(16);
+            AdDraw(AdLine(830, 550, 1165, 550, 0), 250);
+            SetColor(5); SetTool(Tool.Ellipse); SetWidth(16);
+            AdDraw(AdLine(1215, 370, 1765, 730, 0), 250);
+            AdScene("hi-shapes");
             // verpixelen: het kaartnummer (een verzonnen gast en nummer)
             AdSharpSlide("g-booking");
             Cfg.PixelStyle = 0; SetTool(Tool.Pixel);
@@ -771,9 +780,9 @@ namespace NexusPen
             using (Bitmap b = lesTimer.RenderBitmap()) { b.Save(Path.Combine(adOut, "hi-timer.png"), ImageFormat.Png); Console.WriteLine("Reclame timer groot: " + b.Size); }
             lesTimer.StopForMarketing(); lesTimer.Hide(); Cfg.TimerZoom = 1f;
             SetTool(Tool.Mouse);
-            AdStill("hi-buttons", 0, false, "pen,markeer,opnemen,pixel,bord,loep,focus,timer", 0, 0, 6f);
+            AdStill("hi-buttons", 0, false, "pen,markeer,vormen,opnemen,pixel,bord,loep,focus,timer", 0, 0, 6f);
             SetTool(Tool.Pen);
-            AdStill("hi-buttons-pen", 0, false, "pen,markeer,opnemen,pixel,bord,loep,focus,timer", 0, 0, 6f);
+            AdStill("hi-buttons-pen", 0, false, "pen,markeer,vormen,opnemen,pixel,bord,loep,focus,timer", 0, 0, 6f);
             SetTool(Tool.Mouse); Cfg.BarLayout = ""; ApplySettings();
         }
         void AdSharpSlide(string name) { SetTool(Tool.Mouse); SetBoard(Board.None); ClearNow(); AdSlide(name); }
