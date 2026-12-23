@@ -1013,8 +1013,9 @@ namespace NexusPen
                             // zoals op een scherm van 200%, met de letters van voor en na versie 1.24.1
                             {
                                 float s0 = card.S; card.S = 2;
-                                foreach (bool plain in new[] { true, false }) { Letters.PlainForTest = plain; L.Set("en"); card.Rebuild(); using (Bitmap b = card.RenderBitmap()) b.Save(Path.Combine(shots, "33-pro-kaartje-200-" + (plain ? "oud" : "nieuw") + ".png"), ImageFormat.Png); }
-                                L.Set("nl"); card.S = s0; card.Rebuild();
+                                foreach (bool plain in new[] { true, false }) { Letters.WayForTest = plain ? 0 : -1; card.Rebuild(); using (Bitmap b = card.RenderBitmap()) b.Save(Path.Combine(shots, "33-pro-kaartje-200-" + (plain ? "oud" : "nieuw") + ".png"), ImageFormat.Png); }
+                                card.S = s0; card.Rebuild();
+                                using (Bitmap b = Letters.SheetForTest()) b.Save(Path.Combine(shots, "36-letters.png"), ImageFormat.Png);
                             }
                             Size wasSize = card.Size;
                             foreach (Plan pl in new[] { Plan.Month, Plan.Forever }) { card.ChooseForTest(pl); check(card.ChosenForTest == pl && card.Size == wasSize && toolbar.ProCardForTest != null, "kiezen " + pl); pic(card, "33-pro-kaartje-" + pl); }

@@ -34,8 +34,9 @@ namespace NexusPen
         // Vanaf deze grootte (een scherm op 150% of meer) is op de pixels zetten niet meer nodig: het maakt de letters dan juist
         // ongelijk van breedte en dikte. Dan tekenen we ze vier keer zo groot en maken ze kleiner: de echte vorm en de echte afstanden.
         const float SmoothFrom = 18; const int Big = 4;
-        public static bool PlainForTest;   // voor de zelftest: zoals het was, om te vergelijken
-        static bool Smooth(float px) { return px >= SmoothFrom && !PlainForTest; }
+        public static int WayForTest = -1;   // voor de zelftest: 0 op de pixels, 1 vier keer zo groot, 2 de natuurlijke manier van Windows
+        static bool Smooth(float px) { return WayForTest < 0 ? px >= SmoothFrom : WayForTest == 1; }
+        static bool Natural { get { return WayForTest == 2; } }
 
         const uint ANTIALIASED_QUALITY = 4;   // grijze randjes (geen gekleurde ClearType-randjes: die passen niet bij glas)
 
@@ -46,10 +47,10 @@ namespace NexusPen
         static IntPtr Font(string face, float px, int weight)
         {
             int h = Math.Max(6, (int)Math.Round(px));
-            string key = face + "|" + h + "|" + weight;
+            string key = face + "|" + h + "|" + weight + (Natural ? "n" : "");
             IntPtr f;
             if (fonts.TryGetValue(key, out f)) return f;
-            f = CreateFont(-h, 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, ANTIALIASED_QUALITY, 0, face);
+            f = CreateFont(-h, 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, Natural ? 6u : ANTIALIASED_QUALITY, 0, face);
             if (fonts.Count > 200) { foreach (IntPtr old in fonts.Values) DeleteObject(old); fonts.Clear(); }
             fonts[key] = f;
             return f;
@@ -133,7 +134,7 @@ namespace NexusPen
                     for (int x = 0; x < w; x++)
                     {
                         int v = row[x];
-                        int cov = Math.Max((v >> 16) & 255, Math.Max((v >> 8) & 255, v & 255));
+                        int cov = Natural ? (((v >> 16) & 255) + ((v >> 8) & 255) + (v & 255)) / 3 : Math.Max((v >> 16) & 255, Math.Max((v >> 8) & 255, v & 255));
                         if (cov == 0) { row[x] = 0; continue; }
                         int a = cov * c.A / 255;
                         row[x] = (a << 24) | ((c.R * a / 255) << 16) | ((c.G * a / 255) << 8) | (c.B * a / 255);
@@ -195,6 +196,34 @@ namespace NexusPen
                 g.DrawImage(b, new Rectangle(x0, y0, w, h), 0, 0, w, h, GraphicsUnit.Pixel);
                 g.InterpolationMode = im; g.PixelOffsetMode = pm; g.CompositingMode = cm;
             }
+        }
+
+        // voor de zelftest: dezelfde regels op alle manieren onder elkaar
+        public static Bitmap SheetForTest()
+        {
+            float[] sizes = { 11, 12, 13, 14, 16.25f, 19.5f, 26 };
+            Bitmap b = new Bitmap(1500, 7 * 4 * 36 + 60, PixelFormat.Format32bppPArgb);
+            using (Graphics g = Graphics.FromImage(b))
+            {
+                g.Clear(ColorTranslator.FromHtml("#1C1C1C"));
+                int y = 8;
+                foreach (float px in sizes)
+                {
+                    for (int way = 0; way < 4; way++)
+                    {
+                        WayForTest = way == 3 ? 0 : way;
+                        string s = "Included in Pro: Magnifier  € 19,99 per month  Privacyverklaring";
+                        Draw(g, px + " " + "hgnb"[way], new RectangleF(6, y, 60, 34), Color.Orange, "Segoe UI", 12, 400, StringAlignment.Near);
+                        if (way == 3) Draw(g, s, new RectangleF(70, y, 700, 34), Color.White, "Segoe UI", px, 700, StringAlignment.Near);   // vet in plaats van Semibold
+                        else Draw(g, s, new RectangleF(70, y, 700, 34), Color.White, px, true, StringAlignment.Near);
+                        Draw(g, s, new RectangleF(790, y, 700, 34), Color.White, px, false, StringAlignment.Near);
+                        y += 36;
+                    }
+                    y += 6;
+                }
+            }
+            WayForTest = -1;
+            return b;
         }
 
         // lukt het niet (bijvoorbeeld te weinig geheugen): dan de gewone manier van .NET
