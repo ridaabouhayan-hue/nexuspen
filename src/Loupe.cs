@@ -48,7 +48,7 @@ namespace NexusPen
         readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer();
         Point source;              // midden van wat je vergroot (vast bij een vastgezet glas)
         float zoom;
-        const int Border = 3;
+        public static int Border = 3;   // dikker alleen voor de beelden van de website
         float sc = 1;
         W.RECT lastSrc;
 

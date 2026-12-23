@@ -115,7 +115,7 @@ namespace NexusPen
             try { AdStills(); } catch (Exception ex) { Console.Error.WriteLine("Reclame beelden: " + ex); }
             try { AdScenes(); } catch (Exception ex) { Console.Error.WriteLine("Reclame scenes: " + ex); }
             try { AdSharp(); } catch (Exception ex) { Console.Error.WriteLine("Reclame scherp: " + ex); }
-            finally { W.ScaleForTest = 0; RecordFrame.ThickForTest = 1; if (toolbar != null && !toolbar.Visible) toolbar.Show(); }
+            finally { W.ScaleForTest = 0; Loupe.Border = 3; RecordFrame.ThickForTest = 1; if (toolbar != null && !toolbar.Visible) toolbar.Show(); }
         }
 
         // een filmpje: dia klaarzetten, opnemen, de handeling, stoppen, en alles weer leeg
@@ -665,7 +665,7 @@ namespace NexusPen
         {
             AdBarReset();
             // het groene bord met ruitjes: een balk op twee steunpunten (12 kN in het midden, dus 6 kN per kant)
-            SetTool(Tool.Mouse); ClearNow();
+            AdSharpSlide("g-lesson");   // zet ook de maten van het scherm goed
             Cfg.BoardBg = 2; Cfg.BoardZoom = 1.5f; Cfg.TextSize = 56;
             SetBoard(Board.Black); AdWait(300);
             SetColor(10); AdCell(Tool.Rect, 11, 10, 29, 11);
@@ -709,8 +709,8 @@ namespace NexusPen
             // de pen, op de computer (hele grafiek) en op de telefoon (dichtbij)
             AdSharpSlide("g-chart");
             SetColor(2); SetTool(Tool.Pen); SetWidth(10);
-            AdDraw(AdLoop(916, 281, 196, 90), 500);
-            AdDraw(AdCurve(new PointF(985, 380), new PointF(1040, 640), new PointF(1395, 655), 40), 350);
+            AdDraw(AdLoop(916, 294, 198, 80), 500);
+            AdDraw(AdCurve(new PointF(985, 392), new PointF(1040, 640), new PointF(1395, 655), 40), 350);
             AdDraw(AdPath(1348, 608, 1396, 655, 1346, 698), 200);
             AdScene("hi-pen");
             AdSharpSlide("g-growth");
@@ -727,33 +727,34 @@ namespace NexusPen
             // verpixelen: het kaartnummer (een verzonnen gast en nummer)
             AdSharpSlide("g-booking");
             Cfg.PixelStyle = 0; SetTool(Tool.Pixel);
-            AdDraw(AdLine(150, 660, 1610, 822, 0), 400);
+            AdDraw(AdLine(140, 645, 1340, 845, 0), 400);
             AdScene("hi-pixelate");
             // het spotlicht op een zin
             AdSharpSlide("g-reading");
-            Cfg.FocusShape = 1; Cfg.FocusRadius = 500; SetTool(Tool.Focus);
+            Cfg.FocusShape = 1; Cfg.FocusRadius = 450; SetTool(Tool.Focus);
             PointF mid = AdPt(960, 540);
             System.Windows.Forms.Cursor.Position = AdScreen(mid); SimMove(Mouse(MouseButtons.None, mid)); AdWait(900);
             AdShot("hi-spotlight");
             SetTool(Tool.Mouse); Cfg.FocusShape = 0; Cfg.FocusRadius = 160;
             // het vergrootglas op kleine letters: een foto, en ook een kort filmpje (voor als Windows het glas niet op de foto zet)
             AdSharpSlide("g-smallprint");
-            W.ScaleForTest = 2.8f; Cfg.LoupeZoom = 2.5f;
+            W.ScaleForTest = 2.8f; Loupe.Border = 9; Cfg.LoupeZoom = 2.5f;
             System.Windows.Forms.Cursor.Position = AdScreen(mid);
             SetTool(Tool.Loupe); AdWait(900);
             AdShot("hi-magnifier");
             AdRecStart(); AdWait(700); AdRecStop("hi-magnifier-clip");
-            SetTool(Tool.Mouse); W.ScaleForTest = 0;
-            // opnemen: het rode kader en de opnamebalk, met een echte opname erachter
+            SetTool(Tool.Mouse); W.ScaleForTest = 0; Loupe.Border = 3;
+            // een stuk opnemen: het rode kader en de opnamebalk, met een echte opname erachter
             AdSharpSlide("g-lesson");
             string tmp = Path.Combine(Path.GetTempPath(), "nexuspen-reclame-balk.mp4");
             ScreenRecorder rec = new ScreenRecorder(Screen.PrimaryScreen.Bounds, tmp, 720, -1, 30);
             RecordFrame.ThickForTest = 6;
             rec.Start();
-            ShowRecordFrame(Screen.PrimaryScreen.Bounds);
+            PointF ra = AdPt(76, 176), rb = AdPt(1844, 904);
+            ShowRecordFrame(Rectangle.FromLTRB((int)ra.X, (int)ra.Y, (int)rb.X, (int)rb.Y));
             RecordPill pill = new RecordPill(this, rec);
-            pill.S = 6; pill.Rebuild();
-            pill.Location = new Point(Screen.PrimaryScreen.Bounds.X + (Screen.PrimaryScreen.Bounds.Width - pill.Width) / 2, Screen.PrimaryScreen.Bounds.Y + 690);
+            pill.S = 5; pill.Rebuild();
+            pill.Location = new Point(Screen.PrimaryScreen.Bounds.X + (Screen.PrimaryScreen.Bounds.Width - pill.Width) / 2, Screen.PrimaryScreen.Bounds.Y + 590);
             pill.Owner = this; pill.Show();
             System.Windows.Forms.Cursor.Position = AdScreen(AdPt(1880, 1040));
             AdWait(7300);
