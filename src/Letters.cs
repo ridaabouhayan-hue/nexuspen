@@ -33,7 +33,7 @@ namespace NexusPen
         const uint DT_LEFT = 0, DT_CENTER = 1, DT_RIGHT = 2, DT_VCENTER = 4, DT_SINGLELINE = 0x20, DT_NOPREFIX = 0x800, DT_END_ELLIPSIS = 0x8000, DT_RTLREADING = 0x20000;
         // Elke letter helemaal op de pixels zetten maakt ze ongelijk van breedte en dikte (vet werd dun, en gewoon juist dik). Daarom:
         // - gewone maten: de natuurlijke manier van Windows (hoogte op de pixels, breedte vrij), van gekleurde randjes grijs gemaakt
-        // - vanaf deze grootte (een scherm op 150% of meer): vier keer zo groot tekenen en dan verkleinen, dan klopt alles
+        // - vanaf deze grootte (de meeste tekst op een scherm van 150% of meer): vier keer zo groot tekenen en dan verkleinen, dan klopt alles
         const float SmoothFrom = 18; const int Big = 4;
         public static int WayForTest = -1;   // voor de zelftest: 0 op de pixels (zoals het was), 1 vier keer zo groot, 2 natuurlijk
         static bool Smooth(float px) { return WayForTest < 0 ? px >= SmoothFrom : WayForTest == 1; }
@@ -150,18 +150,31 @@ namespace NexusPen
         // Vier keer zo groot tekenen, en van elk vakje van vier bij vier een pixel maken
         static bool DrawSmooth(Graphics g, string text, int x0, int y0, int w, int h, Color c, string face, float px, int weight, StringAlignment align)
         {
-            int bw = w * Big, bh = h * Big;
-            if (!Scratch(bw, bh)) return false;
+            if (!Scratch(1, 1)) return false;
+            // alleen het stukje waar echt letters komen (een menuregel is vaak veel breder dan zijn tekst)
+            IntPtr old = SelectObject(dc, Font(face, px * Big, weight, true));
+            TEXTMETRIC tm; SIZE size;
+            GetTextMetrics(dc, out tm); GetTextExtentPoint32(dc, text, text.Length, out size);
+            int bw = w * Big, left = 0;
+            if (size.cx < bw)
+            {
+                int at = align == StringAlignment.Center ? (bw - size.cx) / 2 : align == StringAlignment.Far ? bw - size.cx : 0;
+                int skip = Math.Max(0, at / Big - 1);   // een pixel ruimte: sommige letters steken een beetje uit
+                left = at - skip * Big; x0 += skip; w = Math.Min(w - skip, (left + size.cx + Big - 1) / Big + 1);
+                bw = w * Big; align = StringAlignment.Near;
+            }
+            // de lijn waar de letters op staan precies op een pixel: dan is de onderkant scherp
+            int top = (h * Big - tm.Height) / 2, foot = top + tm.Ascent;
+            top += (int)Math.Round(foot / (float)Big) * Big - foot;
+            if (top >= Big) { int skip = top / Big; y0 += skip; h -= skip; top -= skip * Big; }
+            h = Math.Max(1, Math.Min(h, (top + tm.Height + Big - 1) / Big));
+            int bh = h * Big;
+            if (!Scratch(bw, bh)) { SelectObject(dc, old); return false; }
             GdiFlush();
             for (int y = 0; y < bh; y++) W.ZeroMemory(new IntPtr(bits.ToInt64() + (long)y * cap), new UIntPtr((uint)(bw * 4)));
-            IntPtr old = SelectObject(dc, Font(face, px * Big, weight, true));
             SetTextColor(dc, 0xFFFFFF);
             SetBkMode(dc, 1);
-            TEXTMETRIC tm; GetTextMetrics(dc, out tm);
-            // de lijn waar de letters op staan precies op een pixel: dan is de onderkant scherp
-            int top = (bh - tm.Height) / 2, foot = top + tm.Ascent;
-            top += (int)Math.Round(foot / (float)Big) * Big - foot;
-            RECT rc; rc.Left = 0; rc.Top = top; rc.Right = bw; rc.Bottom = Math.Max(bh, top + tm.Height);
+            RECT rc; rc.Left = left; rc.Top = top; rc.Right = bw; rc.Bottom = Math.Max(bh, top + tm.Height);
             uint fl = DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS | (align == StringAlignment.Center ? DT_CENTER : align == StringAlignment.Far ? DT_RIGHT : DT_LEFT);
             if (L.RightToLeft) fl |= DT_RTLREADING;
             DrawText(dc, text, text.Length, ref rc, fl);
