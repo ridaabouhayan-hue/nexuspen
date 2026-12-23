@@ -222,13 +222,43 @@ namespace NexusPen
             if (wrap) fl |= TextFormatFlags.WordBreak | TextFormatFlags.Top | TextFormatFlags.EndEllipsis;
             else fl |= TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
             Rectangle ri = Rectangle.FromLTRB((int)Math.Round(r.Left), (int)Math.Round(r.Top), (int)Math.Round(r.Right), (int)Math.Round(r.Bottom));
+            // past het niet op een regel: iets kleiner, en anders over twee regels als daar plek voor is
+            float use = px; int lineH = 0; bool two = false;
+            if (!wrap && ri.Width > 8)
+            {
+                int w1 = Wide1(g, text, px, bold, out lineH);
+                while (w1 > ri.Width + 2 && use > px * 0.84f) { use -= 0.5f; w1 = Wide1(g, text, use, bold, out lineH); }
+                if (w1 > ri.Width + 2 && lineH * 2 <= ri.Height + 4 * S && text.IndexOf(' ') > 0 && text.IndexOf(":\\", StringComparison.Ordinal) < 0)
+                {
+                    two = true;
+                    fl = (fl & ~(TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter)) | TextFormatFlags.WordBreak;
+                }
+            }
+            using (Font f = F(use, bold))
+            {
+                Size need = Size.Empty;
+                if (two || cutForTest != null)
+                    need = TextRenderer.MeasureText(g, text, f, new Size(wrap || two ? Math.Max(1, ri.Width) : int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix | (wrap || two ? TextFormatFlags.WordBreak : TextFormatFlags.SingleLine));
+                if (cutForTest != null && (wrap || two ? need.Height > ri.Height + 4 * S : need.Width > ri.Width + 6 * S) && text.IndexOf(":\\", StringComparison.Ordinal) < 0)
+                    cutForTest.Add(text + "  (" + need.Width + "x" + need.Height + " in " + ri.Width + "x" + ri.Height + ")");
+                if (two) { int dy = (ri.Height - need.Height) / 2; ri = new Rectangle(ri.X, ri.Y + Math.Max(-2, dy), ri.Width, Math.Max(ri.Height, need.Height)); }
+                TextRenderer.DrawText(g, text, f, ri, c, fl);
+            }
+        }
+
+        int Wide1(Graphics g, string text, float px, bool bold, out int height)
+        {
             using (Font f = F(px, bold))
             {
-                TextRenderer.DrawText(g, text, f, ri, c, fl);
-                if (cutForTest == null) return;
-                Size need = TextRenderer.MeasureText(g, text, f, new Size(wrap ? Math.Max(1, ri.Width) : int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix | (wrap ? TextFormatFlags.WordBreak : TextFormatFlags.SingleLine));
-                if ((wrap ? need.Height > ri.Height + 4 * S : need.Width > ri.Width + 6 * S) && text.IndexOf(":\\", StringComparison.Ordinal) < 0) cutForTest.Add(text + "  (" + need.Width + "x" + need.Height + " in " + ri.Width + "x" + ri.Height + ")");
+                Size z = TextRenderer.MeasureText(g, text, f, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                height = z.Height; return z.Width;
             }
+        }
+
+        // Hoe hoog wordt deze tekst als hij in deze breedte over meer regels mag?
+        float Tall(string text, float px, float width)
+        {
+            using (Font f = F(px, false)) return TextRenderer.MeasureText(text, f, new Size(Math.Max(1, (int)width), int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak).Height;
         }
 
         // Voor de zelftest: welke teksten passen niet in hun vak (in deze taal, op alle pagina's)?
@@ -450,13 +480,18 @@ namespace NexusPen
             }
             float boxW = inner + 6 * S;
             float boxX = x + w - boxW - RowPad * S;
-            int lines = SubLines(sub, boxX - x - 24 * S);
+            // te weinig plek voor de titel ernaast: dan staan de knoppen eronder
+            float textW = boxX - x - 20 * S;
+            bool below = textW < Measure(title, TitlePx, true) * 0.86f || (sub != null && textW < 180 * S);
+            if (below) { boxX = x + RowPad * S; textW = w - 2 * RowPad * S; }
+            int lines = SubLines(sub, textW - 4 * S);
             h = RowHeight(lines);
             float boxY = y + (h - SegH * S) / 2;
+            if (below) { boxY = y + (sub != null ? 27 + lines * 18 + 6 : 34) * S; h = boxY - y + (SegH + 10) * S; }
             Later(delegate(Graphics g)
             {
-                Txt(g, title, new RectangleF(x + RowPad * S, y + (sub != null ? 7 : 16) * S, boxX - x - 20 * S, 20 * S), T.Text, TitlePx, true, StringAlignment.Near, false);
-                if (sub != null) Txt(g, sub, new RectangleF(x + RowPad * S, y + 27 * S, boxX - x - 20 * S, lines * 18 * S), T.Muted, SubPx, false, StringAlignment.Near, lines > 1);
+                Txt(g, title, new RectangleF(x + RowPad * S, y + (sub != null || below ? 7 : 16) * S, textW, 20 * S), T.Text, TitlePx, true, StringAlignment.Near, false);
+                if (sub != null) Txt(g, sub, new RectangleF(x + RowPad * S, y + 27 * S, textW, lines * 18 * S), T.Muted, SubPx, false, StringAlignment.Near, lines > 1);
                 RoundFill(g, new RectangleF(boxX, boxY, boxW, SegH * S), Field, 9);
                 using (SolidBrush b = new SolidBrush(T.Sep)) g.FillRectangle(b, x, y + h, w, 1 * S);
             });
@@ -660,7 +695,7 @@ namespace NexusPen
         {
             Settings c = Cfg;
             float y = Heading(contentTop, L.T("Uiterlijk"), null);
-            float tw = (contentW - 10 * S) / 2, th = 48 * S;
+            float tw = (contentW - 10 * S) / 2, th = (tw < 330 * S ? 60 : 48) * S;
             for (int i = 0; i < Theme.Order.Length; i++)
             {
                 int idx = Theme.Order[i];
@@ -684,7 +719,7 @@ namespace NexusPen
             {
                 string[] names = { "Dicht", "Mat glas", "Helder glas", "Mica" }; // vertaal
                 string[] descs = { "Effen, altijd goed leesbaar", "Wazig glas, rustig", "Doorzichtig, met glans", "Zachte tint, Windows 11" }; // vertaal
-                float ew = (contentW - 3 * 10 * S) / 4, eh = 128 * S;
+                float ew = (contentW - 3 * 10 * S) / 4, eh = 140 * S;
                 for (int i = 0; i < 4; i++)
                 {
                     int idx = i;
@@ -697,7 +732,7 @@ namespace NexusPen
                         if (on) RoundLine(g, RectangleF.Inflate(it.R, -1 * S, -1 * S), t.Accent, 2, 10);
                         PaintGlassPreview(g, new RectangleF(it.R.X + 8 * S, it.R.Y + 8 * S, it.R.Width - 16 * S, 70 * S), idx);
                         Txt(g, L.T(names[idx]), new RectangleF(it.R.X + 10 * S, it.R.Y + 82 * S, it.R.Width - 20 * S, 20 * S), t.Text, 13, true, StringAlignment.Near, false);
-                        Txt(g, L.T(descs[idx]), new RectangleF(it.R.X + 10 * S, it.R.Y + 102 * S, it.R.Width - 20 * S, 18 * S), t.Muted, 11, false, StringAlignment.Near, false);
+                        Txt(g, L.T(descs[idx]), new RectangleF(it.R.X + 10 * S, it.R.Y + 101 * S, it.R.Width - 20 * S, 32 * S), t.Muted, 11, false, StringAlignment.Near, false);
                     });
                 }
                 y += eh + 8 * S;
@@ -746,7 +781,7 @@ namespace NexusPen
                 foreach (string ic in ics) { Icons.Draw(g, ic, new RectangleF(bx, by, cell, cell), 13 * S, t.Icon, 2f); bx += cell; }
                 float tx = bar.Right + 12 * S;
                 Txt(g, L.T(t.Name), new RectangleF(tx, it.R.Y + 5 * S, it.R.Right - tx - 8 * S, 20 * S), cur.Text, 14, true, StringAlignment.Near, false);
-                Txt(g, L.T(t.Desc), new RectangleF(tx, it.R.Y + 25 * S, it.R.Right - tx - 8 * S, 18 * S), cur.Muted, 12, false, StringAlignment.Near, false);
+                Txt(g, L.T(t.Desc), new RectangleF(tx, it.R.Y + 24 * S, it.R.Right - tx - 8 * S, it.R.Height - 28 * S), cur.Muted, 12, false, StringAlignment.Near, false);
             };
         }
 
@@ -1364,7 +1399,7 @@ namespace NexusPen
             Settings c = Cfg;
             float y = Heading(contentTop, L.T("Tekst"), null);
             y = Section(y, L.T("Lettertype"));
-            float cw = (contentW - 20 * S) / 3, ch = 84 * S;
+            float cw = (contentW - 20 * S) / 3, ch = 98 * S;
             int shown = 0;
             for (int i = 0; i < FontChoices.Length; i++)
             {
@@ -1380,14 +1415,14 @@ namespace NexusPen
                     RoundFill(g, it.R, on ? Raised : h ? t.Hover : Card, 10);
                     if (on) RoundLine(g, RectangleF.Inflate(it.R, -1 * S, -1 * S), t.Accent, 2, 10);
                     Txt(g, fn + (fn == "Andika" ? "  ·  " + L.T("Aanbevolen") : ""), new RectangleF(it.R.X + 12 * S, it.R.Y + 8 * S, it.R.Width - 20 * S, 18 * S), t.Text, 13, true, StringAlignment.Near, false);
-                    Txt(g, L.T(FontDescs[idx]), new RectangleF(it.R.X + 12 * S, it.R.Y + 27 * S, it.R.Width - 20 * S, 16 * S), t.Muted, 11, false, StringAlignment.Near, false);
+                    Txt(g, L.T(FontDescs[idx]), new RectangleF(it.R.X + 12 * S, it.R.Y + 26 * S, it.R.Width - 20 * S, 31 * S), t.Muted, 11, false, StringAlignment.Near, false);
                     // de voorbeeldzin past altijd in het kaartje (bij een smal venster iets kleiner)
                     string sample = L.T("Ik ga met de trein.");
                     float fs = 20 * S;
                     using (Font f0 = Fonts.Make(fn, fs, FontStyle.Bold)) { float tw = g.MeasureString(sample, f0).Width; if (tw > it.R.Width - 20 * S) fs = Math.Max(10 * S, fs * (it.R.Width - 20 * S) / tw); }
                     GraphicsState cs0 = g.Save(); g.IntersectClip(it.R);
                     using (Font f = Fonts.Make(fn, fs, FontStyle.Bold)) using (SolidBrush b = new SolidBrush(t.Text))
-                        g.DrawString(sample, f, b, it.R.X + 10 * S, it.R.Y + 46 * S + (20 * S - fs) * 0.6f);
+                        g.DrawString(sample, f, b, it.R.X + 10 * S, it.R.Y + 60 * S + (20 * S - fs) * 0.6f);
                     g.Restore(cs0);
                 });
             }
@@ -1505,14 +1540,16 @@ namespace NexusPen
             if (c.ShortcutMode == 0)
                 y = Toggle(y, L.T("Ook in andere programma's"), L.T("Ctrl+Shift + letter kiest meteen een gereedschap, ook als je in een ander programma werkt. Let op: dan werken die toetsen niet meer in dat programma (zoals Ctrl+Shift+M in Teams). Tijdens het tekenen werken alle sneltoetsen altijd."), delegate { return c.ShortcutsEverywhere; }, delegate(bool v) { c.ShortcutsEverywhere = v; });
             y = Section(y, L.T("Werken overal, ook als je niet tekent"));
-            float cw = (contentW - 14 * S) / 2, rh = 38 * S;
+            bool one = contentW < 620 * S;   // smal venster: alles onder elkaar
+            float cw = one ? contentW : (contentW - 14 * S) / 2, rh = 38 * S;
             KeyRow(contentX, y, cw, "global:draw", "pen", L.T("Tekenen aan of uit"), delegate { return c.HotkeyDraw; });
-            KeyRow(contentX + cw + 14 * S, y, cw, "global:hide", "oog", L.T("Alles in- of uitklappen"), delegate { return c.HotkeyHide; });
+            if (one) y += rh + 4 * S;
+            KeyRow(one ? contentX : contentX + cw + 14 * S, y, cw, "global:hide", "oog", L.T("Alles in- of uitklappen"), delegate { return c.HotkeyHide; });
             y += rh + 4 * S;
             KeyRow(contentX, y, cw, "global:record", "opnemen", L.T("Opname starten of stoppen"), delegate { return c.HotkeyRecord; });
             y += rh;
             y = Section(y, L.T("Tijdens het tekenen"));
-            int n = Shortcuts.All.Length, half = (n + 1) / 2;
+            int n = Shortcuts.All.Length, half = one ? n : (n + 1) / 2;
             for (int i = 0; i < n; i++)
             {
                 Shortcut sc = Shortcuts.All[i];
@@ -1953,7 +1990,8 @@ namespace NexusPen
             List<string> kl = new List<string>(Toolbar.Catalog);
             string[] keys = kl.ToArray();
             int rows = (keys.Length + 1) / 2;
-            float colW = (contentW - 24 * S) / 2, rowH = 66 * S;   // ruimte voor drie regels uitleg
+            float colW = (contentW - 24 * S) / 2, rowH = 66 * S;   // ruimte voor drie regels uitleg, of meer als een tekst dat nodig heeft
+            foreach (string k0 in keys) if (ov.Bar != null) rowH = Math.Max(rowH, 28 * S + Tall(ov.Bar.TipFor(k0), 12, colW - 34 * S));
             Mark(y + rows * rowH + 10 * S);
             for (int i = 0; i < keys.Length; i++)
             {
@@ -2060,7 +2098,9 @@ namespace NexusPen
             {
                 Changelog.Version v = v0;
                 bool current = v.Number == Program.Version;
-                float vy = y, blockH = 34 * S + v.Lines.Length * 26 * S + 10 * S;
+                float[] tall = new float[v.Lines.Length]; float sumH = 0;
+                for (int i = 0; i < tall.Length; i++) { tall[i] = Math.Max(26 * S, Tall(v.Lines[i][1], 13, contentW - 62 * S) + 9 * S); sumH += tall[i]; }
+                float vy = y, blockH = 34 * S + sumH + 10 * S;
                 Later(delegate(Graphics g)
                 {
                     Theme t = T;
@@ -2082,11 +2122,12 @@ namespace NexusPen
                     }
                     Txt(g, v.Date, new RectangleF(hx, vy + 8 * S, box.Right - hx - 16 * S, 22 * S), t.Muted, 12, false, StringAlignment.Near, false);
                     float ly = vy + 36 * S;
-                    foreach (string[] line in v.Lines)
+                    for (int i = 0; i < tall.Length; i++)
                     {
+                        string[] line = v.Lines[i];
                         Icons.Draw(g, line[0], new RectangleF(box.X + 16 * S, ly, 18 * S, 22 * S), 15 * S, t.Accent, 2f);
-                        Txt(g, line[1], new RectangleF(box.X + 44 * S, ly, box.Width - 60 * S, 22 * S), t.Text, 13, false, StringAlignment.Near, false);
-                        ly += 26 * S;
+                        Txt(g, line[1], new RectangleF(box.X + 44 * S, ly + 2 * S, box.Width - 60 * S, tall[i] - 4 * S), t.Text, 13, false, StringAlignment.Near, true);
+                        ly += tall[i];
                     }
                 });
                 y += blockH + 10 * S;

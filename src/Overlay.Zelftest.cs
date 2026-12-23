@@ -637,6 +637,9 @@ namespace NexusPen
                                     }
                                     settingsForm.ClientSize = sizeNow;
                                     foreach (string code in new[] { "fr", "tr", "es" }) { L.Set(code); settingsForm.Rebuild(); settingsForm.ShowPage("Bord"); settingsForm.Refresh(); snap(settingsForm, "11-bord-" + code); }
+                                    settingsForm.ClientSize = settingsForm.MinimumSize;
+                                    foreach (string code in new[] { "nl", "ru" }) foreach (string pg in new[] { "Sneltoetsen", "Bord", "Uiterlijk", "Tekst", "Bijwerken" }) { L.Set(code); settingsForm.Rebuild(); settingsForm.ShowPage(pg); settingsForm.Refresh(); snap(settingsForm, "11-klein-" + pg + "-" + code); }
+                                    settingsForm.ClientSize = sizeNow;
                                     L.Set("nl"); settingsForm.Rebuild();
                                     // licht thema: zijn de letters rechts ook scherp?
                                     int keepTheme = Cfg.ThemeIndex; Cfg.ThemeIndex = 1; ApplySettings(); settingsForm.Rebuild(); settingsForm.ShowPage("Uiterlijk"); settingsForm.Refresh(); snap(settingsForm, "11-licht-uiterlijk");
