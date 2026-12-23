@@ -64,7 +64,7 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
   - `nexuspen_maand`: abonnement, periode 1 maand, €2,50 (of €2,49 als de Store geen €2,50 kent)
   - `nexuspen_pro`: duurzaam, eenmalig, voor altijd, €49,99
   - Let op: van een abonnement kun je de prijs na het publiceren niet meer verhogen (verlagen wel) en de periode niet meer veranderen. Kortingsacties en promotiecodes werken er niet voor. Geen proefperiode van de Store kiezen: NexusPen heeft zelf de proef van 14 dagen, zonder betaalgegevens
-  - [ ] Claude Code: Pro-kaartje met drie keuzes en het bijhouden van abonnementen. Gebouwd op 23-12-2026, staat in NexusPen Test; Rida probeert het eerst
+  - [x] 23-12-2026 (versie 1.24.0, akkoord van Rida): Pro-kaartje met drie keuzes en het bijhouden van abonnementen
     - Zonder internet blijft een abonnement tot 5 dagen na de betaalde periode aan. Pro gaat nooit uit terwijl je bezig bent
     - Bij Over NexusPen staat tot wanneer er betaald is, met een knop naar het Microsoft-account om op te zeggen
     - Van abonnement naar voor altijd kan in NexusPen; het abonnement moet de klant dan zelf opzeggen (dat staat erbij)
