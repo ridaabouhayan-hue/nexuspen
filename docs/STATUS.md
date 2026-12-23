@@ -41,7 +41,9 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
   - Bekijk als: Instellingen > Gebruik, kies Proef, Gratis of Pro. Eigen instellingen, tekening en bord staan zolang aan de kant en er wordt niets bewaard. Kopen is daar alleen oefenen. Zit niet in de Store-versie
   - NexusPen Test: los programma met een paars logo, eigen instellingen en eigen tekeningen. Vaste link: https://github.com/ridaabouhayan-hue/nexuspen/releases/download/test/NexusPen-Test-Setup.exe
   - De testversie wordt vanzelf vernieuwd bij elke wijziging op main die alle tests haalt. De gewone NexusPen verandert alleen als het versienummer omhoog gaat
-- [ ] Keuze van Rida: de opslagplaats op GitHub staat openbaar (de code en de volledige installer zijn voor iedereen te downloaden). Op privé zetten voor de verkoop begint; dan is er eerst een andere manier nodig om bij te werken
+- [x] 23-12-2026 (versie 1.22.1): klaar om GitHub op privé te zetten (keuze van Rida). Bijwerken gaat dan via de browser, na inloggen bij GitHub; er zit geen sleutel in NexusPen. Later loopt bijwerken via de Microsoft Store
+  - [ ] Rida zet de opslagplaats op privé: Settings, General, helemaal onderaan Change visibility. Tot dan kan iedereen de code en de volledige installer ophalen
+  - Op privé kost elke testronde testtijd ($12 per maand gratis, ongeveer 150 rondes). Alleen een tekst in docs veranderen start daarom geen testronde meer. Testbestanden blijven 3 dagen staan
 - [ ] Rida test het Store-pakket zelf (na Partner Center: eerst indienen voor een besloten groep, dan kun je hem gewoon uit de Store installeren)
 
 ## Zakelijk (Claude in de chat en Rida)

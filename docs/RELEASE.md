@@ -1,8 +1,11 @@
-NexusPen 1.22.0 for Windows 10 and 11.
+NexusPen 1.22.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.22.0**
+**New in 1.22.1**
+- **Updates:** if NexusPen cannot look for a new version itself, the button in Settings > Updates opens the download page in your browser. Sign in to GitHub there to see it.
+
+**Also in 1.22.0**
 - **Behind the scenes:** better ways to try out the Microsoft Store version before it goes live. Your own settings and drawings stay as they were.
 - **Updates:** if an update could not be downloaded, NexusPen looks again for the newest version straight away.
 

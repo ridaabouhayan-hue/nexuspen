@@ -2105,9 +2105,7 @@ namespace NexusPen
                 if (store) { StorePackage.OpenUpdates(); return; }
                 if (ov.Updating) return;
                 if (ov.PendingUpdate != null) { ov.InstallUpdate(); BuildItems(); Invalidate(); }
-                else if (updState == 1) return;
-                else if (Updates.PageOnly) Updates.OpenPage();
-                else CheckNow();
+                else if (updState != 1) CheckNow();   // (staat GitHub op privé, dan opent die de downloadpagina)
             }, delegate(Graphics g, Item it, bool h)
             {
                 Theme t = T;
