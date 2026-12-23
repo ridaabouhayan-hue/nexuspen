@@ -58,6 +58,20 @@ namespace NexusPen
             finally { Marshal.FreeHGlobal(buf); }
         }
 
+        // van plaatje naar cursor, met het midden als de plek waar je klikt
+        public static IntPtr Make(Bitmap b)
+        {
+            IntPtr color = StraightAlpha(b);
+            if (color == IntPtr.Zero) return IntPtr.Zero;
+            IntPtr mask = ZeroMask(b.Width, b.Height);
+            ICONINFO ii = new ICONINFO();
+            ii.fIcon = false; ii.xHotspot = b.Width / 2; ii.yHotspot = b.Height / 2;
+            ii.hbmColor = color; ii.hbmMask = mask;
+            IntPtr h = CreateIconIndirect(ref ii);
+            DeleteObject(color); DeleteObject(mask);
+            return h;
+        }
+
         static IntPtr current = IntPtr.Zero, previous = IntPtr.Zero;
         static string currentKey;
         static Cursor currentCursor;
@@ -73,14 +87,7 @@ namespace NexusPen
                 using (Bitmap b = paint())
                 {
                     if (b == null) return null;
-                    IntPtr color = StraightAlpha(b);
-                    if (color == IntPtr.Zero) return null;
-                    IntPtr mask = ZeroMask(b.Width, b.Height);
-                    ICONINFO ii = new ICONINFO();
-                    ii.fIcon = false; ii.xHotspot = b.Width / 2; ii.yHotspot = b.Height / 2;
-                    ii.hbmColor = color; ii.hbmMask = mask;
-                    handle = CreateIconIndirect(ref ii);
-                    DeleteObject(color); DeleteObject(mask);
+                    handle = Make(b);
                 }
                 if (handle == IntPtr.Zero) return null;
                 made = new Cursor(handle);

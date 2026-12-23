@@ -101,7 +101,7 @@ namespace NexusPen
             AdClip("00-bars", "0-wallpaper", AdBarsPrep, AdBars);
             AdClip("12-themes", "0-wallpaper", AdThemesPrep, AdThemes);
             AdClip("11-record", "1-chart", AdRecord);
-            AdClip("01-pen", "1-chart", AdPen);
+            AdClip("01-pen", "c-chart", AdPenPrep, AdPen);
             AdClip("02-highlighter", "2-article", AdMarker);
             AdClip("03-text", "3-diagram", AdText);
             AdClip("04-laser", "1-chart", AdLaser);
@@ -137,7 +137,7 @@ namespace NexusPen
             finally
             {
                 try { SetTool(Tool.Mouse); SetBoard(Board.None); ClearNow(); if (TimerVisible) lesTimer.Hide(); } catch { }
-                try { AdBarReset(); } catch { }
+                try { AdCloseUpEnd(); AdBarReset(); } catch { }
             }
         }
 
@@ -347,16 +347,78 @@ namespace NexusPen
         void AdClear() { AdButton("wis", ClearAll); AdWait(350); }
 
         // ---------- de filmpjes
+        // ---------- van dichtbij: een grote werkbalk met weinig knoppen, en een muis die je goed ziet
+        Point adBarWas; string adLayoutWas;
+        void AdCloseUp(string layout, float size)
+        {
+            adBarWas = toolbar.Location; adLayoutWas = Cfg.BarLayout;
+            Cfg.BarLayout = layout; ApplySettings();
+            W.ScaleForTest = size / Cfg.BarZoom;
+            toolbar.FitBarToScreen(); AdWait(100);
+            Rectangle sb = Screen.PrimaryScreen.Bounds;
+            toolbar.Location = new Point(sb.X + (sb.Width - toolbar.Width) / 2, sb.Y + 30);
+            toolbar.Refresh2(); AdWait(150);
+            Console.WriteLine("Reclame dichtbij: balk " + toolbar.Bounds + ", schaal " + toolbar.S);
+            using (Bitmap b = AdArrow(4.2f))
+            {
+                ScreenRecorder.ArrowSize = b.Width; ScreenRecorder.ArrowTip = 8;
+                ScreenRecorder.ArrowArea = toolbar.Bounds;
+                ScreenRecorder.ArrowForTest = ToolCursor.Make(b);
+            }
+        }
+        // de cursor die NexusPen zelf laat zien bij dit gereedschap
+        void AdToolCursor(Bitmap b)
+        {
+            using (b) { ScreenRecorder.ToolSize = b.Width; ScreenRecorder.ToolForTest = ToolCursor.Make(b); }
+        }
+        void AdCloseUpEnd()
+        {
+            if (ScreenRecorder.ArrowForTest == IntPtr.Zero) return;
+            ScreenRecorder.ArrowForTest = IntPtr.Zero; ScreenRecorder.ToolForTest = IntPtr.Zero;
+            W.ScaleForTest = 0; Cfg.BarLayout = adLayoutWas; ApplySettings();
+            toolbar.FitBarToScreen(); toolbar.Location = adBarWas; AdWait(200);
+        }
+        // de pijl van Windows, groot
+        static Bitmap AdArrow(float k)
+        {
+            Bitmap b = new Bitmap(96, 96, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(b))
+            using (GraphicsPath p = new GraphicsPath())
+            using (Pen line = new Pen(Color.Black, 1.3f * k))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                line.LineJoin = LineJoin.Round;
+                float[] v = { 0, 0, 0, 16.6f, 3.9f, 13f, 6.6f, 19.2f, 9.2f, 18.1f, 6.6f, 12f, 11.9f, 11.9f };
+                PointF[] q = new PointF[7];
+                for (int i = 0; i < 7; i++) q[i] = new PointF(8 + v[i * 2] * k, 8 + v[i * 2 + 1] * k);
+                p.AddPolygon(q);
+                g.FillPath(Brushes.White, p); g.DrawPath(line, p);
+            }
+            return b;
+        }
+
+        void AdPenPrep()
+        {
+            SetColor(2); SetTool(Tool.Pen); SetWidth(13); SetTool(Tool.Mouse);
+            AdCloseUp("muis|pen,markeer|vormen,tekst,gum|kleur|undo", 2.6f);
+            System.Windows.Forms.Cursor.Position = AdScreen(AdPt(1180, 470));
+        }
+
         void AdPen()
         {
-            SetColor(2);   // rood
-            AdButton("pen", delegate { SetTool(Tool.Pen); });
-            SetWidth(5 * AdScale);
-            AdDraw(AdEllipse(681, 485, 122, 60), 950);
-            AdDraw(AdCurve(new PointF(720, 552), new PointF(780, 760), new PointF(1150, 760), 40), 650);
-            AdDraw(new List<PointF> { AdPt(1118, 730), AdPt(1152, 760), AdPt(1112, 786) }, 220);
-            AdWait(1100);
-            AdClear();
+            Point knop = toolbar.ButtonCenterForTest("pen");
+            AdWait(250);
+            AdGlide(new PointF(knop.X - vs.X, knop.Y - vs.Y), 800);
+            AdWait(200);
+            toolbar.OpenForTest("pen");
+            AdToolCursor(ToolCursor.Circle(PenWidth, CurrentColor));
+            AdWait(450);
+            List<PointF> lus = AdLoop(916, 389, 200, 82);
+            AdGlide(lus[0], 550);
+            AdDraw(lus, 1000);
+            AdDraw(AdCurve(new PointF(985, 490), new PointF(1040, 720), new PointF(1395, 735), 40), 750);
+            AdDraw(AdPath(1346, 686, 1396, 735, 1344, 780), 300);
+            AdWait(1500);
         }
 
         void AdMarker()

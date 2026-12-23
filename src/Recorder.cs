@@ -438,10 +438,24 @@ namespace NexusPen
         }
 
         // de muis in het beeld (Windows kopieert hem niet mee)
+        // Alleen voor de filmpjes van de website: GitHub heeft geen muis, dus daar tekenen we hem zelf.
+        // Boven de balk de pijl, daarbuiten de cursor van het gereedschap (zoals in het echt).
+        public static IntPtr ArrowForTest, ToolForTest;
+        public static int ArrowSize, ToolSize, ArrowTip;
+        public static Rectangle ArrowArea;
+
         void DrawCursor(IntPtr dc, bool scale)
         {
             try
             {
+                if (ArrowForTest != IntPtr.Zero)
+                {
+                    Point p = System.Windows.Forms.Cursor.Position; Rectangle on = CurrentRect;
+                    bool tool = ToolForTest != IntPtr.Zero && !ArrowArea.Contains(p);
+                    int off = tool ? ToolSize / 2 : ArrowTip, size = tool ? ToolSize : ArrowSize;
+                    W.DrawIconEx(dc, p.X - on.X - off, p.Y - on.Y - off, tool ? ToolForTest : ArrowForTest, size, size, 0, IntPtr.Zero, 3);
+                    return;
+                }
                 W.CURSORINFO ci = new W.CURSORINFO(); ci.cbSize = Marshal.SizeOf(typeof(W.CURSORINFO));
                 if (!W.GetCursorInfo(ref ci) || (ci.flags & 1) == 0 || ci.hCursor == IntPtr.Zero) return;
                 W.ICONINFO ii;
