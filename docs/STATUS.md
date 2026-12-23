@@ -59,7 +59,13 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
 - [x] 21-12-2026: verwerkersovereenkomst Lovable geregeld via Business; database in Europa (Ierland)
 - [x] 21-12-2026: Store-beelden (8), icoon en MSIX-iconen klaar in OneDrive NexusPen
 - [ ] Partner Center: Company-account Nexus of Language ingediend op 21-12-2026, in controle bij Microsoft
-- [ ] Na goedkeuring: uitgeversnaam verbeteren (typfout "Nexus of Languge"), naam NexusPen reserveren, add-on `nexuspen_pro` aanmaken (duurzaam, €24,99, introductieprijs €19,99)
+- [ ] Na goedkeuring: uitgeversnaam verbeteren (typfout "Nexus of Languge"), naam NexusPen reserveren, de add-ons voor Pro aanmaken. Prijzen, keuze van Rida op 23-12-2026 (in plaats van alleen eenmalig €24,99):
+  - `nexuspen_jaar`: abonnement, periode 1 jaar, €19,99
+  - `nexuspen_maand`: abonnement, periode 1 maand, €2,50 (of €2,49 als de Store geen €2,50 kent)
+  - `nexuspen_pro`: duurzaam, eenmalig, voor altijd, €49,99
+  - Let op: van een abonnement kun je de prijs na het publiceren niet meer verhogen (verlagen wel) en de periode niet meer veranderen. Kortingsacties en promotiecodes werken er niet voor. Geen proefperiode van de Store kiezen: NexusPen heeft zelf de proef van 14 dagen, zonder betaalgegevens
+  - [ ] Claude Code: Pro-kaartje met drie keuzes en het bijhouden van abonnementen (nog niet gebouwd, wacht op akkoord van Rida)
+  - [ ] Claude in de chat: voorwaarden, website en Store-tekst aanpassen (abonnement, verlengen, opzeggen, geen geld terug voor de rest van de periode)
 - [ ] Na de lancering: weggeefcodes liever in Partner Center maken (promotiecodes: per persoon een keer te gebruiken, tot 1600 per half jaar, ook voor de add-on)
 - [ ] Pakketidentiteit (Identity Name, Publisher CN) uit Partner Center hier invullen (de Store ID van de add-on is niet meer nodig)
 - [ ] Verzekering voor softwareontwikkeling bij Insify (concept-mail staat klaar in Gmail)
