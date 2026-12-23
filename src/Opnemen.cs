@@ -377,6 +377,7 @@ namespace NexusPen
     // Zodat je ziet wat er in beeld is. Muis gaat er dwars doorheen, en het komt zelf nooit in de opname.
     class RecordFrame : Form
     {
+        public static int ThickForTest = 1;   // alleen voor de beelden van de website: een dikkere rand
         Rectangle area;
         // het venster is verschoven: de rode rand gaat mee
         public void MoveTo(Rectangle r)
@@ -418,9 +419,9 @@ namespace NexusPen
                 using (Graphics g = Graphics.FromImage(bmp))
                 {
                     g.Clear(Color.Transparent);
-                    using (Pen p = new Pen(Color.FromArgb(200, c), 2)) g.DrawRectangle(p, 1, 1, w - 3, h - 3);
-                    int k = Math.Min(28, Math.Min(w, h) / 4);
-                    using (Pen p = new Pen(c, 4))
+                    using (Pen p = new Pen(Color.FromArgb(200, c), 2 * ThickForTest)) g.DrawRectangle(p, 1, 1, w - 3, h - 3);
+                    int k = Math.Min(28 * ThickForTest, Math.Min(w, h) / 4);
+                    using (Pen p = new Pen(c, 4 * ThickForTest))
                     {
                         g.DrawLines(p, new Point[] { new Point(2, k), new Point(2, 2), new Point(k, 2) });
                         g.DrawLines(p, new Point[] { new Point(w - k, 2), new Point(w - 3, 2), new Point(w - 3, k) });

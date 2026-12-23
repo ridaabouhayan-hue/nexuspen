@@ -114,6 +114,8 @@ namespace NexusPen
             AdClip("10-hide", "1-chart", AdHidePrep, AdHide);
             try { AdStills(); } catch (Exception ex) { Console.Error.WriteLine("Reclame beelden: " + ex); }
             try { AdScenes(); } catch (Exception ex) { Console.Error.WriteLine("Reclame scenes: " + ex); }
+            try { AdSharp(); } catch (Exception ex) { Console.Error.WriteLine("Reclame scherp: " + ex); }
+            finally { W.ScaleForTest = 0; RecordFrame.ThickForTest = 1; if (toolbar != null && !toolbar.Visible) toolbar.Show(); }
         }
 
         // een filmpje: dia klaarzetten, opnemen, de handeling, stoppen, en alles weer leeg
@@ -662,25 +664,6 @@ namespace NexusPen
         void AdScenes()
         {
             AdBarReset();
-            // vormen (gratis): een vak, een pijl en een cirkel op het lege stuk van een dia
-            SetTool(Tool.Mouse); SetBoard(Board.None); ClearNow();
-            AdSlide("2-article");
-            SetColor(1); SetTool(Tool.Rect); SetWidth(9 * AdScale);
-            AdDraw(AdLine(330, 820, 590, 990, 0), 250);
-            SetColor(2); SetTool(Tool.Arrow); SetWidth(9 * AdScale);
-            AdDraw(AdLine(625, 905, 795, 905, 0), 250);
-            SetColor(5); SetTool(Tool.Ellipse); SetWidth(9 * AdScale);
-            AdDraw(AdLine(830, 820, 1090, 990, 0), 250);
-            AdScene("scene-shapes");
-
-            // verpixelen: het kaartnummer onleesbaar maken (een verzonnen gast en nummer)
-            SetTool(Tool.Mouse); ClearNow();
-            AdSlide("5-booking");
-            Cfg.PixelStyle = 0; SetTool(Tool.Pixel);
-            AdDraw(AdLine(205, 590, 790, 654, 0), 400);
-            AdWait(300);
-            AdScene("scene-pixelate");
-
             // het groene bord met ruitjes: een balk op twee steunpunten (12 kN in het midden, dus 6 kN per kant)
             SetTool(Tool.Mouse); ClearNow();
             Cfg.BoardBg = 2; Cfg.BoardZoom = 1.5f; Cfg.TextSize = 56;
@@ -713,9 +696,99 @@ namespace NexusPen
             toolbar.ShowRecordingForTest = true; AdStill("side-record", 0, true, side, 0, 0, 3f); toolbar.ShowRecordingForTest = false;
             // de grote balk bovenaan: met alle knoppen die eronder worden uitgelegd
             SetTool(Tool.Pen);
-            AdStill("still-bar-hero", 0, false, "muis|pen,markeer,laser|vormen,tekst,gum,kleur|focus,loep,pixel|bord,timer,opnemen|undo|instellingen", 0, 0, 3f);
+            AdStill("still-bar-hero", 0, false, "muis|pen,markeer,laser|vormen,tekst,gum,kleur|focus,loep,pixel|bord,timer,opnemen|undo|instellingen", 0, 0, 4f);
             SetTool(Tool.Mouse);
             Cfg.BarLayout = ""; Cfg.Vertical = false; ApplySettings();
+        }
+
+        // ---------- de voorbeelden van het eerste scherm, groot getekend: op de website worden ze kleiner, dus haarscherp
+        void AdSharp()
+        {
+            AdBarReset();
+            toolbar.Hide();
+            // de pen, op de computer (hele grafiek) en op de telefoon (dichtbij)
+            AdSharpSlide("g-chart");
+            SetColor(2); SetTool(Tool.Pen); SetWidth(10);
+            AdDraw(AdLoop(916, 281, 196, 90), 500);
+            AdDraw(AdCurve(new PointF(985, 380), new PointF(1040, 640), new PointF(1395, 655), 40), 350);
+            AdDraw(AdPath(1348, 608, 1396, 655, 1346, 698), 200);
+            AdScene("hi-pen");
+            AdSharpSlide("g-growth");
+            SetTool(Tool.Pen); SetWidth(22);
+            AdDraw(AdLoop(642, 565, 500, 195), 500);
+            AdDraw(AdCurve(new PointF(1700, 290), new PointF(1590, 565), new PointF(1205, 565), 36), 350);
+            AdDraw(AdPath(1290, 490, 1203, 565, 1294, 640), 200);
+            AdScene("hi-pen-close");
+            // de markeerstift: een hele zin
+            AdSharpSlide("g-sentence");
+            SetColor(4); SetTool(Tool.Marker); SetWidth(50);
+            AdDraw(AdLine(165, 668, 1615, 668, 0), 500);
+            AdScene("hi-highlighter");
+            // verpixelen: het kaartnummer (een verzonnen gast en nummer)
+            AdSharpSlide("g-booking");
+            Cfg.PixelStyle = 0; SetTool(Tool.Pixel);
+            AdDraw(AdLine(150, 660, 1610, 822, 0), 400);
+            AdScene("hi-pixelate");
+            // het spotlicht op een zin
+            AdSharpSlide("g-reading");
+            Cfg.FocusShape = 1; Cfg.FocusRadius = 500; SetTool(Tool.Focus);
+            PointF mid = AdPt(960, 540);
+            System.Windows.Forms.Cursor.Position = AdScreen(mid); SimMove(Mouse(MouseButtons.None, mid)); AdWait(900);
+            AdShot("hi-spotlight");
+            SetTool(Tool.Mouse); Cfg.FocusShape = 0; Cfg.FocusRadius = 160;
+            // het vergrootglas op kleine letters: een foto, en ook een kort filmpje (voor als Windows het glas niet op de foto zet)
+            AdSharpSlide("g-smallprint");
+            W.ScaleForTest = 2.8f; Cfg.LoupeZoom = 2.5f;
+            System.Windows.Forms.Cursor.Position = AdScreen(mid);
+            SetTool(Tool.Loupe); AdWait(900);
+            AdShot("hi-magnifier");
+            AdRecStart(); AdWait(700); AdRecStop("hi-magnifier-clip");
+            SetTool(Tool.Mouse); W.ScaleForTest = 0;
+            // opnemen: het rode kader en de opnamebalk, met een echte opname erachter
+            AdSharpSlide("g-lesson");
+            string tmp = Path.Combine(Path.GetTempPath(), "nexuspen-reclame-balk.mp4");
+            ScreenRecorder rec = new ScreenRecorder(Screen.PrimaryScreen.Bounds, tmp, 720, -1, 30);
+            RecordFrame.ThickForTest = 6;
+            rec.Start();
+            ShowRecordFrame(Screen.PrimaryScreen.Bounds);
+            RecordPill pill = new RecordPill(this, rec);
+            pill.S = 6; pill.Rebuild();
+            pill.Location = new Point(Screen.PrimaryScreen.Bounds.X + (Screen.PrimaryScreen.Bounds.Width - pill.Width) / 2, Screen.PrimaryScreen.Bounds.Y + 690);
+            pill.Owner = this; pill.Show();
+            System.Windows.Forms.Cursor.Position = AdScreen(AdPt(1880, 1040));
+            AdWait(7300);
+            while (DateTime.Now.Millisecond > 150) AdWait(10);   // het rode stipje knippert: wachten tot het aan is
+            pill.Invalidate(); AdWait(120);
+            AdShot("hi-record");
+            pill.Close(); CloseRecordFrame(); rec.Stop();
+            try { File.Delete(tmp); } catch { }
+            ClearNow();
+            // de timer en de losse knoppen, groot
+            Cfg.TimerZoom = 4f;
+            if (!TimerVisible) ToggleTimer();
+            lesTimer.StartForMarketing(5 * 60); AdWait(1300);
+            using (Bitmap b = lesTimer.RenderBitmap()) { b.Save(Path.Combine(adOut, "hi-timer.png"), ImageFormat.Png); Console.WriteLine("Reclame timer groot: " + b.Size); }
+            lesTimer.StopForMarketing(); lesTimer.Hide(); Cfg.TimerZoom = 1f;
+            SetTool(Tool.Mouse);
+            AdStill("hi-buttons", 0, false, "pen,markeer,opnemen,pixel,bord,loep,focus,timer", 0, 0, 6f);
+            SetTool(Tool.Pen);
+            AdStill("hi-buttons-pen", 0, false, "pen,markeer,opnemen,pixel,bord,loep,focus,timer", 0, 0, 6f);
+            SetTool(Tool.Mouse); Cfg.BarLayout = ""; ApplySettings();
+        }
+        void AdSharpSlide(string name) { SetTool(Tool.Mouse); SetBoard(Board.None); ClearNow(); AdSlide(name); }
+        List<PointF> AdPath(float x1, float y1, float x2, float y2, float x3, float y3) { return new List<PointF> { AdPt(x1, y1), AdPt((x1 + x2) / 2, (y1 + y2) / 2), AdPt(x2, y2), AdPt((x2 + x3) / 2, (y2 + y3) / 2), AdPt(x3, y3) }; }
+        // een vlotte cirkel met de hand: iets schuin en aan het eind net over het begin heen
+        List<PointF> AdLoop(float cx, float cy, float rx, float ry)
+        {
+            List<PointF> l = new List<PointF>();
+            int n = Math.Max(48, (int)((rx + ry) * 3.4f / 18));
+            for (int i = 0; i <= n; i++)
+            {
+                double u = i / (double)n, t = -2.2 + u * (Math.PI * 2 + 0.45), k = 0.97 + 0.07 * u;
+                double x = rx * k * Math.Cos(t), y = ry * k * Math.Sin(t);
+                l.Add(AdPt((float)(cx + x), (float)(cy + y - x * 0.03)));
+            }
+            return l;
         }
 
         // tekenen op de lijnen van het ruitjesbord (een vakje is 48 pixels bij BoardZoom 1,5)
