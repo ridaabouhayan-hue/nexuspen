@@ -649,6 +649,10 @@ namespace NexusPen
                                     StorePackage.ForTest = true;
                                     settingsForm.ShowPage("Bijwerken"); settingsForm.Refresh(); snap(settingsForm, "14-store-bijwerken");
                                     StorePackage.ForTest = false;
+                                    // GitHub op privé: downloaden in de browser (de zelftest keurt afgekapte tekst af, in elke taal)
+                                    Updates.PageOnly = true;
+                                    foreach (string code in new[] { "ru", "ar", "fr", "nl" }) { L.Set(code); settingsForm.Rebuild(); settingsForm.ShowPage("Bijwerken"); settingsForm.Refresh(); snap(settingsForm, "14-bijwerken-prive-" + code); }
+                                    Updates.PageOnly = false;
                                     // Gebruik: uit (een schone installatie) en aan
                                     bool keepUse = Cfg.Usage;
                                     Console.WriteLine("Gebruik bij een schone start: " + (Cfg.Usage ? "aan" : "uit") + ", bewaard " + Usage.HasData + ", pakket " + StorePackage.Active);

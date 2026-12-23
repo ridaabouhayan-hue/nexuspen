@@ -13,6 +13,23 @@ namespace NexusPen
     {
         public static readonly string Api = "https://api.github.com/repos/ridaabouhayan-hue/nexuspen/releases/" + (App.Test ? "tags/test" : "latest");
         public static readonly string Page = "https://github.com/ridaabouhayan-hue/nexuspen/releases/" + (App.Test ? "tag/test" : "latest");
+        // Staat NexusPen op GitHub op privé, dan ziet dit programma daar niets (er zit met opzet geen sleutel in). In de browser
+        // kan het wel: eerst inloggen, en dan stuurt GitHub door naar de downloadpagina.
+        public static readonly string LoginPage = "https://github.com/login?return_to=" + Uri.EscapeDataString(new Uri(Page).AbsolutePath);
+        public static volatile bool PageOnly;   // GitHub zegt "niet gevonden": alleen nog via de browser
+
+        public static void OpenPage()
+        {
+            try { System.Diagnostics.Process.Start(LoginPage); } catch (Exception ex) { Log.Error("Downloadpagina openen", ex); }
+        }
+
+        // Alleen "niet gevonden" telt; geen internet of een storing is iets anders
+        public static bool IsHidden(WebException ex)
+        {
+            HttpWebResponse r = ex == null ? null : ex.Response as HttpWebResponse;
+            return r != null && r.StatusCode == HttpStatusCode.NotFound;
+        }
+
         const string DownloadPrefix = "https://github.com/ridaabouhayan-hue/nexuspen/releases/download/";
 
         static readonly string TempName = App.Test ? "NexusPenTest-bijwerken" : "NexusPen-bijwerken";
@@ -49,12 +66,13 @@ namespace NexusPen
                         int n = r.ReadBlock(buf, 0, buf.Length);  // nooit meer dan 64 kB lezen
                         body = new string(buf, 0, n);
                     }
+                    PageOnly = false;
                     Info info = Parse(body);
                     if (info == null) { if (failed != null) failed(); }   // een raar antwoord: dan weten we het niet
                     else if (IsNewer(info.Version, App.Version)) found(info);
                     else if (nothing != null) nothing();
                 }
-                catch (WebException) { if (failed != null) failed(); }      // geen internet: bij de automatische check niets melden
+                catch (WebException ex) { if (IsHidden(ex)) PageOnly = true; if (failed != null) failed(); }      // geen internet: bij de automatische check niets melden
                 catch (Exception ex) { Log.Error("Zoeken naar een nieuwe versie", ex); if (failed != null) failed(); }
             });
             th.IsBackground = true;

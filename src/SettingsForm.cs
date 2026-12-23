@@ -2059,6 +2059,7 @@ namespace NexusPen
                 if (IsDisposed) return;
                 updState = r == 1 ? 0 : r == 0 ? 2 : 3;
                 updCheckedAt = DateTime.Now;
+                if (r < 0 && Updates.PageOnly) { updState = 0; Updates.OpenPage(); }
                 BuildItems(); Invalidate();
             });
         }
@@ -2069,17 +2070,19 @@ namespace NexusPen
             float y = Heading(contentTop, L.T("Bijwerken"), null);
             bool store = StorePackage.Active;   // uit de Microsoft Store: die zorgt voor nieuwe versies
             Updates.Info pu = store ? null : ov.PendingUpdate;
+            bool page = !store && pu == null && updState != 1 && Updates.PageOnly;   // GitHub op privé: downloaden in de browser
             float cardH = 96 * S;
             RectangleF card = new RectangleF(contentX, y, contentW, cardH);
             string title, sub, icon; bool good = false, warn = false;
             if (store) { title = App.Full; sub = L.T("Nieuwe versies komen vanzelf via de Microsoft Store."); icon = "vink"; good = true; }
             else if (pu != null) { title = L.F("Versie {0} staat klaar", pu.Version); sub = L.T("Je tekening en instellingen blijven staan. NexusPen start daarna vanzelf weer."); icon = "download"; }
+            else if (page) { title = App.Full; sub = L.T("Log in bij GitHub om de nieuwste versie te zien."); icon = "download"; }
             else if (updState == 1) { title = L.T("Even kijken..."); sub = L.T("NexusPen vraagt GitHub of er een nieuwe versie is."); icon = "terugzetten"; }
             else if (updState == 2) { title = L.T("Je hebt de nieuwste versie"); sub = L.F("NexusPen {0}, gekeken om {1}", App.Version, updCheckedAt.ToString("HH:mm")); icon = "vink"; good = true; }
             else if (updState == 3) { title = L.T("Kijken lukte niet"); sub = L.T("Geen internet? Probeer het straks nog eens."); icon = "info"; warn = true; }
             else { title = App.Full; sub = L.T("Kijk of er een nieuwe versie is."); icon = "info"; }
             bool busy = ov.Updating;
-            string bl = store ? L.T("Store openen") : busy ? L.T("Bezig...") : pu != null ? L.T("Nu bijwerken") : L.T("Nu kijken");
+            string bl = store ? L.T("Store openen") : busy ? L.T("Bezig...") : pu != null ? L.T("Nu bijwerken") : page ? L.T("Downloadpagina openen") : L.T("Nu kijken");
             float bw = Measure(bl, 13, true) + 50 * S;
             float bwCard = bw;
             Later(delegate(Graphics g)
@@ -2102,14 +2105,16 @@ namespace NexusPen
                 if (store) { StorePackage.OpenUpdates(); return; }
                 if (ov.Updating) return;
                 if (ov.PendingUpdate != null) { ov.InstallUpdate(); BuildItems(); Invalidate(); }
-                else if (updState != 1) CheckNow();
+                else if (updState == 1) return;
+                else if (Updates.PageOnly) Updates.OpenPage();
+                else CheckNow();
             }, delegate(Graphics g, Item it, bool h)
             {
                 Theme t = T;
                 bool primary = pu != null;
                 RoundFill(g, it.R, primary ? t.Accent : h ? Raised : Field, 9);
                 if (primary && h) RoundFill(g, it.R, Color.FromArgb(30, 255, 255, 255), 9);
-                Icons.Draw(g, primary ? "download" : store ? "mapopen" : "terugzetten", new RectangleF(it.R.X + 12 * S, it.R.Y, 18 * S, it.R.Height), 16 * S, primary ? t.OnAccent : t.Icon, 2f);
+                Icons.Draw(g, primary ? "download" : store ? "mapopen" : page ? "download" : "terugzetten", new RectangleF(it.R.X + 12 * S, it.R.Y, 18 * S, it.R.Height), 16 * S, primary ? t.OnAccent : t.Icon, 2f);
                 Txt(g, bl, new RectangleF(it.R.X + 36 * S, it.R.Y, it.R.Width - 44 * S, it.R.Height), primary ? t.OnAccent : t.Text, 13, true, StringAlignment.Near, false);
             });
             y += cardH + 16 * S;

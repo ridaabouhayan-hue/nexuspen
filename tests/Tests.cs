@@ -487,6 +487,8 @@ static class Tests {
       var ut = Updates.Parse(gt, true); var ux = Updates.Parse(gh, true);
       Check(ut != null && ut.Version == "1.22.0.57" && ut.SetupUrl != null && ut.Sha256 == new string('b', 64) && ut.PageUrl.EndsWith("/tag/test") && Updates.Parse(gt, false) == null && (ux == null || ux.SetupUrl == null), "Testversie: eigen nieuwe versies");
       Check(Updates.IsNewer("1.22.0.58", "1.22.0.57") && Updates.IsNewer("1.23.0.60", "1.22.0.99") && !Updates.IsNewer("1.22.0.57", "1.22.0.57"), "Testversie: nummers vergelijken");
+      Check(Updates.LoginPage == "https://github.com/login?return_to=%2Fridaabouhayan-hue%2Fnexuspen%2Freleases%2Flatest", "Op privé: inloggen en dan naar de downloadpagina");
+      Check(!Updates.IsHidden(null) && !Updates.IsHidden(new System.Net.WebException("geen internet", System.Net.WebExceptionStatus.NameResolutionFailure)), "Geen internet is iets anders dan privé");
       Check(!App.Test && App.Full == "NexusPen " + Program.Version && App.Folder.EndsWith("NexusPen"), "De gewone versie heet gewoon NexusPen");
       Check(Updates.IsNewer("1.3.2", "1.3.1") && !Updates.IsNewer("1.3.1", "1.3.1") && !Updates.IsNewer("1.2.9", "1.3.0"), "Versienummers vergelijken");
     }
