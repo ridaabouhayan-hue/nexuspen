@@ -130,7 +130,7 @@ namespace NexusPen
                 AdWait(600);
                 AdRecStart();
                 act();
-                AdRecStop(name);
+                if (adRec != null || !ScreenRecorder.Available) AdRecStop(name);
             }
             catch (Exception ex) { Console.Error.WriteLine("Reclame " + name + ": " + ex); try { if (adRec != null) AdRecStop(name); } catch { } }
             finally
@@ -537,12 +537,27 @@ namespace NexusPen
             toolbar.OpenForTest("loep");
             AdNoCursor();   // bij het vergrootglas laat NexusPen geen muis zien
             W.ScaleForTest = was;
-            AdWait(150);
-            AdGlide(AdPt(475, 610), 800);
-            AdWait(500);
-            AdGlide(AdPt(1310, 610), 3400);
-            AdWait(1200);
+            AdWait(300);
+            AdRecStop("06-magnifier");
+            // De opnamecomputer op GitHub haalt met het glas maar 3 beelden per seconde. Daarom elke stap een echte
+            // foto (mag-000.png en verder); docs/marketing/vergrootglas-afwerken.sh speelt ze op normale snelheid af.
+            adStep = 0;
+            AdShotGlide(AdPt(475, 610), 24);
+            AdShotGlide(AdPt(1310, 610), 66);
             SetTool(Tool.Mouse); Loupe.Border = 3;
+        }
+
+        int adStep;
+        void AdShotGlide(PointF to, int n)
+        {
+            Point a = System.Windows.Forms.Cursor.Position; Point b = AdScreen(to);
+            for (int i = 1; i <= n; i++)
+            {
+                double t = Ease(i / (double)n);
+                System.Windows.Forms.Cursor.Position = new Point((int)Math.Round(a.X + (b.X - a.X) * t), (int)Math.Round(a.Y + (b.Y - a.Y) * t));
+                AdWait(120);
+                AdShot("mag-" + (adStep++).ToString("000"));
+            }
         }
 
         void AdBoardPrep() { Cfg.BoardBg = 2; Cfg.BoardZoom = 2.6f; Cfg.TextSize = 92; SetColor(1); AdPrep("muis|pen,markeer|bord,vormen,tekst|kleur|undo"); }
