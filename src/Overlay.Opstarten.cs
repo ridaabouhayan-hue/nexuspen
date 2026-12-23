@@ -71,7 +71,7 @@ namespace NexusPen
             L.Changed += delegate { SetupTrayMenu(); if (toolbar != null) toolbar.Restyle(); };
             Rebuild();
             RenderFrame();
-            Usage.Log("start", Program.Version, Screen.AllScreens.Length + " scherm(en)");
+            Usage.Log("start", App.Version, Screen.AllScreens.Length + " scherm(en)");
             // Even later, als alles staat: vensters klaarzetten en een keer onzichtbaar tekenen,
             // dan hapert de eerste echte klik en de eerste lijn niet
             System.Windows.Forms.Timer warm = new System.Windows.Forms.Timer();
@@ -81,13 +81,13 @@ namespace NexusPen
             if (!Program.SelfTest) StartPro();
             if (StartCollapsed) CollapseAll();
             if (updateFailed)
-                tray.ShowBalloonTip(5000, "NexusPen", L.T("Bijwerken is niet gelukt. Je werkt nog met de vorige versie. Probeer het later nog eens."), ToolTipIcon.Warning);
+                tray.ShowBalloonTip(5000, App.Name, L.T("Bijwerken is niet gelukt. Je werkt nog met de vorige versie. Probeer het later nog eens."), ToolTipIcon.Warning);
             else if (justUpdated)
-                tray.ShowBalloonTip(4000, "NexusPen", L.F("NexusPen is bijgewerkt naar {0}. Je tekening staat er nog.", Program.Version), ToolTipIcon.Info);
+                tray.ShowBalloonTip(4000, App.Name, L.F("NexusPen is bijgewerkt naar {0}. Je tekening staat er nog.", App.Version), ToolTipIcon.Info);
             else if (restoredAfterCrash)
-                tray.ShowBalloonTip(4000, "NexusPen", L.T("Je tekening van de vorige keer is teruggezet, want NexusPen was onverwacht gestopt. Alles wissen kan met de prullenbak."), ToolTipIcon.Info);
+                tray.ShowBalloonTip(4000, App.Name, L.T("Je tekening van de vorige keer is teruggezet, want NexusPen was onverwacht gestopt. Alles wissen kan met de prullenbak."), ToolTipIcon.Info);
             else if (restoredSaved)
-                tray.ShowBalloonTip(4000, "NexusPen", L.T("Je opgeslagen tekening staat er weer. Liever leeg beginnen? Klik op de prullenbak en daarna op Opslaan."), ToolTipIcon.Info);
+                tray.ShowBalloonTip(4000, App.Name, L.T("Je opgeslagen tekening staat er weer. Liever leeg beginnen? Klik op de prullenbak en daarna op Opslaan."), ToolTipIcon.Info);
 
             if (Cfg.UpdateCheck && !Program.SelfTest && !StorePackage.Active)   // uit de Microsoft Store: die werkt zelf bij
                 Updates.CheckLater(20000, delegate(Updates.Info info)
@@ -106,10 +106,10 @@ namespace NexusPen
             PendingUpdate = info;
             SetupTrayMenu();
             RefreshSettingsWindow();
-            if (!fromSettings)
+            if (!fromSettings && !Viewing.On)
             {
                 updateUrl = info.PageUrl; updateShownAt = DateTime.Now; balloonIsUpdate = true;
-                tray.ShowBalloonTip(8000, "NexusPen", L.F("Er is een nieuwe versie: {0}. Klik hier om bij te werken.", info.Version), ToolTipIcon.Info);
+                tray.ShowBalloonTip(8000, App.Name, L.F("Er is een nieuwe versie: {0}. Klik hier om bij te werken.", info.Version), ToolTipIcon.Info);
             }
         }
 
@@ -132,7 +132,7 @@ namespace NexusPen
         public void InstallUpdate()
         {
             Updates.Info info = PendingUpdate;
-            if (info == null || updating) return;
+            if (info == null || updating || Viewing.On) return;
             if (info.SetupUrl == null || info.Sha256 == null)
             {
                 // geen controlecode bij deze versie: dan niet zelf installeren, alleen de pagina openen
@@ -140,7 +140,7 @@ namespace NexusPen
                 return;
             }
             updating = true;   // meteen: dan kan er niet een tweede vraag of download bij komen
-            if (MessageBox.Show(this, L.F("NexusPen bijwerken naar {0}? NexusPen sluit even en start daarna vanzelf weer. Je tekening blijft staan.", info.Version), "NexusPen",
+            if (MessageBox.Show(this, L.F("NexusPen bijwerken naar {0}? NexusPen sluit even en start daarna vanzelf weer. Je tekening blijft staan.", info.Version), App.Name,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { updating = false; return; }
             if (toolbar != null) toolbar.ShowToast(L.T("De nieuwe versie wordt opgehaald..."), "", null, "download");
             Usage.Log("bijwerken", info.Version, "");
@@ -153,7 +153,7 @@ namespace NexusPen
                         updating = false;
                         if (file == null)
                         {
-                            tray.ShowBalloonTip(6000, "NexusPen", L.T("Bijwerken lukte niet. Probeer het later nog eens, of download hem zelf van de downloadpagina."), ToolTipIcon.Warning);
+                            tray.ShowBalloonTip(6000, App.Name, L.T("Bijwerken lukte niet. Probeer het later nog eens, of download hem zelf van de downloadpagina."), ToolTipIcon.Warning);
                             return;
                         }
                         try
@@ -170,7 +170,7 @@ namespace NexusPen
                         {
                             Log.Error("Installer starten", ex);
                             try { File.Delete(Updates.FlagPath); } catch { }
-                            tray.ShowBalloonTip(6000, "NexusPen", L.T("Bijwerken lukte niet. Probeer het later nog eens, of download hem zelf van de downloadpagina."), ToolTipIcon.Warning);
+                            tray.ShowBalloonTip(6000, App.Name, L.T("Bijwerken lukte niet. Probeer het later nog eens, of download hem zelf van de downloadpagina."), ToolTipIcon.Warning);
                         }
                     });
                 }

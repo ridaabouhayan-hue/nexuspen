@@ -21,7 +21,10 @@ namespace NexusPen
         static readonly bool packaged = Look();
 
         public static bool HasName { get { int len = 0; try { return GetCurrentPackageFullName(ref len, IntPtr.Zero) == 122; } catch { return false; } } }
-        public static bool Active { get { return packaged || ForTest; } }
+        // Doen we alles zoals in de Store? Ook als je in je eigen versie kijkt als een klant (zie Viewing).
+        public static bool Active { get { return Managed || Viewing.On; } }
+        // Echt uit de Store
+        public static bool Managed { get { return packaged || ForTest; } }
 
         static bool Look()
         {

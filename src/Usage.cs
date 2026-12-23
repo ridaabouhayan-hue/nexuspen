@@ -46,7 +46,7 @@ namespace NexusPen
         // Eén gebeurtenis: soort, wat, en hoe (balk, sneltoets, rechtsklik, menu)
         public static void Log(string kind, string what, string via)
         {
-            if (cfg == null || !cfg.Usage) return;
+            if (cfg == null || !cfg.Usage || Viewing.On) return;   // kijken als een klant telt niet mee
             if ((cfg.UsageCats & CategoryOf(kind)) == 0) return;
             string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "\t" + kind + "\t" + Clean(what) + "\t" + Clean(via);
             lock (gate) buffer.Add(line);
@@ -89,6 +89,7 @@ namespace NexusPen
 
         public static void Clear()
         {
+            if (Viewing.On) return;   // de schakelaar van de klant uitproberen: jouw gegevens blijven staan
             lastSummary = null;   // het overzicht meteen leeg
             lock (gate) buffer.Clear();
             try { if (Directory.Exists(Dir)) foreach (string f in Directory.GetFiles(Dir, "*.log")) File.Delete(f); }
@@ -188,7 +189,7 @@ namespace NexusPen
             string desk = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             string file = Path.Combine(desk, "NexusPen-gebruik-" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".txt");
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("NexusPen " + Program.Version + ", gebruiksgegevens. Alleen klikken, gereedschap, tijden en instellingen. Geen inhoud van het scherm.");
+            sb.AppendLine(App.Full + ", gebruiksgegevens. Alleen klikken, gereedschap, tijden en instellingen. Geen inhoud van het scherm.");
             Summary s = Make(30);
             sb.AppendLine("Laatste 30 dagen: " + s.Lessons + " keer gestart, " + Math.Round(s.DrawMinutes) + " minuten getekend, " + s.Screenshots + " schermafbeeldingen.");
             sb.AppendLine("Meest gebruikt: " + string.Join(", ", s.TopClicks.ConvertAll(delegate(KeyValuePair<string, int> kv) { return kv.Key + " " + kv.Value; }).ToArray()));

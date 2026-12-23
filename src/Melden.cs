@@ -21,7 +21,7 @@ namespace NexusPen
 
         public static string Text(string[] log)
         {
-            string head = L.T("Wat ging er mis?") + "\r\n\r\n\r\n\r\nNexusPen " + Program.Version + (StorePackage.Active ? " (Store)" : "") + "\r\n" + Windows() + "\r\n";
+            string head = L.T("Wat ging er mis?") + "\r\n\r\n\r\n\r\n" + App.Full + (StorePackage.Managed ? " (Store)" : "") + "\r\n" + Windows() + "\r\n";
             List<string> parts = Entries(log);
             string body = head;
             foreach (string p in parts)
@@ -73,7 +73,7 @@ namespace NexusPen
             return "Windows " + (v.Major == 10 ? (v.Build >= 22000 ? "11" : "10") : v.ToString()) + more;
         }
 
-        static string Url(string text) { return "mailto:" + About.Mail + "?subject=" + Uri.EscapeDataString("NexusPen " + Program.Version) + "&body=" + Uri.EscapeDataString(text); }
+        static string Url(string text) { return "mailto:" + About.Mail + "?subject=" + Uri.EscapeDataString(App.Full) + "&body=" + Uri.EscapeDataString(text); }
         public static string MailTo() { return Url(Text()); }
 
         // Is er een programma dat mail kan openen?

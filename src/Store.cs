@@ -85,7 +85,7 @@ namespace NexusPen
     static class StrokeStore
     {
         static readonly CultureInfo C = CultureInfo.InvariantCulture;
-        public static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NexusPen"); } }
+        public static string Dir { get { return App.Folder; } }
         public static string CurrentPath { get { return Path.Combine(Dir, "tekening.dat"); } }
         public static string PreviousPath { get { return Path.Combine(Dir, "vorige-tekening.dat"); } }
         public static string LockPath { get { return Path.Combine(Dir, "sessie.lock"); } }

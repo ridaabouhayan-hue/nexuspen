@@ -530,7 +530,7 @@ namespace NexusPen
             catch (Exception ex)
             {
                 Log.Error("Opslaan mislukt", ex);
-                if (tray != null) tray.ShowBalloonTip(3000, "NexusPen", L.T("Opslaan is niet gelukt") + ": " + ex.Message, ToolTipIcon.Warning);
+                if (tray != null) tray.ShowBalloonTip(3000, App.Name, L.T("Opslaan is niet gelukt") + ": " + ex.Message, ToolTipIcon.Warning);
                 return false;
             }
         }
@@ -595,14 +595,14 @@ namespace NexusPen
             CloseTextInput(true);
             if (previousRestored)
             {
-                if (tray != null) tray.ShowBalloonTip(2500, "NexusPen", L.T("De vorige tekening staat er al."), ToolTipIcon.Info);
+                if (tray != null) tray.ShowBalloonTip(2500, App.Name, L.T("De vorige tekening staat er al."), ToolTipIcon.Info);
                 return;
             }
             List<Stroke> prev = StrokeStore.Load(StrokeStore.PreviousPath);
             List<List<Stroke>> prevPages = StrokeStore.LoadPreviousBoard();
             if (prev.Count == 0 && prevPages.Count == 0)
             {
-                if (tray != null) tray.ShowBalloonTip(2500, "NexusPen", L.T("Er is geen vorige tekening gevonden."), ToolTipIcon.Info);
+                if (tray != null) tray.ShowBalloonTip(2500, App.Name, L.T("Er is geen vorige tekening gevonden."), ToolTipIcon.Info);
                 return;
             }
             // alleen schermtekening terug en je zit niet op het bord: dan kan Ongedaan maken het weer weghalen.
@@ -666,7 +666,7 @@ namespace NexusPen
         {
             if (tray == null || (DateTime.Now - lastErrorBalloon).TotalSeconds < 60) return;
             lastErrorBalloon = DateTime.Now;
-            try { tray.ShowBalloonTip(4000, "NexusPen", "Er ging iets mis, maar NexusPen draait door. Details staan in foutlog.txt (rechtsklik op het icoon).", ToolTipIcon.Warning); }
+            try { tray.ShowBalloonTip(4000, App.Name, "Er ging iets mis, maar NexusPen draait door. Details staan in foutlog.txt (rechtsklik op het icoon).", ToolTipIcon.Warning); }
             catch { }
         }
 

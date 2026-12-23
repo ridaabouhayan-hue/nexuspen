@@ -119,7 +119,7 @@ namespace NexusPen
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
             TopMost = true;
-            Text = "NexusPen";
+            Text = App.Name;
             KeyPreview = true;
             vs = SystemInformation.VirtualScreen;
             Bounds = vs;

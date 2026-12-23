@@ -29,4 +29,14 @@ if ($LASTEXITCODE -ne 0) { throw "Bouwen van de tests mislukt" }
 Write-Host "Tests draaien..."
 & "$out\NexusPen.Tests.exe"
 if ($LASTEXITCODE -ne 0) { throw "Er zijn tests mislukt" }
-Write-Host "Klaar: $out\NexusPen.exe"
+
+# NexusPen Test: hetzelfde programma, maar los naast de gewone NexusPen (zie src\App.cs). Het vierde getal van de versie is
+# het hoeveelste bouwsel van GitHub Actions dit is; op je eigen computer 0.
+Write-Host "NexusPen-Test.exe bouwen..."
+$nr = if ($env:GITHUB_RUN_NUMBER) { [int]$env:GITHUB_RUN_NUMBER } else { 0 }
+[IO.File]::WriteAllText("$out\Bouwnummer.cs", "namespace NexusPen { static class BuildNumber { public const string Text = `"$nr`"; } }")
+& $csc /nologo /target:winexe /optimize+ /platform:anycpu /warn:4 /define:TESTVERSIE `
+    "/out:$out\NexusPen-Test.exe" "/win32icon:$root\assets\NexusPen-Test.ico" "/win32manifest:$root\assets\NexusPen.manifest" `
+    @refs @res @src "$out\Bouwnummer.cs"
+if ($LASTEXITCODE -ne 0) { throw "Bouwen van NexusPen-Test.exe mislukt" }
+Write-Host "Klaar: $out\NexusPen.exe en $out\NexusPen-Test.exe"

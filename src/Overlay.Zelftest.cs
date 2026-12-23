@@ -709,6 +709,7 @@ namespace NexusPen
                             TestSharedBoard(screen);
                             TestGlassEdges(shots);
                             TestPro(shots);
+                            TestView(shots);
                             // Meer: de knoppen die niet in je balk staan, met scherpe letters (foto om te bekijken)
                             try
                             {
@@ -1008,6 +1009,76 @@ namespace NexusPen
             }
         }
 
+        // Bekijk als: zoals een klant, en daarna alles precies weer van jou (ook het bestand met je instellingen)
+        void TestView(string shots)
+        {
+            Action<bool, string> check = delegate(bool ok, string what) { Console.WriteLine("Bekijk als: " + what + " " + ok); if (!ok) { Program.SelfTestErrors++; Console.Error.WriteLine("Bekijk als klopt niet: " + what); } };
+            Action<int> wait = delegate(int n) { for (int i = 0; i < n; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); } };
+            Action<string> screen = delegate(string name)
+            {
+                wait(12);
+                Rectangle r = Screen.PrimaryScreen.Bounds;
+                using (Bitmap b = new Bitmap(r.Width, r.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size); b.Save(Path.Combine(shots, name + ".png"), ImageFormat.Png); }
+            };
+            Func<string> all = delegate
+            {
+                System.Text.StringBuilder sb = new System.Text.StringBuilder();
+                foreach (System.Reflection.FieldInfo f in typeof(Settings).GetFields()) if (!f.IsStatic && !f.IsInitOnly) sb.Append(f.Name).Append('=').Append(f.GetValue(Cfg)).Append('\n');
+                return sb.ToString();
+            };
+            int keepTheme = Cfg.ThemeIndex; string keepLayout = Cfg.BarLayout; bool keepUse = Cfg.Usage;
+            try
+            {
+                // een eigen versie die er anders uitziet dan standaard
+                Cfg.ThemeIndex = 3; Cfg.BarLayout = "pen,gum,|,tekst,instellingen,afsluiten"; Cfg.Chalk = true; Cfg.Usage = true; Cfg.StampNext = 7; PenWidth = 11;
+                ApplySettings(); SetTool(Tool.Pen); SetTool(Tool.Mouse); wait(5);
+                if (settingsForm != null && settingsForm.Visible) settingsForm.Hide();
+                Usage.Log("klik", "pen", "balk"); Usage.Flush(); bool had = Usage.HasData;
+                SyncCfg(); Cfg.Save();
+                string mine = all(), file = File.ReadAllText(Settings.FilePath); float w = PenWidth;
+
+                ViewAs(0); screen("34-bekijk-proef");
+                check(Viewing.On && Pro.State == Pro.Why.Trial && Pro.DaysLeft == 14, "proef");
+                check(Cfg.ThemeIndex == 0 && Cfg.BarLayout == "" && !Cfg.MakerView && !Cfg.Usage && StorePackage.Active, "standaard zoals bij een klant");
+                SetTool(Tool.Text); check(CurrentTool == Tool.Text, "in de proef is Tekst open");
+                ViewAs(1); screen("34-bekijk-gratis");
+                check(Pro.State == Pro.Why.Free && !DrawMode, "gratis");
+                ProAsked = null; SetTool(Tool.Text); check(CurrentTool != Tool.Text && ProAsked != null, "Tekst op slot");
+                ShowPro(Toolbar.NameOf("tekst")); wait(8); check(toolbar.ProCardForTest != null, "kaartje met de prijs");
+                screen("34-bekijk-kaartje");
+                if (toolbar.ProCardForTest != null) toolbar.ProCardForTest.BuyForTest(); wait(8);
+                check(Pro.State == Pro.Why.Bought && ViewNow == 2, "doen alsof je koopt");
+                ViewAs(2); wait(5); SetTool(Tool.Text); check(CurrentTool == Tool.Text, "Pro is open"); SetTool(Tool.Mouse);
+                Usage.Clear(); check(had && Usage.HasData, "jouw gegevens over gebruik blijven staan");
+                Cfg.StampNext = 3; Cfg.Save();
+                check(File.ReadAllText(Settings.FilePath) == file, "er wordt niets van bewaard");
+                foreach (string code in new[] { "nl", "en", "fr", "es", "pt", "tr", "ru", "ar", "zh" })
+                {
+                    L.Set(code); viewPill.Rebuild(); viewPill.Refresh(); wait(3);
+                    check(viewPill.Width < Screen.PrimaryScreen.WorkingArea.Width / 2, "balkje past " + code);
+                    if (code == "ru" || code == "ar") using (Bitmap b = new Bitmap(viewPill.Width, viewPill.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(viewPill.Location, Point.Empty, viewPill.Size); b.Save(Path.Combine(shots, "34-bekijk-balkje-" + code + ".png"), ImageFormat.Png); }
+                }
+                L.Set("nl");
+
+                ViewOwn(false); wait(8);
+                SyncCfg();
+                check(!Viewing.On && !StorePackage.Active && Pro.State == Pro.Why.Own && viewPill == null, "weer je eigen versie");
+                string now = all();
+                check(now == mine && PenWidth == w, "alle instellingen terug");
+                if (now != mine) { string[] a = mine.Split('\n'), b = now.Split('\n'); for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) Console.WriteLine("  was " + a[i] + ", nu " + b[i]); }
+                screen("34-bekijk-terug");
+                // afsluiten terwijl je kijkt: ook dan je eigen instellingen
+                ViewAs(1); ViewOwn(true); check(Cfg.ThemeIndex == 3 && Cfg.StampNext == 7 && !Viewing.On, "afsluiten tijdens het kijken");
+            }
+            catch (Exception ex) { Program.SelfTestErrors++; Console.Error.WriteLine("Bekijk als: " + ex); }
+            finally
+            {
+                if (Viewing.On) ViewOwn(false);
+                Cfg.ThemeIndex = keepTheme; Cfg.BarLayout = keepLayout; Cfg.Chalk = false; Cfg.StampNext = 1; Cfg.Usage = keepUse; PenWidth = 4;
+                ApplySettings(); SetTool(Tool.Mouse);
+            }
+        }
+
         // Glas: vergrote foto's via de videokaart (alleen dan zie je wat Windows er echt van maakt): balk en ingeklapt logo
         void TestGlassEdges(string shots)
         {
@@ -1298,7 +1369,7 @@ namespace NexusPen
         {
             perfForceRender = false;
             List<string> lines = new List<string>();
-            lines.Add("NexusPen " + Program.Version + ": snelheid op deze pc (" + vs.Width + " x " + vs.Height + " pixels)");
+            lines.Add(App.Full + ": snelheid op deze pc (" + vs.Width + " x " + vs.Height + " pixels)");
             lines.Add(testMove.Summary());
             lines.Add(Perf.Ink.Summary());
             lines.Add(Perf.Frame.Summary());
@@ -1433,14 +1504,14 @@ namespace NexusPen
         void SetupTrayMenu()
         {
             if (tray == null) return;
-            string tt = "NexusPen  (" + Cfg.HotkeyDraw + " = " + L.T("tekenen aan of uit") + ")";
+            string tt = App.Name + "  (" + Cfg.HotkeyDraw + " = " + L.T("tekenen aan of uit") + ")";
             tray.Text = tt.Length > 63 ? tt.Substring(0, 63) : tt;   // Windows staat niet meer dan 63 tekens toe
             ContextMenu m = new ContextMenu();
             m.MenuItems.Add(L.T("Tekenen aan of uit") + "\t" + Cfg.HotkeyDraw, delegate { ToggleDraw(); });
             m.MenuItems.Add(L.T("Alles in- of uitklappen") + "\t" + Cfg.HotkeyHide, delegate { ToggleAllHidden(); });
             m.MenuItems.Add(L.T("Opslaan voor de volgende keer") + (Shortcuts.Combo("opslaan").Length > 0 ? "\t" + Shortcuts.Combo("opslaan") : ""), delegate { if (SaveExplicit() && toolbar != null) toolbar.SavedFeedback(); });
             m.MenuItems.Add(L.T("Schermafbeelding maken"), delegate { Screenshot(); });
-            if (PendingUpdate != null) m.MenuItems.Add(L.F("Bijwerken naar {0}", PendingUpdate.Version), delegate { InstallUpdate(); });
+            if (PendingUpdate != null && !StorePackage.Active) m.MenuItems.Add(L.F("Bijwerken naar {0}", PendingUpdate.Version), delegate { InstallUpdate(); });
             m.MenuItems.Add(L.T("Instellingen..."), delegate { ShowSettings(null); });
             m.MenuItems.Add(L.T("Werkbalk terugzetten"), delegate { if (allHidden) ExpandAll(); toolbar.ResetPosition(); });
             m.MenuItems.Add(L.T("Vorige tekening terughalen"), delegate { RestorePrevious(); });
@@ -1448,7 +1519,7 @@ namespace NexusPen
             m.MenuItems.Add(L.T("Noodstop: terug naar de muis"), delegate { EmergencyMouseMode(); });
             m.MenuItems.Add(L.T("Foutlog openen"), delegate
             {
-                if (!File.Exists(Log.FilePath)) { MessageBox.Show(L.T("Er zijn nog geen fouten gelogd."), "NexusPen"); return; }
+                if (!File.Exists(Log.FilePath)) { MessageBox.Show(L.T("Er zijn nog geen fouten gelogd."), App.Name); return; }
                 try { Process.Start(StorePackage.RealPath(Log.FilePath)); }
                 catch { try { Process.Start(SettingsForm.Explorer, "/select,\"" + StorePackage.RealPath(Log.FilePath) + "\""); } catch (Exception ex) { Log.Error("Foutlog openen", ex); } }
             });
@@ -1498,6 +1569,7 @@ namespace NexusPen
             SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
             timer.Stop();
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
+            ViewOwn(true);   // keek je als een klant: eerst je eigen instellingen terug
             SyncCfg();
             if (Program.SelfTest) Cfg.MakerView = makerBefore;
             Cfg.Save();

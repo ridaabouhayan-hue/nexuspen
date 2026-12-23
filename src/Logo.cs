@@ -26,6 +26,7 @@ namespace NexusPen
 
         public static void Draw(Graphics g, RectangleF r, Color tile, Color letter)
         {
+            if (App.Test) { tile = App.TestColor; letter = Color.White; }
             GraphicsState st = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;

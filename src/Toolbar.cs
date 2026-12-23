@@ -139,7 +139,7 @@ namespace NexusPen
         public Toolbar(Overlay o) : base(o)
         {
             draggable = true;
-            Text = "NexusPen";
+            Text = App.Name;
             Point start = (ov.Cfg.ToolbarX != -1 || ov.Cfg.ToolbarY != -1)
                 ? new Point(ov.Cfg.ToolbarX + 20, ov.Cfg.ToolbarY + 20)
                 : new Point(Screen.PrimaryScreen.WorkingArea.Left + 40, Screen.PrimaryScreen.WorkingArea.Top + 40);
