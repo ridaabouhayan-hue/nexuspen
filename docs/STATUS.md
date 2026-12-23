@@ -41,7 +41,7 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
   - Bekijk als: Instellingen > Gebruik, kies Proef, Gratis of Pro. Eigen instellingen, tekening en bord staan zolang aan de kant en er wordt niets bewaard. Kopen is daar alleen oefenen. Zit niet in de Store-versie
   - NexusPen Test: los programma met een paars logo, eigen instellingen en eigen tekeningen. Vaste link: https://github.com/ridaabouhayan-hue/nexuspen/releases/download/test/NexusPen-Test-Setup.exe
   - De testversie wordt vanzelf vernieuwd bij elke wijziging op main die alle tests haalt. De gewone NexusPen verandert alleen als het versienummer omhoog gaat
-- [ ] 23-12-2026: de lijst van Rida na het uitproberen (wordt 1.23.0; eerst door Rida te proberen in NexusPen Test)
+- [x] 23-12-2026 (versie 1.23.0, akkoord van Rida): de lijst van Rida na het uitproberen
   - Werkbalk: staand kan altijd (wat niet past gaat achter de drie puntjes), Stand bovenaan Instellingen > Werkbalk, standaard 18 in plaats van 24 knoppen, alles wat aan staat kleurt oranje
   - Kleuren: Fel en Zacht wisselen weer in Instellingen. Gratis zie je alle kleuren, met een slotje op wat bij Pro hoort, en een plus voor eigen kleuren
   - Instellingen: 12 pagina's in plaats van 17, minder uitleg, en vooraf een slotje bij alles van Pro

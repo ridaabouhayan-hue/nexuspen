@@ -1,8 +1,17 @@
-NexusPen 1.22.1 for Windows 10 and 11.
+NexusPen 1.23.0 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.22.1**
+**New in 1.23.0**
+- **Toolbar:** it can always stand upright now. Choose Orientation in Settings > Toolbar, or drag it to the side of your screen. Buttons that do not fit go behind the three dots. New users start with 18 buttons; your own toolbar stays as it is.
+- **Clearer buttons:** every button that is on turns the accent color, not only the board.
+- **Colors:** Bright and Soft change the colors in Settings again. A plus next to your colors lets you add your own.
+- **Settings:** 12 pages instead of 17, with less text. Updates are now under About NexusPen.
+- **Timer:** opens next to its own button and is larger.
+- **Share an idea:** a new button in Settings > Help and ideas opens an email.
+- **Store version:** a lock shows beforehand what belongs to Pro, and you can look at every color.
+
+**Also in 1.22.1**
 - **Updates:** if NexusPen cannot look for a new version itself, the button in Settings > Updates opens the download page in your browser. Sign in to GitHub there to see it.
 
 **Also in 1.22.0**
