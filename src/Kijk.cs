@@ -169,7 +169,7 @@ namespace NexusPen
         sealed class Win : IWin32Window { readonly IntPtr h; public Win(IntPtr h0) { h = h0; } public IntPtr Handle { get { return h; } } }
 
         public override Held Owned() { return Held.Unknown; }
-        public override Offer[] Offers() { return new[] { new Offer("\u20AC 49,99", 49.99), new Offer("\u20AC 19,99", 19.99), new Offer("\u20AC 2,50", 2.5) }; }
+        public override Offer[] Offers() { return new[] { new Offer("\u20AC 49,99", 49.99), new Offer("\u20AC 19,99", 19.99), new Offer("\u20AC 2,49", 2.49) }; }
         public override void Buy(Plan plan, IntPtr window, Func<bool> wanted, Action<int> done)
         {
             bool yes = Program.SelfTest || MessageBox.Show(new Win(window), L.T("Dit is om te oefenen: je betaalt niets. Bij een klant opent hier het venster van de Microsoft Store.\n\nDoen alsof je betaalt?"), App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;

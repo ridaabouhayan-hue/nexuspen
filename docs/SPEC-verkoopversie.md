@@ -8,7 +8,7 @@ NexusPen werkt goed voor Rida zelf, maar kan nog niet aan anderen verkocht worde
 
 ## Doelen
 
-1. NexusPen staat in de Microsoft Store als gratis app met Pro per jaar (€19,99), per maand (€2,50) of eenmalig voor altijd (€49,99). Tot 23-12-2026 was het plan alleen eenmalig.
+1. NexusPen staat in de Microsoft Store als gratis app met Pro per jaar (€19,99), per maand (€2,49) of eenmalig voor altijd (€49,99). Tot 23-12-2026 was het plan alleen eenmalig.
 2. Elke nieuwe gebruiker gaat aantoonbaar akkoord met de licentievoorwaarden en de privacyverklaring.
 3. Zonder toestemming worden geen gebruiksgegevens verzameld.
 4. Updates lopen alleen nog via de Store.

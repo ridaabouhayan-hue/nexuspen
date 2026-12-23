@@ -25,10 +25,18 @@ namespace NexusPen
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern bool GetTextExtentPoint32(IntPtr dc, string text, int len, out SIZE size);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int DrawText(IntPtr dc, string text, int len, ref RECT r, uint format);
         [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc, ref W.BITMAPINFOHEADER bi, uint usage, out IntPtr bits, IntPtr section, uint offset);
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern bool GetTextMetrics(IntPtr dc, out TEXTMETRIC tm);
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct TEXTMETRIC { public int Height, Ascent, Descent, InternalLeading, ExternalLeading, AveCharWidth, MaxCharWidth, Weight, Overhang, AspectX, AspectY; public char First, Last, Default, Break; public byte Italic, Underlined, StruckOut, Pitch, Script; }
         [StructLayout(LayoutKind.Sequential)] struct SIZE { public int cx, cy; }
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
 
         const uint DT_LEFT = 0, DT_CENTER = 1, DT_RIGHT = 2, DT_VCENTER = 4, DT_SINGLELINE = 0x20, DT_NOPREFIX = 0x800, DT_END_ELLIPSIS = 0x8000, DT_RTLREADING = 0x20000;
+        // Vanaf deze grootte (een scherm op 150% of meer) is op de pixels zetten niet meer nodig: het maakt de letters dan juist
+        // ongelijk van breedte en dikte. Dan tekenen we ze vier keer zo groot en maken ze kleiner: de echte vorm en de echte afstanden.
+        const float SmoothFrom = 18; const int Big = 4;
+        public static bool PlainForTest;   // voor de zelftest: zoals het was, om te vergelijken
+        static bool Smooth(float px) { return px >= SmoothFrom && !PlainForTest; }
+
         const uint ANTIALIASED_QUALITY = 4;   // grijze randjes (geen gekleurde ClearType-randjes: die passen niet bij glas)
 
         static readonly Dictionary<string, IntPtr> fonts = new Dictionary<string, IntPtr>();
@@ -81,10 +89,11 @@ namespace NexusPen
             try
             {
                 if (!Scratch(1, 1)) return text.Length * px * 0.55f;
-                IntPtr old = SelectObject(dc, Font(face, px, weight));
+                bool smooth = Smooth(px);
+                IntPtr old = SelectObject(dc, Font(face, smooth ? px * Big : px, weight));
                 SIZE s; GetTextExtentPoint32(dc, text, text.Length, out s);
                 SelectObject(dc, old);
-                return s.cx;
+                return smooth ? (float)Math.Ceiling(s.cx / (float)Big) : s.cx;
             }
             catch { return text.Length * px * 0.55f; }
         }
@@ -102,6 +111,7 @@ namespace NexusPen
             if (w <= 0 || h <= 0 || w > 4096 || h > 1024) return;
             try
             {
+                if (Smooth(px) && w <= 2000 && h <= 400 && DrawSmooth(g, text, x0, y0, w, h, c, face, px, weight, align)) return;
                 if (!Scratch(w, h)) { Fallback(g, text, r, c, face, px, weight, align); return; }
                 GdiFlush();
                 for (int y = 0; y < h; y++) W.ZeroMemory(new IntPtr(bits.ToInt64() + (long)y * cap), new UIntPtr((uint)(w * 4)));
@@ -130,15 +140,61 @@ namespace NexusPen
                     }
                     Marshal.Copy(row, 0, p, w);
                 }
-                using (Bitmap b = new Bitmap(w, h, cap, PixelFormat.Format32bppPArgb, bits))
-                {
-                    InterpolationMode im = g.InterpolationMode; PixelOffsetMode pm = g.PixelOffsetMode; CompositingMode cm = g.CompositingMode;
-                    g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half; g.CompositingMode = CompositingMode.SourceOver;
-                    g.DrawImage(b, new Rectangle(x0, y0, w, h), 0, 0, w, h, GraphicsUnit.Pixel);
-                    g.InterpolationMode = im; g.PixelOffsetMode = pm; g.CompositingMode = cm;
-                }
+                Put(g, x0, y0, w, h);
             }
             catch (Exception ex) { Log.Error("Letters tekenen", ex); Fallback(g, text, r, c, face, px, weight, align); }
+        }
+
+        // Vier keer zo groot tekenen, en van elk vakje van vier bij vier een pixel maken
+        static bool DrawSmooth(Graphics g, string text, int x0, int y0, int w, int h, Color c, string face, float px, int weight, StringAlignment align)
+        {
+            int bw = w * Big, bh = h * Big;
+            if (!Scratch(bw, bh)) return false;
+            GdiFlush();
+            for (int y = 0; y < bh; y++) W.ZeroMemory(new IntPtr(bits.ToInt64() + (long)y * cap), new UIntPtr((uint)(bw * 4)));
+            IntPtr old = SelectObject(dc, Font(face, px * Big, weight));
+            SetTextColor(dc, 0xFFFFFF);
+            SetBkMode(dc, 1);
+            TEXTMETRIC tm; GetTextMetrics(dc, out tm);
+            // de lijn waar de letters op staan precies op een pixel: dan is de onderkant scherp
+            int top = (bh - tm.Height) / 2, foot = top + tm.Ascent;
+            top += (int)Math.Round(foot / (float)Big) * Big - foot;
+            RECT rc; rc.Left = 0; rc.Top = top; rc.Right = bw; rc.Bottom = Math.Max(bh, top + tm.Height);
+            uint fl = DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS | (align == StringAlignment.Center ? DT_CENTER : align == StringAlignment.Far ? DT_RIGHT : DT_LEFT);
+            if (L.RightToLeft) fl |= DT_RTLREADING;
+            DrawText(dc, text, text.Length, ref rc, fl);
+            SelectObject(dc, old);
+            GdiFlush();
+            int[] line = new int[bw], sum = new int[w], row = new int[w];
+            for (int y = 0; y < h; y++)
+            {
+                Array.Clear(sum, 0, w);
+                for (int k = 0; k < Big; k++)
+                {
+                    Marshal.Copy(new IntPtr(bits.ToInt64() + (long)(y * Big + k) * cap), line, 0, bw);
+                    for (int x = 0; x < bw; x++) if (line[x] != 0) sum[x / Big] += line[x] & 255;
+                }
+                for (int x = 0; x < w; x++)
+                {
+                    if (sum[x] == 0) { row[x] = 0; continue; }
+                    int a = sum[x] / (Big * Big) * c.A / 255;
+                    row[x] = (a << 24) | ((c.R * a / 255) << 16) | ((c.G * a / 255) << 8) | (c.B * a / 255);
+                }
+                Marshal.Copy(row, 0, new IntPtr(bits.ToInt64() + (long)y * cap), w);   // regel y is dan al gelezen
+            }
+            Put(g, x0, y0, w, h);
+            return true;
+        }
+
+        static void Put(Graphics g, int x0, int y0, int w, int h)
+        {
+            using (Bitmap b = new Bitmap(w, h, cap, PixelFormat.Format32bppPArgb, bits))
+            {
+                InterpolationMode im = g.InterpolationMode; PixelOffsetMode pm = g.PixelOffsetMode; CompositingMode cm = g.CompositingMode;
+                g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half; g.CompositingMode = CompositingMode.SourceOver;
+                g.DrawImage(b, new Rectangle(x0, y0, w, h), 0, 0, w, h, GraphicsUnit.Pixel);
+                g.InterpolationMode = im; g.PixelOffsetMode = pm; g.CompositingMode = cm;
+            }
         }
 
         // lukt het niet (bijvoorbeeld te weinig geheugen): dan de gewone manier van .NET

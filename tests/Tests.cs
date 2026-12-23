@@ -292,7 +292,7 @@ static class Tests {
         Check(Held.Best(Held.Yes(Plan.Month, now), Held.Yes(Plan.Year, now.AddDays(9))).Plan == Plan.Year && Held.Best(Held.Yes(Plan.Year, now), Held.Yes(Plan.Forever)).Plan == Plan.Forever && Held.Best(null, null) == null, "De beste aankoop wint");
         var pc = new PlanChoice(); Check(pc.List().Count == (Pro.Subscribed ? 1 : 3) && pc.Badge(Plan.Year) == null && pc.Price(Plan.Year) == null, "Zonder prijzen: geen korting bedenken");
         ps2.ProKnown = false; Pro.Recheck();
-        pc.Offers = new Offer[] { new Offer("49", 49.99), new Offer("19", 19.99), new Offer("2", 2.5) }; pc.Chosen = Plan.Year; Check(pc.List().Count == 3 && pc.Badge(Plan.Year).StartsWith("33") && pc.Badge(Plan.Month) == null, "Per jaar 33% voordeliger");
+        pc.Offers = new Offer[] { new Offer("49", 49.99), new Offer("19", 19.99), new Offer("2", 2.49) }; pc.Chosen = Plan.Year; Check(pc.List().Count == 3 && pc.Badge(Plan.Year).StartsWith("33") && pc.Badge(Plan.Month) == null, "Per jaar 33% voordeliger");
         pc.Offers = new Offer[] { new Offer("49", 49.99), null, null }; Check(pc.List().Count == 1 && pc.Chosen == Plan.Forever, "Alleen wat te koop is");
         foreach (string dc in L.Codes) { L.Set(dc); if (!L.Date(new DateTime(2027, 12, 24)).Contains("2027")) Check(false, "Datum in " + dc + ": " + L.Date(new DateTime(2027, 12, 24))); } L.Set("nl"); Check(L.Date(new DateTime(2027, 12, 24)) == "24 december 2027", "Datum voluit");
         string psPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "np_pro_" + Guid.NewGuid().ToString("N") + ".ini"); ps.Save(psPath); var pb = Settings.Load(psPath);

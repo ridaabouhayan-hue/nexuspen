@@ -15,7 +15,7 @@ namespace NexusPen
     class SettingsForm : Form
     {
         public static readonly string[] PageIds = { "Algemeen", "Uiterlijk", "Werkbalk", "Pen", "Tekst", "Stempels", "Bord", "Opslaan", "Schermdelen", "Sneltoetsen", "Hulp", "Over", "Gebruik" };
-        static readonly string[] PageNames = { "Algemeen", "Uiterlijk", "Werkbalk", "Pen en kleuren", "Tekst", "Stempels", "Bord en hulpmiddelen", "Opslaan en opnemen", "Schermen en delen", "Sneltoetsen", "Hulp en ideeën", "Over NexusPen", "Gebruik" }; // vertaal
+        static readonly string[] PageNames = { "Algemeen", "Uiterlijk", "Werkbalk", "Pen en kleuren", "Tekst", "Stempels", "Bord en hulpmiddelen", "Opslaan en opnemen", "Schermen en delen", "Sneltoetsen", "Hulp en ideeën", "Over en bijwerken", "Gebruik" }; // vertaal
         static readonly string[] PageIcons = { "huis", "kleuren", "rechthoek", "pen", "tekst", "stempel", "bord", "opslaan", "schermdelen", "toetsen", "info", "over", "grafiek" };
         // deze pagina's gaan helemaal over iets van Pro: een slotje in de zijbalk als Pro er niet is
         static readonly string[] ProPages = { "Tekst", "Stempels" };
@@ -2252,7 +2252,7 @@ namespace NexusPen
             if (license != null) { BuildLicense(license); return; }
             if (showNews) { BuildNews(); return; }
             Settings c = Cfg;
-            float y = Heading(contentTop, L.T("Over NexusPen"), null), cardH = 84 * S;
+            float y = Heading(contentTop, L.T("Over NexusPen en bijwerken"), null), cardH = 84 * S;
             RectangleF card = new RectangleF(contentX, y, contentW, cardH);
             Later(delegate(Graphics g)
             {

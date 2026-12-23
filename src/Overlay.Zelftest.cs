@@ -911,7 +911,7 @@ namespace NexusPen
         {
             public Held Has = Held.Unknown; public int Result = 1; public Plan Asked;
             public override Held Owned() { return Has; }
-            public override Offer[] Offers() { return new[] { new Offer("€ 49,99", 49.99), new Offer("€ 19,99", 19.99), new Offer("€ 2,50", 2.5) }; }
+            public override Offer[] Offers() { return new[] { new Offer("€ 49,99", 49.99), new Offer("€ 19,99", 19.99), new Offer("€ 2,49", 2.49) }; }
             public bool Silent; public Action<int> Late;
             public override void Buy(Plan plan, IntPtr w, Func<bool> wanted, Action<int> done) { Asked = plan; if (Silent) Late = done; else done(Result); }
         }
@@ -1010,6 +1010,12 @@ namespace NexusPen
                         {
                             card.StateForTest(L.T("Kopen lukt nu niet. Is er internet?")); pic(card, "33-pro-kaartje-mislukt"); card.StateForTest(null);
                             check(card.ChosenForTest == Plan.Year, "per jaar staat vooraf gekozen");
+                            // zoals op een scherm van 200%, met de letters van voor en na versie 1.24.1
+                            {
+                                float s0 = card.S; card.S = 2;
+                                foreach (bool plain in new[] { true, false }) { Letters.PlainForTest = plain; L.Set("en"); card.Rebuild(); using (Bitmap b = card.RenderBitmap()) b.Save(Path.Combine(shots, "33-pro-kaartje-200-" + (plain ? "oud" : "nieuw") + ".png"), ImageFormat.Png); }
+                                L.Set("nl"); card.S = s0; card.Rebuild();
+                            }
                             Size wasSize = card.Size;
                             foreach (Plan pl in new[] { Plan.Month, Plan.Forever }) { card.ChooseForTest(pl); check(card.ChosenForTest == pl && card.Size == wasSize && toolbar.ProCardForTest != null, "kiezen " + pl); pic(card, "33-pro-kaartje-" + pl); }
                         }

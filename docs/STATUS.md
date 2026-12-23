@@ -61,7 +61,7 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
 - [ ] Partner Center: Company-account Nexus of Language ingediend op 21-12-2026, in controle bij Microsoft
 - [ ] Na goedkeuring: uitgeversnaam verbeteren (typfout "Nexus of Languge"), naam NexusPen reserveren, de add-ons voor Pro aanmaken. Prijzen, keuze van Rida op 23-12-2026 (in plaats van alleen eenmalig €24,99):
   - `nexuspen_jaar`: abonnement, periode 1 jaar, €19,99
-  - `nexuspen_maand`: abonnement, periode 1 maand, €2,50 (of €2,49 als de Store geen €2,50 kent)
+  - `nexuspen_maand`: abonnement, periode 1 maand, €2,49 (keuze van Rida)
   - `nexuspen_pro`: duurzaam, eenmalig, voor altijd, €49,99
   - Let op: van een abonnement kun je de prijs na het publiceren niet meer verhogen (verlagen wel) en de periode niet meer veranderen. Kortingsacties en promotiecodes werken er niet voor. Geen proefperiode van de Store kiezen: NexusPen heeft zelf de proef van 14 dagen, zonder betaalgegevens
   - [x] 23-12-2026 (versie 1.24.0, akkoord van Rida): Pro-kaartje met drie keuzes en het bijhouden van abonnementen
