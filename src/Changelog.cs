@@ -1,6 +1,6 @@
 namespace NexusPen
 {
-    // ------------------------------------------------------------------ Wat is er nieuw (te zien bij Instellingen > Bijwerken)
+    // ------------------------------------------------------------------ Wat is er nieuw (te zien bij Instellingen > Over NexusPen)
     // Per versie een paar korte regels, elk met een icoontje. Altijd in het Engels (de standaardtaal). Zit in het programma zelf: ook zonder internet te lezen.
     // Bij een nieuwe versie bovenaan een blok toevoegen (de test controleert dat het bovenste blok Program.Version is).
     static class Changelog
@@ -11,6 +11,14 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.23.0", "23 December 2026",
+                I("rechthoek", "The toolbar can always stand upright: choose it in Settings > Toolbar, or drag it to the side"),
+                I("pen", "Every button that is on is now clearly orange"),
+                I("kleuren", "Bright and Soft change the colors in Settings again, and a plus next to your colors adds your own"),
+                I("instellingen", "Settings has 12 pages instead of 17, with less text"),
+                I("timer", "The timer opens next to its own button and is larger"),
+                I("lamp", "Share an idea: Settings > Help and ideas"),
+                I("slot", "Store version: a lock shows beforehand what belongs to Pro")),
             V("1.22.1", "23 December 2026",
                 I("download", "Updates: if NexusPen cannot look for a new version itself, the button opens the download page")),
             V("1.22.0", "23 December 2026",
