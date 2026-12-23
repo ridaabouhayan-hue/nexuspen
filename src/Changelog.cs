@@ -11,6 +11,9 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.21.0", "23 December 2026",
+                I("mail", "Report a problem: see exactly what goes into the email, then send it yourself"),
+                I("slot", "Store version: the button you clicked gets an orange edge while the Pro card is open")),
             V("1.20.1", "23 December 2026",
                 I("slot", "Store version: a small card next to the button shows what Pro is, with the price and Buy Pro")),
             V("1.20.0", "23 December 2026",
