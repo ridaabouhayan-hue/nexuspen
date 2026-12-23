@@ -1,8 +1,11 @@
-NexusPen 1.20.0 for Windows 10 and 11.
+NexusPen 1.20.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.20.0**
+**New in 1.20.1**
+- **A small card next to the button (Store version only):** click a button with a lock and a card opens right next to it, with what Pro is, the price and Buy Pro. That button opens the payment window of the Microsoft Store straight away. Click anywhere else and the card is gone.
+
+**Also in 1.20.0**
 This version prepares the Microsoft Store version. If you installed NexusPen with this installer, nothing changes: you always have everything.
 - **Free and Pro (Store version only):** you can try everything for 14 days. After that, pen, highlighter, eraser, shapes, five colours, undo, saving your drawing and screenshots to the clipboard stay free. Buttons that belong to Pro get a small lock. The lock never comes while you are working.
 - **Buy Pro once:** a short window with the price from the Microsoft Store. Pro is on straight away, also on your other computers with the same Microsoft account, and it keeps working without internet.

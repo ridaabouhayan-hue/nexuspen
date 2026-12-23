@@ -24,6 +24,7 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) en stap 4 
   - Alleen in de Store-versie; Rida's eigen installer is altijd volledig. Geef die installer dus niet aan klanten
   - Gratis is ook: Opnieuw, Opslaan (de tekening voor de volgende keer), de vorige tekening terughalen, en terug naar het gewone uiterlijk. Pro is ook: verpixelen, vervagen, rand om lijnen, felle en zachte kleurenset. Klopt dit met de tabel Gratis en Pro in het hoofdtabblad?
   - De proef loopt af om middernacht na 14 dagen, nooit terwijl je bezig bent
+  - 23-12-2026 (versie 1.20.1), keuze van Rida: een klein kaartje bij de knop met alle info en meteen de knop naar het betaalvenster, geen los venster (alleen vanuit Instellingen nog een venster)
   - De Store ID van de add-on is niet nodig: NexusPen zoekt de aankoop op met `nexuspen_pro`
   - Codes (idee van Rida, 23-12-2026): 100 voor altijd (F001 tot F100) en 50 voor 90 dagen (T001 tot T050). In te vullen bij Over NexusPen. De lijst heeft alleen Rida; in de repo staan alleen controlegetallen. Meer codes of een code intrekken: zie `tools/maak_codes.py`
   - [ ] Echt kopen testen zodra Partner Center en het Store-pakket er zijn (kopen, tweede pc, zonder internet, geld terug)
