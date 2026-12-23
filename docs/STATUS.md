@@ -41,6 +41,12 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
   - Bekijk als: Instellingen > Gebruik, kies Proef, Gratis of Pro. Eigen instellingen, tekening en bord staan zolang aan de kant en er wordt niets bewaard. Kopen is daar alleen oefenen. Zit niet in de Store-versie
   - NexusPen Test: los programma met een paars logo, eigen instellingen en eigen tekeningen. Vaste link: https://github.com/ridaabouhayan-hue/nexuspen/releases/download/test/NexusPen-Test-Setup.exe
   - De testversie wordt vanzelf vernieuwd bij elke wijziging op main die alle tests haalt. De gewone NexusPen verandert alleen als het versienummer omhoog gaat
+- [ ] 23-12-2026: de lijst van Rida na het uitproberen (wordt 1.23.0; eerst door Rida te proberen in NexusPen Test)
+  - Werkbalk: staand kan altijd (wat niet past gaat achter de drie puntjes), Stand bovenaan Instellingen > Werkbalk, standaard 18 in plaats van 24 knoppen, alles wat aan staat kleurt oranje
+  - Kleuren: Fel en Zacht wisselen weer in Instellingen. Gratis zie je alle kleuren, met een slotje op wat bij Pro hoort, en een plus voor eigen kleuren
+  - Instellingen: 12 pagina's in plaats van 17, minder uitleg, en vooraf een slotje bij alles van Pro
+  - De timer opent onder zijn eigen knop en is standaard anderhalf keer zo groot
+  - Bij Hulp en ideeën staat naast Probleem melden ook Idee delen (opent een mail)
 - [x] 23-12-2026 (versie 1.22.1): klaar om GitHub op privé te zetten (keuze van Rida). Bijwerken gaat dan via de browser, na inloggen bij GitHub; er zit geen sleutel in NexusPen. Later loopt bijwerken via de Microsoft Store
   - [ ] Rida zet de opslagplaats op privé: Settings, General, helemaal onderaan Change visibility. Tot dan kan iedereen de code en de volledige installer ophalen
   - Op privé kost elke testronde testtijd ($12 per maand gratis, ongeveer 150 rondes). Alleen een tekst in docs veranderen start daarom geen testronde meer. Testbestanden blijven 3 dagen staan
@@ -58,7 +64,7 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
 - [ ] Pakketidentiteit (Identity Name, Publisher CN) uit Partner Center hier invullen (de Store ID van de add-on is niet meer nodig)
 - [ ] Verzekering voor softwareontwikkeling bij Insify (concept-mail staat klaar in Gmail)
 - [ ] Btw-vraag aan Anton (concept-mail staat klaar in Gmail)
-- [ ] Tekst van het akkoordscherm naast de echte voorwaarden en privacyverklaring leggen. Er staat: "Wat je tekent, typt en opneemt blijft op je eigen computer" en "Je gebruik wordt niet bijgehouden, tenzij je dat zelf aanzet". Veranderen de voorwaarden na de lancering, dan moet Claude Code `TermsVersion` in `src/Akkoord.cs` ophogen
+- [ ] Tekst van het akkoordscherm naast de echte voorwaarden en privacyverklaring leggen. Sinds 23-12-2026 staat er alleen nog: "Met Akkoord ga je akkoord met de licentievoorwaarden en de privacyverklaring" en de schakelaar "Anonieme statistieken delen" (staat uit). De twee zinnen over wat we niet bijhouden zijn weg (keuze van Rida: het klonk alsof er iets te verbergen was). Veranderen de voorwaarden na de lancering, dan moet Claude Code `TermsVersion` in `src/Akkoord.cs` ophogen
 - [ ] (22-12-2026 nagekeken: deze drie geven nog "niet gevonden") Pagina's nexusoflanguage.com/nexuspen, /terms en /privacy live in Lovable (moeten er zijn voor het indienen)
 - [ ] Landingspagina en design system via Stitch (prompts in OneDrive NexusPen/04 Verkoop en marketing)
   - 21-12-2026 (Claude Code): ontwerp staat in Stitch (project "NexusPen Landing Page Prompts"), met terms en privacy in het project "NexusPen website: terms and privacy". Kopieen in OneDrive NexusPen/04 Verkoop en marketing.

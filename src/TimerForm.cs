@@ -42,8 +42,10 @@ namespace NexusPen
 
         public bool Running { get { return running; } }
 
-        public void ShowNear(Point at)
+        // Onder zijn knop in de balk (of ernaast als de balk staat), zoals de andere vensters
+        public void ShowNear(Rectangle anchor)
         {
+            Point at = new Point(anchor.X + anchor.Width / 2, anchor.Y + anchor.Height / 2);
             if (full) ExitFull();
             baseS = Math.Max(1f, W.UiScaleAt(at));
             S = baseS * ov.Cfg.TimerZoom;
@@ -53,8 +55,7 @@ namespace NexusPen
             if (fz < 1f) { S *= fz; Rebuild(); }
             if (!Visible)
             {
-                Rectangle wa = Screen.FromPoint(at).WorkingArea;
-                Location = new Point(Math.Max(wa.Left, Math.Min(wa.Right - Width, at.X)), Math.Max(wa.Top, Math.Min(wa.Bottom - Height, at.Y)));
+                PlaceNear(anchor, true);
                 Show();
             }
         }

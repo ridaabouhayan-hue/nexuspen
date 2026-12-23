@@ -29,8 +29,11 @@ namespace NexusPen
             Overlay o = ov;
             tipFor.Clear();
             float pad = 14 * S, sw = 28 * S, gapX = 12 * S, rowGap = 12 * S;
-            Color[] cols = o.Colors;
-            int perRow = 8, rows = Math.Max(1, (cols.Length + perRow - 1) / perRow);
+            // gratis: beide sets zijn te bekijken, vijf kleuren zijn te gebruiken en de rest heeft een slotje
+            bool locked = !Pro.Active;
+            int set = locked ? lookSet : o.PaletteIndex;
+            Color[] cols = locked ? Palette.Sets[set] : o.Colors;
+            int perRow = 8, rows = (cols.Length + 1 + perRow - 1) / perRow;   // plus het knopje met de plus
             gapX = 10 * S; rowGap = 10 * S;
             float w = pad * 2 + sw * perRow + gapX * (perRow - 1);
             string[] penNames = { L.T("Pen"), L.T("Kalligrafie"), L.T("Krijt") };
@@ -64,10 +67,11 @@ namespace NexusPen
                 {
                     // andere set: opnieuw opbouwen; stond het venster boven de balk, dan blijft de onderkant op zijn plek
                     int bottom = Bottom; bool above = o.Bar != null && Bottom <= o.Bar.Top + 2;
-                    o.SetPalette(idx); Rebuild();
+                    if (locked) lookSet = idx; else o.SetPalette(idx);
+                    Rebuild();
                     if (above) Top = bottom - Height;
                 });
-                it.Paint = delegate(Graphics g, Item item, bool h) { PaintSegment(g, item.R, o.PaletteIndex == idx, h, L.T(Palette.Names[idx])); };
+                it.Paint = delegate(Graphics g, Item item, bool h) { PaintSegment(g, item.R, set == idx, h, L.T(Palette.Names[idx])); };
             }
             segBox = new RectangleF(pad, y, w - pad * 2, 34 * S);
             y += 34 * S + 14 * S;
@@ -75,16 +79,32 @@ namespace NexusPen
             {
                 int idx = i;
                 Color col = cols[i];
+                bool shut = locked && !Pro.IsFreeColor(set, i);
                 float gx = (w - pad * 2 - sw * perRow) / (perRow - 1);  // kleuren gelijk verdeeld over de breedte
                 RectangleF r = new RectangleF(pad + (i % perRow) * (sw + gx), y + (i / perRow) * (sw + rowGap), sw, sw);
-                Item it = Add(RectangleF.Inflate(r, 4 * S, 4 * S), "", delegate { o.SetColor(idx); Invalidate(); });
+                Item it = Add(RectangleF.Inflate(r, 4 * S, 4 * S), "", delegate { if (shut) { o.NeedPro(L.T("Meer kleuren")); return; } o.SetColor(idx); Invalidate(); });
                 it.Paint = delegate(Graphics g, Item item, bool h)
                 {
                     RectangleF rr = RectangleF.Inflate(item.R, -4 * S, -4 * S);
-                    Swatch(g, rr, col, o.ColorIndex == idx, sw * (h ? 1.06f : 1f));
+                    Swatch(g, rr, col, o.ColorIndex == idx && !shut && set == o.PaletteIndex, sw * (h ? 1.06f : 1f));
+                    if (shut) PaintLockBadge(g, rr, 13 * S);
                 };
                 it.Tip = null;
                 tipFor[it] = idx;   // tipFor wordt aan het begin van Build leeggemaakt
+            }
+            {
+                // een eigen kleur erbij: dat gaat in Instellingen
+                float gx = (w - pad * 2 - sw * perRow) / (perRow - 1);
+                RectangleF r = new RectangleF(pad + (cols.Length % perRow) * (sw + gx), y + (cols.Length / perRow) * (sw + rowGap), sw, sw);
+                Item plus = Add(RectangleF.Inflate(r, 4 * S, 4 * S), L.T("Kleur toevoegen"), delegate { if (!o.NeedPro(L.T("Eigen kleuren"))) o.ShowSettings("Pen"); });
+                plus.Paint = delegate(Graphics g, Item item, bool h)
+                {
+                    RectangleF rr = RectangleF.Inflate(item.R, -5 * S, -5 * S);
+                    using (SolidBrush b = new SolidBrush(h ? T.Hover : ChipFill)) g.FillEllipse(b, rr);
+                    using (Pen p = new Pen(T.Muted, 1.2f * S)) g.DrawEllipse(p, rr);
+                    Icons.Draw(g, "plus", rr, 14 * S, T.Icon, 2.2f);
+                    if (locked) PaintLockBadge(g, RectangleF.Inflate(item.R, -4 * S, -4 * S), 13 * S);
+                };
             }
             y += sw * rows + rowGap * (rows - 1) + 16 * S;
             // dikte
@@ -124,6 +144,16 @@ namespace NexusPen
         }
 
         RectangleF segBox, labelRow, titleRow, penBox;
+        int lookSet;   // gratis versie: welke set je bekijkt (Zacht hoort bij Pro)
+        protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (!Visible) lookSet = 0; }   // de volgende keer weer je eigen kleuren
+        public void LookForTest(int set) { lookSet = set; Rebuild(); }
+
+        void PaintLockBadge(Graphics g, RectangleF r, float d)
+        {
+            RectangleF b = new RectangleF(r.Right - d * 0.8f, r.Bottom - d * 0.8f, d, d);
+            using (SolidBrush br = new SolidBrush(Color.FromArgb(255, T.Bar))) g.FillEllipse(br, b);
+            Icons.Draw(g, "slot", b, d * 0.76f, T.Icon, 2.6f);
+        }
 
         // een keuze in een rij (Fel / Zacht, of Pen / Kalligrafie / Krijt): de gekozen staat op een licht vlakje met een accentrand
         void PaintSegment(Graphics g, RectangleF r, bool on, bool hover, string text)
@@ -139,6 +169,13 @@ namespace NexusPen
             else if (hover) using (SolidBrush b = new SolidBrush(t.Hover)) using (GraphicsPath gp = Svg.RoundRect(r, 8 * S)) g.FillPath(b, gp);
             Label(g, text, r, on ? t.Text : t.Muted, 12, true, StringAlignment.Center);
         }
+        string TipName(int i)
+        {
+            bool locked = !Pro.Active;
+            int set = locked ? lookSet : ov.PaletteIndex;
+            Color[] cols = locked ? Palette.Sets[set] : ov.Colors;
+            return Palette.NameOf(set, cols[Math.Min(i, cols.Length - 1)]);
+        }
         Dictionary<Item, int> tipFor = new Dictionary<Item, int>();
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -148,7 +185,7 @@ namespace NexusPen
             base.OnMouseMove(e);
             int idx;
             if (hover != before && hover != null && tipFor.TryGetValue(hover, out idx))
-                if (ov.Cfg.ShowTips) tip.Show(Palette.NameOf(ov.PaletteIndex, ov.Colors[Math.Min(idx, ov.Colors.Length - 1)]) + (Shortcuts.ColorCombo(idx).Length > 0 ? "  (" + Shortcuts.Show(Shortcuts.ColorCombo(idx)) + ")" : ""), this, new Point((int)hover.R.X, (int)(hover.R.Bottom + 4 * S)), 2500);
+                if (ov.Cfg.ShowTips) tip.Show(TipName(idx) + (Shortcuts.ColorCombo(idx).Length > 0 ? "  (" + Shortcuts.Show(Shortcuts.ColorCombo(idx)) + ")" : ""), this, new Point((int)hover.R.X, (int)(hover.R.Bottom + 4 * S)), 2500);
         }
 
         protected override bool OnPress(MouseEventArgs e)

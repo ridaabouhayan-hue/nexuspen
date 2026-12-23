@@ -83,7 +83,8 @@ namespace NexusPen
         public int TimerSound = 0;              // 0 klankschaal, 1 drie tonen, 2 piano, 3 harp, 4 belletjes
         public int TimerRepeat = 0;             // 0 een keer, 1 twee keer, 2 drie keer, 3 tot je klikt
         public bool TimerMute;
-        public float TimerZoom = 1f;
+        public float TimerZoom = 1.5f;
+        public bool TimerBigger = false;       // vanaf 1.23.0 is de timer standaard anderhalf keer zo groot
         public int TimerView;                   // timer op het hele scherm: 0 cirkel, 1 alleen cijfers, 2 balk
         public float BarZoom = 1f;              // eigen grootte van de werkbalk (Grootte aanpassen via het logo)
         public int LastBoard = 1;               // het bord van de vorige keer (1 wit, 2 krijtbord, 3 zwart)
@@ -240,6 +241,8 @@ namespace NexusPen
             // strepen bijhouden kwam er in 1.3.13 bij: aan, tenzij je eerder zelf al iets had uitgezet
             if (!hasUsageV2) { if (s.UsageCats == 127) s.UsageCats = 255; s.UsageV2 = true; }
             if (existed && !hasV2) { if (s.ColorIndex >= 0 && s.ColorIndex < Palette.OldToNew.Length) s.ColorIndex = Palette.OldToNew[s.ColorIndex]; s.PaletteV2 = true; }
+            // de timer stond nog op de oude standaardgrootte: naar de nieuwe, een keer
+            if (!s.TimerBigger) { s.TimerBigger = true; if (Math.Abs(s.TimerZoom - 1f) < 0.01f) s.TimerZoom = 1.5f; }
             s.Clamp();
             return s;
         }

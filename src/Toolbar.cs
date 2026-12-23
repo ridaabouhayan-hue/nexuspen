@@ -15,9 +15,9 @@ namespace NexusPen
         // vervagen als je muis weggaat (Uiterlijk), maar niet met een open venstertje of tijdens groter maken
         protected override bool CanFade { get { return true; } }
         protected override bool StayAwake { get { return AnyPopupOpen || sizing; } }
-        public const string DefaultLayout = "muis,selecteer|pen,markeer,laser|vormen,tekst,gum|kleur,stempel,focus,loep,pixel|undo,bord,timer,foto,opnemen,afbeelding|opslaan,wis,instellingen,afsluiten,weg";
+        public const string DefaultLayout = "muis|pen,markeer,laser,vormen,tekst,gum,kleur|focus,loep|undo,wis|bord,timer,foto,opnemen|instellingen,weg";
 
-        // alle knoppen die in de balk kunnen; de losse vormen, Krijt en Opnieuw staan standaard in de bak
+        // alle knoppen die in de balk kunnen; wat niet in de standaardbalk staat, zit achter de drie puntjes (Meer)
         public static readonly string[] Catalog = { "muis", "selecteer", "pen", "krijt", "kalligrafie", "markeer", "laser", "vormen", "lijn", "pijl", "rechthoek", "cirkel",
             "tekst", "gum", "kleur", "snel", "stempel", "focus", "loep", "pixel", "timer", "undo", "redo", "wis", "bord", "foto", "opnemen", "afbeelding", "opslaan", "instellingen", "afsluiten", "weg" };
 
@@ -354,6 +354,7 @@ namespace NexusPen
             int total = 0;
             foreach (string k in layout) if (k != "|") total++;
             int limit = shortening ? Math.Max(1, Math.Min(total, shortenPreview)) : ov.Cfg.ShortenAt <= 0 || ov.Cfg.ShortenAt >= total ? total : ov.Cfg.ShortenAt;
+            if (!shortening && fitLimit > 0) limit = Math.Min(limit, fitLimit);
             extras = Extras(layout);
             overflow.Clear();
             // eerst weten wat er achter Meer gaat: dan kan Meer op een logische plek, voor Wegschuiven, Afsluiten en Instellingen
@@ -567,7 +568,7 @@ namespace NexusPen
                     break;
                 case "bord":
                     it = Button(r, "bord", Shortcuts.Tip(L.T("Bord: whiteboard of krijtbord, met lijnen en pagina's"), "bord"),
-                        delegate { Use(key); ClosePopups(); StopHoverOpen(); hoverKey = key; o.ToggleBoard(); }, null, delegate { return o.BoardMode != Board.None && o.DrawMode; });
+                        delegate { Use(key); ClosePopups(); StopHoverOpen(); hoverKey = key; o.ToggleBoard(); }, delegate { return o.BoardMode != Board.None && o.DrawMode; }, null);
                     break;
                 case "afbeelding":
                     it = Button(r, "afbeelding", L.T("Afbeelding toevoegen (of plak er een met Ctrl+V)"),
@@ -733,25 +734,55 @@ namespace NexusPen
         // De balk past altijd op het scherm: zo nodig kleiner, en helemaal binnen de rand.
         // Jouw eigen grootte blijft bewaard: is een scherm te klein (bijvoorbeeld bij dupliceren naar een beamer),
         // dan wordt de balk alleen tijdelijk kleiner. Komt je gewone scherm terug, dan heeft hij weer jouw maat.
-        public void FitBarToScreen()
+        public void FitBarToScreen() { FitBarToScreen(new Point(Left + 10, Top + 10)); }
+        void FitBarToScreen(Point c)
         {
             if (collapsed || docked) return;
-            Point c = new Point(Left + 10, Top + 10);
             Rectangle wa = Screen.FromPoint(c).WorkingArea;
             float want = W.UiScaleAt(c) * ov.Cfg.BarZoom;
-            if (Math.Abs(S - want) > want * 0.004f) { S = want; Point k0 = Location; Rebuild(); Location = k0; }
-            for (int tries = 0; tries < 2; tries++)
-            {
-                float fit = Math.Min(wa.Width * 0.98f / Math.Max(1, Width), wa.Height * 0.98f / Math.Max(1, Height));
-                if (fit >= 1f) break;
-                S = Math.Max(want * 0.25f, S * fit);
-                Point k = Location; Rebuild(); Location = k;
-            }
+            float wasS = S; int wasLimit = fitLimit;
+            FitLength(want, (vertical ? wa.Height : wa.Width) * 0.98f);
+            if (Math.Abs(S - wasS) > want * 0.004f || fitLimit != wasLimit) { Point k = Location; Rebuild(); Location = k; }
+            else S = wasS;
             int x = Math.Max(wa.Left, Math.Min(wa.Right - Width, Left)), y = Math.Max(wa.Top, Math.Min(wa.Bottom - Height, Top));
             if (x != Left || y != Top) Location = new Point(x, y);
         }
 
+        // Te lang voor dit scherm? Een beetje te lang: iets kleiner. Veel te lang (staand op een laag scherm):
+        // even groot, en de laatste knoppen gaan achter de drie puntjes. Dat is tijdelijk, je eigen balk verandert niet.
+        int fitLimit;   // 0 = alles past
+        void FitLength(float want, float room)
+        {
+            int total = 0;
+            foreach (string k in Layout(ov.Cfg)) if (k != "|") total++;
+            int n = ov.Cfg.ShortenAt > 0 ? Math.Min(ov.Cfg.ShortenAt, total) : total;
+            S = want; fitLimit = 0;
+            float len = LengthWith(n);
+            if (len <= room) return;
+            if (room / len < 0.85f)
+            {
+                while (n > 5 && len > room) len = LengthWith(--n);
+                fitLimit = n;
+            }
+            if (len > room) S = Math.Max(want * 0.25f, want * room / len);
+        }
+        float LengthWith(int n) { return HandleStart(n) + 12 * S + PadMain - 2 * S; }
+        public int FitLimitForTest { get { return fitLimit; } }
+
         protected override void AfterDpiChange() { FitBarToScreen(); }
+
+        // Liggend of staand gekozen in Instellingen: meteen draaien, en netjes langs de rand van dit scherm
+        public void Turn(bool standing)
+        {
+            if (ov.Cfg.Vertical == standing) return;
+            Rectangle wa = Screen.FromPoint(new Point(Left + 10, Top + 10)).WorkingArea;
+            ov.Cfg.Vertical = standing;
+            ov.ApplySettings();
+            if (vertical) Location = new Point(wa.Left + (int)(12 * S), wa.Top + (wa.Height - Height) / 2);
+            else Location = new Point(wa.Left + (wa.Width - Width) / 2, wa.Top + (int)(12 * S));
+            ov.Cfg.ToolbarX = Left; ov.Cfg.ToolbarY = Top; ov.Cfg.Save();
+            Usage.Log("stand", standing ? "staand" : "liggend", "instellingen");
+        }
 
         // Schermen veranderd (uitbreiden, dupliceren, beamer eraf, andere schaal): alles opnieuw passend en scherp
         public void ScreensChanged()
@@ -832,6 +863,14 @@ namespace NexusPen
             // gewoon een knop met drie puntjes ("meer"), zoals de andere knoppen (zonder rand en zonder getal)
             Theme t = T;
             bool open = IsOpen(overflowPopup);
+            // het gereedschap dat je nu gebruikt zit hierachter: dan is dit de gekozen knop
+            string now = ov.DrawMode ? Pro.ToolKey(ov.CurrentTool) : null;
+            if (now != null && !byKey.ContainsKey(now) && Array.IndexOf(Catalog, now) >= 0)
+            {
+                it.Icon = vertical ? "puntjesstaand" : "puntjes"; it.Active = delegate { return true; };
+                it.Paint = null; PaintItem(g, it); it.Paint = PaintOverflow; it.Icon = null; it.Active = null;
+                return;
+            }
             if (h || open)
                 using (SolidBrush b = new SolidBrush(t.Hover)) using (GraphicsPath gp = Svg.RoundRect(Highlight(it.R), 7 * S)) g.FillPath(b, gp);
             Icons.Draw(g, vertical ? "puntjesstaand" : "puntjes", it.R, IconSize, t.Icon, StrokeW);
@@ -940,7 +979,7 @@ namespace NexusPen
             ov.Cfg.BarLayout = LayoutString(keys);
             ov.Cfg.Save();
             ClosePopups();
-            Point loc = Location; Rebuild(); Location = loc;
+            Point loc = Location; Rebuild(); Location = loc; FitBarToScreen();
             ov.RefreshSettingsWindow();
             Usage.Log("werkbalk", "erbij vanuit meer", key);
         }
@@ -974,6 +1013,7 @@ namespace NexusPen
                 shortenTotal = 0;
                 foreach (string k in Layout(ov.Cfg)) if (k != "|") shortenTotal++;
                 shortenPreview = ov.Cfg.ShortenAt > 0 ? Math.Min(ov.Cfg.ShortenAt, shortenTotal) : shortenTotal;
+                if (fitLimit > 0) shortenPreview = Math.Min(shortenPreview, fitLimit);
                 shortenAnchor = vertical ? Top : Left;
                 shortenArea = Screen.FromRectangle(Bounds).WorkingArea;
                 shortenOffset = (vertical ? e.Y : e.X) - HandleStart(shortenPreview);
@@ -1001,16 +1041,19 @@ namespace NexusPen
             Point m = Control.MousePosition;
             Rectangle wa = Screen.FromPoint(m).WorkingArea;
             int edge = (int)(28 * S);
-            // alleen aan een echte buitenrand (niet de naad tussen twee schermen), en alleen als de balk in de andere stand past
+            // alleen aan een echte buitenrand (niet de naad tussen twee schermen). Past hij in de andere stand niet, dan maakt FitBarToScreen hem passend.
+            bool full = !vertical && Width > wa.Width - 120;   // van rand tot rand: dan is hij altijd dicht bij de zijkant
             bool nl = m.X - wa.Left < edge && Outer(new Point(wa.Left - 4, m.Y)), nr = wa.Right - m.X < edge && Outer(new Point(wa.Right + 4, m.Y));
             bool nt = m.Y - wa.Top < edge && Outer(new Point(m.X, wa.Top - 4)), nb = wa.Bottom - m.Y < edge && Outer(new Point(m.X, wa.Bottom + 4));
             bool want = vertical;
-            if (!vertical && (nl || nr) && !nt && !nb && Width <= wa.Height - 20) want = true;
-            else if (vertical && (nt || nb) && !nl && !nr && Height <= wa.Width - 20) want = false;
+            if (full) { }
+            else if (!vertical && (nl || nr) && !nt && !nb) want = true;
+            else if (vertical && (nt || nb) && !nl && !nr) want = false;
             if (want != vertical)
             {
                 vertical = want; ov.Cfg.Vertical = want;
                 Rebuild();
+                FitBarToScreen(m);
                 // de muis houdt de balk op ongeveer dezelfde plek vast (bij de greep)
                 grab = gripItem != null ? new Point((int)(gripItem.R.X + gripItem.R.Width / 2), (int)(gripItem.R.Y + gripItem.R.Height / 2)) : new Point(Width / 2, Height / 2);
                 Usage.Log("stand", want ? "staand" : "liggend", "slepen naar de rand");
@@ -1049,6 +1092,7 @@ namespace NexusPen
         void EndDrag()
         {
             dragging = false;
+            FitBarToScreen();   // een ander scherm kan hoger of lager zijn
             if (ov.BoardMode != Board.None) ov.Rebuild();   // de lijnen op het bord houden rekening met waar de balk staat
             ov.Cfg.ToolbarX = Left; ov.Cfg.ToolbarY = Top; ov.Cfg.Save();
             ov.RefreshSettingsWindow();
@@ -1111,12 +1155,14 @@ namespace NexusPen
             shortening = false;
             if (edgeGrow != null) edgeGrow.Stop();
             Capture = false;
-            ov.Cfg.ShortenAt = shortenPreview >= shortenTotal ? 0 : shortenPreview;
+            // was hij al korter omdat het scherm te klein is, en liet je hem zo? Dan blijft je eigen keuze staan
+            if (fitLimit <= 0 || shortenPreview != fitLimit) ov.Cfg.ShortenAt = shortenPreview >= shortenTotal ? 0 : shortenPreview;
             ov.Cfg.Save();
             Usage.Log("inkorten", ov.Cfg.ShortenAt.ToString(), "balk");
             Point k = Location;
             Rebuild();
             Location = k;
+            FitBarToScreen();
             EnsureOnScreen();
             ov.Cfg.ToolbarX = Left; ov.Cfg.ToolbarY = Top; ov.Cfg.Save();
         }
@@ -1362,7 +1408,7 @@ namespace NexusPen
             ov.Cfg.BarLayout = LayoutString(keys);
             ov.Cfg.Save();
             Usage.Log("verberg", key, "rechtsklik");
-            Point k = Location; Rebuild(); Location = k;
+            Point k = Location; Rebuild(); Location = k; FitBarToScreen();
             ov.RefreshSettingsWindow();
         }
 
@@ -1375,6 +1421,15 @@ namespace NexusPen
             if (!byKey.TryGetValue(key, out it)) it = logoItem;
             Point p = PointToScreen(new Point((int)it.R.X, (int)it.R.Y));
             return new Rectangle(p, new Size((int)it.R.Width, (int)it.R.Height));
+        }
+
+        // Waar hoort een los venster (de timer) bij? Bij zijn knop, anders bij Meer, het logo of het randje
+        public Rectangle AnchorFor(string key, out bool standing)
+        {
+            standing = vertical;
+            if (IsOpen(tile)) return tile.Bounds;
+            if (IsOpen(lipje)) { standing = lipje.Vertical; return lipje.Bounds; }
+            return ScreenRect(byKey.ContainsKey(key) ? key : byKey.ContainsKey("meer") ? "meer" : "logo");
         }
 
         void TogglePopup<T2>(ref T2 popup, string key) where T2 : BarForm
@@ -1459,7 +1514,7 @@ namespace NexusPen
         {
             ov.Cfg.ShortenAt = 0; ov.Cfg.Save();
             ClosePopups();
-            Point k = Location; Rebuild(); Location = k;
+            Point k = Location; Rebuild(); Location = k; FitBarToScreen();
             ov.RefreshSettingsWindow();
         }
 
@@ -1609,6 +1664,8 @@ namespace NexusPen
             if (it == null || it.R.Width <= 0) return Point.Empty;
             return PointToScreen(new Point((int)Math.Round(it.R.X + it.R.Width / 2), (int)Math.Round(it.R.Y + it.R.Height / 2)));
         }
+
+        public ColorPopup ColorsForTest { get { return colorPopup; } }
 
         // Voor de zelftest op GitHub
         public void OpenForTest(string key)
@@ -1796,12 +1853,9 @@ namespace NexusPen
             if (IsDisposed || !Visible || collapsed || docked) return;
             Point mouse = Control.MousePosition;
             Rectangle wa = Screen.FromRectangle(Bounds).WorkingArea, b = Bounds;
-            // alleen als je de balk echt hebt versleept, en alleen als hij in de andere stand ook past
+            // alleen als je de balk echt hebt versleept
             if (Math.Abs(b.X - moveStart.X) + Math.Abs(b.Y - moveStart.Y) < 8) return;
-            if (!vertical && b.Width > wa.Height - 40) return;
-            if (vertical && b.Height > wa.Width - 40) return;
             if (!vertical && b.Width > wa.Width - 120) return;
-            if (vertical && b.Height > wa.Height - 120) return;
             bool left = b.Left <= wa.Left, right = b.Right >= wa.Right, top = b.Top <= wa.Top, bottom = b.Bottom >= wa.Bottom;
             bool wantVertical = vertical;
             if (!vertical && (left || right) && !top && !bottom) wantVertical = true;
