@@ -131,6 +131,7 @@ namespace NexusPen
                     try { using (Process old = Process.GetProcessById(oldPid)) old.WaitForExit(15000); } catch { }
             }
             Overlay.StartCollapsed = Array.IndexOf(args, "--opstarten") >= 0;   // bij het opstarten van Windows: ingeklapt beginnen
+            if (StorePackage.StartedByWindows()) Overlay.StartCollapsed = true;   // (in het Store-pakket kan Windows geen --opstarten meegeven)
             bool created;
             using (Mutex m = new Mutex(true, SelfTest ? "NexusPen_Zelftest" : "NexusPen_EenKeerStarten", out created))
             {
@@ -172,7 +173,6 @@ namespace NexusPen
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 // eerst akkoord met de voorwaarden (een keer, en opnieuw als ze veranderen); anders start NexusPen niet
-                if (StorePackage.StartedByWindows()) Overlay.StartCollapsed = true;   // (in het Store-pakket kan Windows geen --opstarten meegeven)
                 if (!SelfTest && !About.AskConsent()) { Log.Info("Niet akkoord met de voorwaarden: afgesloten"); return 0; }
                 if (!SelfTest) StartWatchdog();
                 Overlay main = new Overlay();

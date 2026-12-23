@@ -99,7 +99,7 @@ namespace NexusPen
             look("starten met Windows staat uit", delegate { return StartsWithWindows() ? null : "uit"; });
             look("aanzetten", delegate { return SetStartsWithWindows(true) ? "aan" : null; });
             look("uitzetten", delegate { return SetStartsWithWindows(false) ? null : "uit"; });
-            look("hoe gestart", delegate { return StartedByWindows() ? null : "gewoon"; });
+            look("hoe gestart", delegate { string k = StartKind(); return k == "StartupTask" ? null : k; });
             look("echte map", delegate { File.WriteAllText(Path.Combine(dir, "proef.txt"), "x"); string r = RealPath(Path.Combine(dir, "proef.txt")); return r.IndexOf("\\LocalCache\\Roaming\\", StringComparison.Ordinal) > 0 && File.Exists(r) ? r : null; });
             look("veilig bewaren", delegate { string f = Path.Combine(dir, "proef.ini"); SafeFile.Write(f, "a", true); SafeFile.Write(f, "b", true); return SafeFile.ReadLines(f)[0] == "b" && File.Exists(f + ".bak") ? "met reservekopie" : null; });
             look("lijst van Windows lezen", delegate { return StoreShop.ProveForTest(Path.Combine(dir, "proef.txt")) == 1 ? "1 byte" : null; });
@@ -114,20 +114,23 @@ namespace NexusPen
             });
             sb.AppendLine(ok ? "KLAAR" : "MISLUKT");
             string tmp = Path.Combine(dir, "pakkettest.tmp"); File.WriteAllText(tmp, sb.ToString(), Encoding.UTF8);
-            File.Move(tmp, Path.Combine(dir, "pakkettest.txt"));
+            string done = Path.Combine(dir, "pakkettest.txt"); if (File.Exists(done)) File.Delete(done);
+            File.Move(tmp, done);
             return ok ? 0 : 1;
+        }
+
+        static string StartKind()
+        {
+            Type t = WinRt.Find("Windows.ApplicationModel.AppInstance");
+            object a = WinRt.Unwrap(delegate { return t.GetMethod("GetActivatedEventArgs", Type.EmptyTypes).Invoke(null, null); });
+            return a == null ? "onbekend" : WinRt.Get(WinRt.Find("Windows.ApplicationModel.Activation.IActivatedEventArgs"), a, "Kind").ToString();
         }
 
         // Heeft Windows NexusPen net zelf gestart (bij het aanmelden)? Dan beginnen we ingeklapt.
         public static bool StartedByWindows()
         {
             if (!packaged) return false;
-            try
-            {
-                Type t = WinRt.Find("Windows.ApplicationModel.AppInstance");
-                object a = WinRt.Unwrap(delegate { return t.GetMethod("GetActivatedEventArgs", Type.EmptyTypes).Invoke(null, null); });
-                return a != null && WinRt.Get(WinRt.Find("Windows.ApplicationModel.Activation.IActivatedEventArgs"), a, "Kind").ToString() == "StartupTask";
-            }
+            try { return StartKind() == "StartupTask"; }
             catch (Exception ex) { Log.Info("Hoe gestart: niet bekend (" + WinRt.Short(ex) + ")"); return false; }
         }
     }

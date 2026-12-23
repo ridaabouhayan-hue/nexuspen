@@ -278,7 +278,12 @@ static class Tests {
     {
       string mt = Report.MailTo();
       Check(mt.StartsWith("mailto:" + About.Mail + "?subject=") && mt.Length <= 2000 && mt.IndexOf(' ') < 0, "Probleem melden: de mail past (" + mt.Length + " tekens)");
-      Check(Report.Text(60).Contains("NexusPen " + Program.Version), "Probleem melden: de versie staat erin");
+      Check(Report.Text().Contains("NexusPen " + Program.Version), "Probleem melden: de versie staat erin");
+      var lg = new List<string>(); lg.Add("2026-12-01 10:00:00 FOUT Afbeelding openen"); lg.Add(@"System.IO.FileNotFoundException: kan niet 'D:\Leerlingen\Fatima.jpg' openen"); for (int i = 0; i < 40; i++) lg.Add("   bij stap " + i);
+      for (int i = 0; i < 200; i++) lg.Add("2026-12-02 10:00:00 INFO Start NexusPen " + i);
+      string rt = Report.Text(lg.ToArray());
+      Check(rt.Contains("Afbeelding openen") && rt.Contains("FileNotFoundException") && rt.IndexOf("FOUT") < rt.IndexOf("INFO"), "Probleem melden: de fout staat er altijd in, bovenaan");
+      Check(!rt.Contains("Fatima") && !rt.Contains("Leerlingen") && Report.Private(@"bewaren in \\school\home\r.naam\x.png lukt niet").IndexOf("naam") < 0, "Probleem melden: geen namen van mappen en bestanden");
       Check(StorePackage.RealPath(@"C:\\x\\y") == @"C:\\x\\y", "Zonder pakket blijft een map gewoon die map");
     }
 

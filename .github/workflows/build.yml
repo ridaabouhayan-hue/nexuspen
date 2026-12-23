@@ -103,8 +103,6 @@ jobs:
         timeout-minutes: 6
         run: powershell -ExecutionPolicy Bypass -File tests\store-pakket.ps1
       - name: Keuring van Microsoft (App Certification Kit)
-        if: always()
-        continue-on-error: true
         timeout-minutes: 12
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File tests\store-keuring.ps1

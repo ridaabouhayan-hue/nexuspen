@@ -49,7 +49,7 @@ try {
   Check ([bool]($s -match '^MakerView=0$')) "Geen pagina Gebruik voor een klant"
   Check (-not (Test-Path (Join-Path $plain "instellingen.ini"))) "Niets op de gewone plek"
   Start-Sleep 25   # de Store krijgt de tijd om te antwoorden
-  Check (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue).HasExited) "Blijft draaien"
+  Check ($null -ne (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) "Blijft draaien"
   Stop-Pen
   Start-Process $app
   Check ((Wait-Screen 8) -eq [IntPtr]::Zero -and $null -ne (Get-Process NexusPen -ErrorAction SilentlyContinue)) "Volgende start: geen akkoordscherm meer"

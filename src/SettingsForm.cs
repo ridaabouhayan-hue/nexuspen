@@ -548,7 +548,8 @@ namespace NexusPen
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         // In het Store-pakket regelt Windows het starten. Vragen kan even duren: naast het venster
-        static bool startsWithWindows, startAsked;
+        bool startsWithWindows, startAsked;
+        protected override void OnActivated(EventArgs e) { base.OnActivated(e); if (StorePackage.Active && startAsked) { startAsked = false; AskAutostart(); } }   // misschien net in Windows zelf veranderd
         void AskAutostart()
         {
             if (startAsked) return;
@@ -2100,7 +2101,7 @@ namespace NexusPen
             y = Toggle(y, L.T("Uitleg bij de knoppen"), null, delegate { return Cfg.ShowTips; }, delegate(bool v) { Cfg.ShowTips = v; }) + 8 * S;
             y = Para(y, L.T("Loopt er iets vast? Druk op Esc."), 30 * S);
             float bx = contentX;
-            bx += Button(bx, y + 6 * S, L.T("Probleem melden"), "mail", delegate { using (ReportForm f = new ReportForm(Cfg)) f.ShowDialog(this); }, true) + 10 * S;
+            bx += Button(bx, y + 6 * S, L.T("Probleem melden"), "mail", delegate { ReportForm.Show(ov, this); }, true) + 10 * S;
             bx += Button(bx, y + 6 * S, L.T("Foutlog openen"), "info", delegate
             {
                 if (!File.Exists(Log.FilePath)) { Notice(L.T("Er zijn nog geen fouten gelogd.")); return; }
