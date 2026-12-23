@@ -73,7 +73,8 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
   - 23-12-2026 (Claude Code): alle voorbeelden op het eerste scherm opnieuw gemaakt en haarscherp: de app tekent ze groot (`AdSharp`, dia's `g-*`) en ze worden daarna verkleind. Ook de vormen staan er nu bij (kader, pijl en cirkel samen, elk in een eigen kleur). Staat in Stitch. Het Pen-filmpje is van dichtbij gemaakt, met een zichtbare muis (`AdCloseUp`, afwerken met `docs/marketing/filmpje-afwerken.sh`). Nog te doen: de andere filmpjes op dezelfde manier, als Rida het Pen-filmpje goed vindt.
   - 23-12-2026 (Claude Code): alle filmpjes op de website opnieuw opgenomen, van dichtbij en met een zichtbare muis (`docs/marketing/alle-filmpjes.sh` werkt ze af, het vergrootglas apart met `vergrootglas-afwerken.sh`).
   - 23-12-2026 (Claude Code): een stuk om NexusPen op de pagina zelf te proberen is gemaakt en weer weggehaald. Keuze van Rida: onnodig, wie wil proberen downloadt de app.
-  - Nog nodig van Rida: Store-link, btw-nummer en adres in de voettekst, en een keuze over de tekst over terugbetalen in de License Terms (de Store regelt terugbetalen, niet wij).
+  - 23-12-2026 (Claude Code): License Terms: terugbetalen loopt via de Microsoft Store (keuze van Rida). Btw-nummer en adres staan niet meer in de voettekst; de voettekst verwijst met "Company details" naar punt 1 van de License Terms.
+  - Nog nodig van Rida: Store-link, en voor "Company details" het adres bij de KVK, het btw-identificatienummer (nooit het omzetbelastingnummer) en een telefoonnummer.
 - [ ] Store-pagina invullen en NexusPen indienen
 
 ## Gegevens uit Partner Center (invullen zodra bekend)
