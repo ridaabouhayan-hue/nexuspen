@@ -100,18 +100,17 @@ namespace NexusPen
             Cfg.OutlineColor = 2;       // rand om tekst: automatisch
             AdClip("00-bars", "0-wallpaper", AdBarsPrep, AdBars);
             AdClip("12-themes", "0-wallpaper", AdThemesPrep, AdThemes);
-            AdClip("11-record", "1-chart", AdRecord);
+            AdClip("11-record", "c-chart", AdRecordPrep, AdRecord);
             AdClip("01-pen", "c-chart", AdPenPrep, AdPen);
-            AdClip("02-highlighter", "2-article", AdMarker);
-            AdClip("03-text", "3-diagram", AdText);
-            AdClip("04-laser", "1-chart", AdLaser);
-            AdClip("05-spotlight", "2-article", AdSpotlight);
-            AdClip("06-magnifier", "4-timetable", AdMagnifier);
-            AdClip("07-board", "1-chart", AdBoard);
-            AdClip("08-timer", "2-article", AdTimer);
-            AdClip("08b-timer-full", "2-article", AdTimerFull);
-            AdClip("09-stamps", "2-article", AdStamps);
-            AdClip("10-hide", "1-chart", AdHidePrep, AdHide);
+            AdClip("02-highlighter", "c-sentence", AdMarkerPrep, AdMarker);
+            AdClip("03-text", "c-diagram", AdTextPrep, AdText);
+            AdClip("04-laser", "c-chart", AdLaserPrep, AdLaser);
+            AdClip("05-spotlight", "c-reading", AdSpotlightPrep, AdSpotlight);
+            AdClip("06-magnifier", "c-smallprint", AdMagnifierPrep, AdMagnifier);
+            AdClip("07-board", "c-chart", AdBoardPrep, AdBoard);
+            AdClip("08-timer", "c-reading", AdTimerPrep, AdTimer);
+            AdClip("09-stamps", "c-steps", AdStampsPrep, AdStamps);
+            AdClip("10-hide", "c-chart", AdHidePrep, AdHide);
             try { AdStills(); } catch (Exception ex) { Console.Error.WriteLine("Reclame beelden: " + ex); }
             try { AdScenes(); } catch (Exception ex) { Console.Error.WriteLine("Reclame scenes: " + ex); }
             try { AdSharp(); } catch (Exception ex) { Console.Error.WriteLine("Reclame scherp: " + ex); }
@@ -349,14 +348,15 @@ namespace NexusPen
         // ---------- de filmpjes
         // ---------- van dichtbij: een grote werkbalk met weinig knoppen, en een muis die je goed ziet
         Point adBarWas; string adLayoutWas;
-        void AdCloseUp(string layout, float size)
+        void AdCloseUp(string layout, float size) { AdCloseUp(layout, size, 30); }
+        void AdCloseUp(string layout, float size, int top)
         {
             adBarWas = toolbar.Location; adLayoutWas = Cfg.BarLayout;
             Cfg.BarLayout = layout; ApplySettings();
             W.ScaleForTest = size / Cfg.BarZoom;
             toolbar.FitBarToScreen(); AdWait(100);
             Rectangle sb = Screen.PrimaryScreen.Bounds;
-            toolbar.Location = new Point(sb.X + (sb.Width - toolbar.Width) / 2, sb.Y + 30);
+            toolbar.Location = new Point(sb.X + (sb.Width - toolbar.Width) / 2, sb.Y + top);
             toolbar.Refresh2(); AdWait(150);
             Console.WriteLine("Reclame dichtbij: balk " + toolbar.Bounds + ", schaal " + toolbar.S);
             using (Bitmap b = AdArrow(4.2f))
@@ -404,15 +404,28 @@ namespace NexusPen
             System.Windows.Forms.Cursor.Position = AdScreen(AdPt(1180, 470));
         }
 
-        void AdPen()
+        // rustig naar een knop en klikken; daarna hoort bij het gereedschap de cursor die NexusPen zelf laat zien
+        void AdPick(string key, Bitmap cursor)
         {
-            Point knop = toolbar.ButtonCenterForTest("pen");
+            Point knop = toolbar.ButtonCenterForTest(key);
+            if (knop == Point.Empty) { Console.WriteLine("Reclame: knop " + key + " niet gevonden"); return; }
             AdWait(250);
             AdGlide(new PointF(knop.X - vs.X, knop.Y - vs.Y), 800);
             AdWait(200);
-            toolbar.OpenForTest("pen");
-            AdToolCursor(ToolCursor.Circle(PenWidth, CurrentColor));
+            toolbar.OpenForTest(key);
+            if (cursor != null) AdToolCursor(cursor);
             AdWait(450);
+        }
+        void AdPrep(string layout)
+        {
+            SetTool(Tool.Mouse);
+            AdCloseUp(layout, 2.6f);
+            System.Windows.Forms.Cursor.Position = AdScreen(AdPt(1180, 470));
+        }
+
+        void AdPen()
+        {
+            AdPick("pen", ToolCursor.Circle(PenWidth, CurrentColor));
             List<PointF> lus = AdLoop(916, 389, 200, 82);
             AdGlide(lus[0], 550);
             AdDraw(lus, 1000);
@@ -421,152 +434,170 @@ namespace NexusPen
             AdWait(1500);
         }
 
+        void AdMarkerPrep() { SetColor(4); SetTool(Tool.Marker); SetWidth(50); AdPrep("muis|pen,markeer|vormen,tekst,gum|kleur|undo"); }
         void AdMarker()
         {
-            SetColor(4);   // geel
-            AdButton("markeer", delegate { SetTool(Tool.Marker); });
-            SetWidth(26 * AdScale);
-            AdDraw(AdLine(306, 446, 1052, 446, 1.2f), 900);
-            AdDraw(AdLine(930, 692, 1292, 692, 1.2f), 600);
-            AdWait(1100);
-            AdClear();
+            float w = Render.MarkerWidth(PenWidth); Color c = Color.FromArgb(110, CurrentColor);
+            AdPick("markeer", Cfg.MarkerFlat ? ToolCursor.Nib(Render.MarkerNib(w), w, c) : ToolCursor.Circle(w, c));
+            List<PointF> l = AdLine(165, 768, 1615, 768, 0);
+            AdGlide(l[0], 600);
+            AdDraw(l, 1500);
+            AdWait(1500);
         }
 
+        void AdTextPrep() { SetColor(1); Cfg.OutlineColor = 1; Cfg.TextSize = 28; AdPrep("muis|pen,markeer|vormen,tekst,gum|kleur|undo"); }
         void AdText()
         {
-            SetColor(1);   // blauw
-            AdButton("tekst", delegate { SetTool(Tool.Text); });
-            AdTap(196, 610); AdType("evaporation", 75);
-            AdTap(1106, 340); AdType("condensation", 75);
+            AdPick("tekst", AdBeam());
+            AdGlide(AdPt(215, 560), 600); AdTap(215, 560); AdType("evaporation", 85);
+            AdWait(200);
+            AdGlide(AdPt(1225, 330), 600); AdTap(1225, 330); AdType("condensation", 85);
             TypingKey(new KeyEventArgs(Keys.Escape));
-            AdWait(1100);
-            AdClear();
+            AdWait(1500);
+            Cfg.OutlineColor = 2; Cfg.TextSize = 40;
+        }
+        // de tekstcursor van Windows, groot
+        static Bitmap AdBeam()
+        {
+            Bitmap b = new Bitmap(96, 96, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(b))
+            using (Pen p = new Pen(Color.Black, 5))
+            {
+                g.DrawLine(p, 48, 12, 48, 84); g.DrawLine(p, 36, 12, 60, 12); g.DrawLine(p, 36, 84, 60, 84);
+            }
+            return b;
         }
 
+        void AdLaserPrep() { SetColor(2); SetTool(Tool.Laser); SetWidth(9); AdPrep("muis|pen,markeer|laser,tekst,gum|kleur|undo"); }
         void AdLaser()
         {
-            SetColor(2);
-            AdButton("laser", delegate { SetTool(Tool.Laser); });
+            AdPick("laser", ToolCursor.Circle(18, CurrentColor));
             float[] xs = { 170, 313, 457, 600, 744, 887, 1031, 1174, 1318, 1461, 1605, 1750 };
-            float[] ys = { 890, 870, 882, 840, 850, 805, 814, 770, 750, 718, 696, 660 };
+            float[] ys = { 940, 916, 926, 880, 890, 840, 846, 800, 776, 744, 722, 680 };
             List<PointF> l = new List<PointF>();
             for (int i = 0; i < xs.Length - 1; i++)
-                for (int k = 0; k < 8; k++) { float t = k / 8f; l.Add(AdPt(xs[i] + (xs[i + 1] - xs[i]) * t, ys[i] + (ys[i + 1] - ys[i]) * t - 22)); }
-            l.Add(AdPt(xs[xs.Length - 1], ys[ys.Length - 1] - 22));
-            AdDraw(l, 1500);
-            AdWait(1700);
+                for (int k = 0; k < 8; k++) { float t = k / 8f; l.Add(AdPt(xs[i] + (xs[i + 1] - xs[i]) * t, ys[i] + (ys[i + 1] - ys[i]) * t - 45)); }
+            l.Add(AdPt(xs[xs.Length - 1], ys[ys.Length - 1] - 45));
+            AdGlide(l[0], 600);
+            AdDraw(l, 1700);
+            AdWait(1900);
         }
 
+        void AdSpotlightPrep() { AdPrep("muis|pen,markeer|focus,tekst,gum|kleur|undo"); Cfg.FocusShape = 1; Cfg.FocusRadius = 450; }
         void AdSpotlight()
         {
-            Cfg.FocusShape = 1;   // rechthoek, om een zin te lezen
-            AdButton("focus", delegate { SetTool(Tool.Focus); });
-            PointF[] stops = { AdPt(700, 385), AdPt(1050, 445), AdPt(700, 538), AdPt(860, 692) };
-            System.Windows.Forms.Cursor.Position = AdScreen(stops[0]); SimMove(Mouse(MouseButtons.None, stops[0]));
-            AdWait(500);
-            for (int i = 1; i < stops.Length; i++)
-            {
-                PointF a = stops[i - 1], b = stops[i];
-                for (int f = 1; f <= 30; f++)
-                {
-                    double t = Ease(f / 30.0);
-                    PointF p = new PointF((float)(a.X + (b.X - a.X) * t), (float)(a.Y + (b.Y - a.Y) * t));
-                    System.Windows.Forms.Cursor.Position = AdScreen(p); SimMove(Mouse(MouseButtons.None, p)); AdWait(16);
-                }
-                AdWait(550);
-            }
+            AdPick("focus", null);
+            for (int i = 0; i < 3; i++) { AdSweep(AdPt(960, 375 + i * 270), 700); AdWait(1000); }
             SetTool(Tool.Mouse);
-            AdWait(300);
-            Cfg.FocusShape = 0;
+            Cfg.FocusShape = 0; Cfg.FocusRadius = 160;
+        }
+        // de muis verplaatsen terwijl NexusPen hem volgt
+        void AdSweep(PointF b, int ms)
+        {
+            Point s0 = System.Windows.Forms.Cursor.Position; PointF a = new PointF(s0.X - vs.X, s0.Y - vs.Y);
+            int n = Math.Max(1, ms / 16); Stopwatch sw = Stopwatch.StartNew();
+            for (int f = 1; f <= n; f++)
+            {
+                while (sw.Elapsed.TotalMilliseconds < f * (double)ms / n) { Application.DoEvents(); Thread.Sleep(1); }
+                double t = Ease(f / (double)n);
+                PointF p = new PointF((float)(a.X + (b.X - a.X) * t), (float)(a.Y + (b.Y - a.Y) * t));
+                System.Windows.Forms.Cursor.Position = AdScreen(p); SimMove(Mouse(MouseButtons.None, p));
+            }
         }
 
+        void AdMagnifierPrep() { AdPrep("muis|pen,markeer|loep,tekst,gum|kleur|undo"); Loupe.Border = 6; Cfg.LoupeZoom = 2.5f; }
         void AdMagnifier()
         {
-            // het vergrootglas volgt de wijzer: meteen boven de tabel beginnen (niet eerst langs de balk)
-            System.Windows.Forms.Cursor.Position = AdScreen(AdPt(230, 545));
-            SetTool(Tool.Loupe);
+            Point knop = toolbar.ButtonCenterForTest("loep");
+            AdWait(250);
+            AdGlide(new PointF(knop.X - vs.X, knop.Y - vs.Y), 800);
+            AdWait(200);
+            // het glas iets kleiner dan de balk, anders is de tekst eromheen niet meer te zien
+            float was = W.ScaleForTest; W.ScaleForTest = 1.9f;
+            toolbar.OpenForTest("loep");
+            AdToolCursor(new Bitmap(32, 32, PixelFormat.Format32bppArgb));   // bij het vergrootglas laat NexusPen geen muis zien
+            W.ScaleForTest = was;
+            AdWait(150);
+            AdGlide(AdPt(330, 610), 800);
             AdWait(500);
-            AdGlide(AdPt(1180, 545), 1600);
-            AdWait(400);
-            AdGlide(AdPt(1180, 597), 500);
-            AdWait(500);
-            SetTool(Tool.Mouse);
-            AdWait(300);
+            AdGlide(AdPt(1130, 610), 3000);
+            AdWait(1200);
+            SetTool(Tool.Mouse); Loupe.Border = 3;
         }
 
+        void AdBoardPrep() { Cfg.BoardBg = 2; Cfg.BoardZoom = 1f; Cfg.TextSize = 36; SetColor(1); AdPrep("muis|pen,markeer|bord,vormen,tekst|kleur|undo"); }
         void AdBoard()
         {
-            Cfg.BoardBg = 2;   // ruitjes
-            AdButton("bord", delegate { SetBoard(Board.White); });
-            if (toolbar != null) toolbar.ClosePopups();
+            AdPick("bord", null);
+            toolbar.ClosePopups();
             if (BoardMode == Board.None) SetBoard(Board.White);
-            AdWait(350);
-            SetColor(1);
-            SetTool(Tool.Rect); SetWidth(4 * AdScale);
-            AdDraw(AdLine(520, 430, 860, 600, 0), 450);
-            AdDraw(AdLine(1060, 430, 1400, 600, 0), 450);
-            SetColor(2); SetTool(Tool.Arrow);
-            AdDraw(AdLine(880, 515, 1040, 515, 0), 380);
-            SetColor(0); SetTool(Tool.Text);
-            AdTap(620, 488); AdType("Idea", 80);
-            AdTap(1170, 488); AdType("Test", 80);
+            AdWait(500);
+            const float v = 83.2f;   // een vakje van het ruitjesbord
+            SetColor(1); SetTool(Tool.Rect); SetWidth(9); AdToolCursor(ToolCursor.Circle(PenWidth, CurrentColor));
+            AdDraw(AdLine(3 * v, 5 * v, 9 * v, 9 * v, 0), 600);
+            AdDraw(AdLine(14 * v, 5 * v, 20 * v, 9 * v, 0), 600);
+            SetColor(2); SetTool(Tool.Arrow); SetWidth(9); AdToolCursor(ToolCursor.Circle(PenWidth, CurrentColor));
+            AdDraw(AdLine(9.5f * v, 7 * v, 13.5f * v, 7 * v, 0), 500);
+            SetColor(0); SetTool(Tool.Text); AdToolCursor(AdBeam());
+            AdTap(4.9f * v, 7 * v); AdType("Idea", 90);
+            AdTap(15.9f * v, 7 * v); AdType("Test", 90);
             TypingKey(new KeyEventArgs(Keys.Escape));
-            AdWait(1000);
-            ClearAll(); SetBoard(Board.None);
-            AdWait(300);
+            AdWait(1500);
+            Cfg.TextSize = 40;
         }
 
+        void AdTimerPrep() { Cfg.TimerZoom = 1f; AdPrep("muis|pen,markeer|timer,tekst,gum|kleur|undo"); }
         void AdTimer()
         {
-            Cfg.TimerZoom = 2f;   // groter (zoals met het muiswiel)
-            AdButton("timer", delegate { ToggleTimer(); });
+            AdPick("timer", null);
             if (!TimerVisible) ToggleTimer();
-            if (lesTimer != null) { lesTimer.StartForMarketing(30); UpdateInkCovers(); }
-            AdGlide(AdPt(1500, 980), 500);
-            AdWait(3200);
-            if (lesTimer != null) lesTimer.StopForMarketing();
+            lesTimer.StartForMarketing(5 * 60); UpdateInkCovers();
+            AdWait(500);
+            Point vol = lesTimer.FullButtonForTest;
+            if (vol != Point.Empty) AdGlide(new PointF(vol.X - vs.X, vol.Y - vs.Y), 700);
+            AdWait(700);
+            W.ScaleForTest = 1.2f;
+            lesTimer.FullForTest(); UpdateInkCovers();
+            AdWait(3000);
         }
 
-        void AdTimerFull()
-        {
-            Cfg.TimerZoom = 1f;
-            ToggleTimer();
-            if (lesTimer != null) { lesTimer.StartForMarketing(5 * 60); lesTimer.FullForTest(); UpdateInkCovers(); }
-            AdWait(3600);
-            if (lesTimer != null) { lesTimer.StopForMarketing(); lesTimer.ExitFull(); }
-        }
-
+        void AdStampsPrep() { Cfg.StampKind = 4; Cfg.StampNext = 1; Cfg.StampPx = 54; AdPrep("muis|pen,markeer|stempel,tekst,gum|kleur|undo"); }
         void AdStamps()
         {
-            Cfg.StampKind = 4; Cfg.StampNext = 1;   // nummers: 1, 2, 3
-            AdButton("stempel", delegate { SetTool(Tool.Stamp); });
-            if (toolbar != null) toolbar.ClosePopups();
-            SetTool(Tool.Stamp);
-            AdTap(120, 386); AdWait(200);
-            AdTap(120, 539); AdWait(200);
-            AdTap(120, 692);
-            AdWait(1200);
-            AdClear();
+            AdPick("stempel", null);
+            toolbar.ClosePopups(); SetTool(Tool.Stamp);
+            for (int i = 0; i < 3; i++)
+            {
+                Stroke st = new Stroke(); st.Tool = Tool.Stamp; st.FontSize = StampPx * ScreenScale; st.Color = Render.StampColor("nummer");
+                st.Text = "#" + Cfg.StampNext; st.Pts.Add(PointF.Empty);
+                AdToolCursor(ToolCursor.Stamp(st));
+                AdGlide(AdPt(270, 340 + i * 265), 500); AdTap(270, 340 + i * 265); AdWait(250);
+            }
+            AdToolCursor(new Bitmap(32, 32, PixelFormat.Format32bppArgb));
+            AdWait(1500);
+            Cfg.StampPx = 0;
         }
 
         // eerst iets op het scherm (voor de opname begint), dan inklappen met het logo en weer terug
         void AdHidePrep()
         {
-            SetColor(2); SetTool(Tool.Pen); SetWidth(5 * AdScale);
-            AdDraw(AdEllipse(681, 485, 122, 60), 300);
-            SetColor(4); SetTool(Tool.Marker); SetWidth(30 * AdScale);
-            AdDraw(AdLine(1180, 760, 1760, 650, 0.8f), 300);
-            SetTool(Tool.Mouse);
+            SetColor(2); SetTool(Tool.Pen); SetWidth(13);
+            AdDraw(AdLoop(916, 389, 200, 82), 300);
+            SetColor(4); SetTool(Tool.Marker); SetWidth(26);
+            AdDraw(AdLine(1170, 800, 1750, 690, 0), 300);
+            AdPrep("muis|pen,markeer|vormen,tekst,gum|kleur|undo");
         }
 
         void AdHide()
         {
-            AdWait(500);
-            AdButton("logo", null);
+            Point logo = toolbar.ButtonCenterForTest("logo");
+            AdWait(900);
+            AdGlide(new PointF(logo.X - vs.X, logo.Y - vs.Y), 800);
+            AdWait(300);
             CollapseAll();
-            AdWait(1100);
+            AdWait(1700);
             ExpandAll();
-            AdWait(1200);
+            AdWait(1300);
         }
 
         // ---------- de werkbalk zelf: liggend en staand, kleuren, glas en lengte (alles echte instellingen)
@@ -639,10 +670,10 @@ namespace NexusPen
 
         void AdThemesPrep()
         {
-            if (toolbar != null && adBarHome == Point.Empty) adBarHome = toolbar.ButtonCenterForTest("logo");
-            // de balk midden op het scherm (boven de kleuren van de achtergrond), dan zie je glas en kleuren goed
+            // de hele balk zo breed als het scherm, midden boven de kleuren van de achtergrond, zonder muis in beeld
+            AdCloseUp("", 1.75f, Screen.PrimaryScreen.Bounds.Height / 2 - 60);
             Rectangle sb = Screen.PrimaryScreen.Bounds;
-            if (adBarHome != Point.Empty) AdDragLogo(new Point(adBarHome.X, sb.Y + sb.Height / 2 - 30), 400);
+            System.Windows.Forms.Cursor.Position = new Point(sb.Right - 1, sb.Bottom - 1);
         }
 
         void AdThemes()
@@ -657,33 +688,41 @@ namespace NexusPen
         }
 
         // opnemen zoals echt: de knop, Dit scherm, Start, aftellen, tekenen terwijl de opname loopt, stoppen, bewaard
+        void AdRecordPrep()
+        {
+            SetColor(2); SetTool(Tool.Pen); SetWidth(13); RecordFrame.ThickForTest = 5;
+            AdPrep("muis|pen,markeer|vormen,tekst,gum|kleur|opnemen");
+        }
         void AdRecord()
         {
-            AdButton("opnemen", delegate { });
-            AdWait(900);
+            AdPick("opnemen", null);
+            AdWait(500);
+            W.ScaleForTest = 2f;
             BeginRecording(0);
-            AdWait(1000);
+            AdWait(500);
             RecordShade sh = recordShade;
             if (sh != null)
             {
                 Point st = sh.StartButtonForTest;
-                if (st != Point.Empty) { AdGlide(new PointF(st.X - vs.X, st.Y - vs.Y), 500); AdWait(250); }
+                if (st != Point.Empty) { AdGlide(new PointF(st.X - vs.X, st.Y - vs.Y), 600); AdWait(250); }
                 sh.PickForTest();
             }
-            AdWait(3600);   // aftellen 3, 2, 1
-            SetColor(2);
-            AdButton("pen", delegate { SetTool(Tool.Pen); });
-            SetWidth(5 * AdScale);
-            AdDraw(AdEllipse(681, 485, 122, 60), 800);
-            AdDraw(AdCurve(new PointF(720, 552), new PointF(780, 760), new PointF(1150, 760), 40), 550);
-            AdWait(900);
-            AdButton("opnemen", delegate { });
+            AdWait(3500);   // aftellen 3, 2, 1
+            AdPick("pen", ToolCursor.Circle(PenWidth, CurrentColor));
+            List<PointF> lus = AdLoop(916, 389, 200, 82);
+            AdGlide(lus[0], 450);
+            AdDraw(lus, 900);
+            AdWait(700);
+            Point knop = toolbar.ButtonCenterForTest("opnemen");
+            AdGlide(new PointF(knop.X - vs.X, knop.Y - vs.Y), 700); AdWait(200);
+            toolbar.OpenForTest("opnemen");
             if (Recording) StopRecording(true);
             // de opname van de filmpjes legt de tekening weer zelf over elk beeld
             if (adRec != null && W.ExcludeFromCapture(Handle, true)) { inkExcluded = true; inkHwnd = Handle; recorderForInk = adRec; }
-            AdWait(2000);
+            AdWait(2200);
             Console.WriteLine("Reclame: opname in de app " + (recordDone != null && recordDone.Visible ? "bewaard" : "geen kaartje"));
             if (recordDone != null && !recordDone.IsDisposed) recordDone.Hide();
+            RecordFrame.ThickForTest = 1;
         }
 
         // ---------- losse, scherpe beelden van de echte werkbalk (voor de grote plaat bovenaan en "Make it yours")
