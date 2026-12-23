@@ -122,6 +122,7 @@ namespace NexusPen
                 try { using (Mutex.OpenExisting(App.Test ? OwnMutex : TestMutex)) { } }
                 catch (WaitHandleCannotBeOpenedException) { return true; }
                 catch { return true; }
+                if (Overlay.StartCollapsed) return false;   // bij het aanmelden bij Windows: stil, een van de twee is genoeg
                 try { L.Set(Settings.Load().Language); } catch { }
                 if (MessageBox.Show(L.F("{0} staat nog aan. Sluit die eerst af (rechtsklik op het logo) en klik dan op Opnieuw.", App.Test ? "NexusPen" : "NexusPen Test"), App.Name, MessageBoxButtons.RetryCancel, MessageBoxIcon.Information) != DialogResult.Retry) return false;
             }
@@ -150,6 +151,10 @@ namespace NexusPen
             }
             Overlay.StartCollapsed = Array.IndexOf(args, "--opstarten") >= 0;   // bij het opstarten van Windows: ingeklapt beginnen
             if (StorePackage.StartedByWindows()) Overlay.StartCollapsed = true;   // (in het Store-pakket kan Windows geen --opstarten meegeven)
+            SetDpiAwareness();
+            if (reclameDir != null) Reclame.BiggerScreen();
+            // eerst dit, dan pas zelf "ik draai" zeggen: anders wachten de twee op elkaar
+            if (!SelfTest && hi < 0 && !OtherClosed()) return 0;
             bool created;
             using (Mutex m = new Mutex(true, SelfTest ? "NexusPen_Zelftest" : App.Test ? TestMutex : OwnMutex, out created))
             {
@@ -167,9 +172,6 @@ namespace NexusPen
                     MessageBox.Show(L.T("NexusPen draait al. Kijk rechtsonder bij de klok."), App.Name);
                     return 0;
                 }
-                SetDpiAwareness();
-                if (!SelfTest && hi < 0 && !Overlay.StartCollapsed && !OtherClosed()) return 0;
-                if (reclameDir != null) Reclame.BiggerScreen();
                 StartProfile();
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
                 Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e)
@@ -203,6 +205,6 @@ namespace NexusPen
             }
         }
 
-        public const string Version = "1.21.1";
+        public const string Version = "1.22.0";
     }
 }

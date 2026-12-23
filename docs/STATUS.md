@@ -37,6 +37,11 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
 - [x] 23-12-2026: Spec punt 8: nieuwe teksten in de 9 talen
   - 23-12-2026 (versie 1.21.1): alle teksten in 8 talen nagekeken met de woordenlijst van Microsoft, een taalcontroleprogramma en vier aparte lezers; ruim 700 verbeterd. De zelftest keurt nu af als een tekst in Instellingen wordt afgekapt. Een moedertaalspreker blijft fijn voor het akkoordscherm en het Pro-kaartje
   - [ ] Juridisch nakijken: het akkoordscherm vraagt nu akkoord op de licentie en op de privacyverklaring. Gebruikelijker is: akkoord met de licentie en "ik heb de privacyverklaring gelezen"
+- [x] 23-12-2026 (versie 1.22.0): NexusPen zien als klant, en een aparte testversie
+  - Bekijk als: Instellingen > Gebruik, kies Proef, Gratis of Pro. Eigen instellingen, tekening en bord staan zolang aan de kant en er wordt niets bewaard. Kopen is daar alleen oefenen. Zit niet in de Store-versie
+  - NexusPen Test: los programma met een paars logo, eigen instellingen en eigen tekeningen. Vaste link: https://github.com/ridaabouhayan-hue/nexuspen/releases/download/test/NexusPen-Test-Setup.exe
+  - De testversie wordt vanzelf vernieuwd bij elke wijziging op main die alle tests haalt. De gewone NexusPen verandert alleen als het versienummer omhoog gaat
+- [ ] Keuze van Rida: de opslagplaats op GitHub staat openbaar (de code en de volledige installer zijn voor iedereen te downloaden). Op privé zetten voor de verkoop begint; dan is er eerst een andere manier nodig om bij te werken
 - [ ] Rida test het Store-pakket zelf (na Partner Center: eerst indienen voor een besloten groep, dan kun je hem gewoon uit de Store installeren)
 
 ## Zakelijk (Claude in de chat en Rida)

@@ -305,6 +305,11 @@ namespace NexusPen
             list(strokes); list(screenStrokes); list(fading);
             lists(pages); lists(undo); lists(redo); lists(screenUndo); lists(screenRedo);
             foreach (History h in pageHist.Values) { lists(h.U); lists(h.R); }
+            // je kijkt als een klant: ook je eigen tekening, die zolang aan de kant staat
+            ViewDrawing d = viewDrawing;
+            if (d == null) return;
+            list(d.Screen); lists(d.Pages); lists(d.U); lists(d.R); lists(d.ScreenU); lists(d.ScreenR);
+            foreach (History h in d.Hist.Values) { lists(h.U); lists(h.R); }
         }
 
         void RemapToScreens()

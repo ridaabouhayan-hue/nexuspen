@@ -1048,6 +1048,8 @@ namespace NexusPen
                 check(Cfg.ThemeIndex == 0 && Cfg.BarLayout == "" && !Cfg.MakerView && !Cfg.Usage && StorePackage.Active, "standaard zoals bij een klant");
                 SetTool(Tool.Text); check(CurrentTool == Tool.Text, "in de proef is Tekst open");
                 SetTool(Tool.Mouse);
+                bool seesOwn = false; ForEachStroke(delegate(Stroke st) { if (st == pageLine) seesOwn = true; });
+                check(seesOwn, "andere schermen aangesloten: ook je eigen tekening schuift mee");
                 check(strokes.Count == 0, "een klant begint met een leeg scherm");
                 // tekenen, het bord gebruiken, bewaren en alles wissen: niets daarvan mag bij jouw tekening komen
                 Stroke its = pageLine.Clone(); Checkpoint(); strokes.Add(its); MarkChanged(); SaveNow(); SaveExplicit();

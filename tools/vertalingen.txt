@@ -161,7 +161,7 @@ Nooit: wat je schrijft of tekent, wat er op je scherm staat, namen of bestanden.
 Deze week | This week | Cette semaine | Esta semana | Esta semana | Bu hafta | На этой неделе | هذا الأسبوع | 本周
 keer gestart | times started | démarrages | inicios | inicializações | kez başlatıldı | запуски | مرات التشغيل | 启动次数
 minuten getekend | minutes of drawing | minutes de dessin | minutos dibujando | minutos desenhando | dakika çizim | минуты рисования | دقائق من الرسم | 绘图分钟数
-schermafbeeldingen | screenshots | captures d'écran | capturas | capturas de tela | ekran görüntüsü | снимки экрана | لقطات شاشة | 截图数量
+foto's van je scherm | screenshots | captures d'écran | capturas | capturas de tela | ekran görüntüsü | снимки экрана | لقطات شاشة | 截图数量
 Meest gebruikt | Most used | Les plus utilisés | Lo más usado | Mais usados | En çok kullanılan | Чаще всего | الأكثر استخدامًا | 最常用
 Nog niets bijgehouden. Gebruik NexusPen gewoon, dan verschijnt het hier. | Nothing tracked yet. Just use NexusPen and it will show up here. | Aucune donnée pour l'instant. Utilisez NexusPen et cela apparaîtra ici. | Todavía no hay datos. Usa NexusPen y aparecerán aquí. | Nada registrado ainda. Use o NexusPen e os dados aparecerão aqui. | Henüz hiçbir şey kaydedilmedi. NexusPen'i kullanmaya devam edin, burada görünecek. | Пока ничего не записано. Просто пользуйтесь NexusPen, и данные появятся здесь. | لم يُسجَّل شيء بعد. استخدم NexusPen فقط وسيظهر هنا. | 还没有记录。正常使用 NexusPen，数据就会显示在这里。
 Nog nooit gebruikt | Never used yet | Jamais utilisé | Nunca usado | Nunca usado | Henüz hiç kullanılmadı | Ещё не использовалось | لم يُستخدم بعد | 从未使用
