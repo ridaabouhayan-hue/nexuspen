@@ -499,7 +499,7 @@ namespace NexusPen
             Item reset = Add(new RectangleF(x, by, btn, btn), L.T("Opnieuw beginnen"), delegate { Reset(); });
             reset.Paint = delegate(Graphics g, Item it, bool h) { PaintIconButton(g, it, h, "terugzetten", false); };
             x += btn + gap;
-            Item grow = Add(new RectangleF(x, by, btn, btn), L.T("Hele scherm (Esc = terug)"), delegate { ToggleBig(); });
+            Item grow = growItem = Add(new RectangleF(x, by, btn, btn), L.T("Hele scherm (Esc = terug)"), delegate { ToggleBig(); });
             grow.Paint = delegate(Graphics g, Item it, bool h) { PaintIconButton(g, it, h, full ? "volterug" : "vol", false); };
             x += btn + gap;
             Item mute = Add(new RectangleF(x, by, btn, btn), L.T("Geluid aan of uit"), delegate { ov.Cfg.TimerMute = !ov.Cfg.TimerMute; if (ov.Cfg.TimerMute) TimerSound.Stop(); ov.Cfg.Save(); });
@@ -593,6 +593,11 @@ namespace NexusPen
 
         // voor de zelftest: het vakje openen, kijken of het blijft staan, en een tijd invullen
         public void EditForTest() { EditTime(); }
+        // voor de filmpjes op GitHub (--reclame): een tijd zetten en meteen starten, en weer terugzetten
+        public void StartForMarketing(int seconds) { SetTime(seconds); if (!running) StartPause(); }
+        public void StopForMarketing() { Reset(); }
+        Item growItem;
+        public Point FullButtonForTest { get { return growItem == null || full ? Point.Empty : PointToScreen(new Point((int)(growItem.R.X + growItem.R.Width / 2), (int)(growItem.R.Y + growItem.R.Height / 2))); } }
         public void FullForTest() { if (!full) EnterFull(); else { Rebuild(); RenderNow(); } }
         public bool FinishEditForTest(string text)
         {

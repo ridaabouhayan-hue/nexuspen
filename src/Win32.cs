@@ -482,8 +482,10 @@ namespace NexusPen
         }
 
         // Schaal voor de werkbalk en de kleine vensters: schaal van Windows maal de grootte van het scherm
+        public static float ScaleForTest;   // alleen voor de beelden van de website: alles groter tekenen (0 = gewoon)
         public static float UiScaleAt(Point p)
         {
+            if (ScaleForTest > 0) return ScaleForTest;
             float d = DpiScaleAt(p);
             return d * ScreenFactorAt(p, d);
         }

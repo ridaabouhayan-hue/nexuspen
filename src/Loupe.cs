@@ -48,7 +48,8 @@ namespace NexusPen
         readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer();
         Point source;              // midden van wat je vergroot (vast bij een vastgezet glas)
         float zoom;
-        const int Border = 3;
+        public static int Border = 3;   // dikker alleen voor de beelden van de website
+        public static bool ManualForAd;     // alleen voor de website: het glas beweegt pas als de opname het vraagt
         float sc = 1;
         W.RECT lastSrc;
 
@@ -94,7 +95,7 @@ namespace NexusPen
             }
             Location = new Point(x0, y0);
             tick.Interval = following ? 16 : 40;   // vastgezet hoeft minder vaak: alleen nieuwe inkt eronder
-            tick.Tick += delegate { Step(); };
+            tick.Tick += delegate { if (!ManualForAd) Step(); };
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }

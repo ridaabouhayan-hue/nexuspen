@@ -48,6 +48,35 @@ jobs:
           .\tests\eerste-start.ps1 -Exe "out\NexusPen.exe"
           .\tests\eerste-start.ps1 -Exe "out\NexusPen-Test.exe" -Naam "NexusPen Test"
 
+      # Korte filmpjes voor de website: het echte programma gebruikt elk gereedschap over een Engelse dia en neemt dat zelf op.
+      # Alleen bij een pull request of met de hand (niet bij elke push naar main), en het blokkeert nooit de rest.
+      - name: Filmpjes voor de website maken
+        if: github.event_name != 'push'
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          # met de standaardinstellingen beginnen (de zelftest hierboven kan iets hebben bewaard)
+          Remove-Item -Recurse -Force "$env:APPDATA\NexusPen" -ErrorAction SilentlyContinue
+          $dia = (Resolve-Path "docs\marketing\slides").Path
+          $p = Start-Process -FilePath "out\NexusPen.exe" -ArgumentList "--reclame", "`"$dia`"" -PassThru -RedirectStandardOutput "out\reclame.txt" -RedirectStandardError "out\reclame-fouten.txt"
+          $null = $p.Handle
+          if (-not $p.WaitForExit(360000)) { $p.Kill(); Write-Host "Filmpjes: duurt te lang, gestopt" }
+          Get-Content "out\reclame.txt" -ErrorAction SilentlyContinue
+          Get-Content "out\reclame-fouten.txt" -ErrorAction SilentlyContinue
+
+      - name: Filmpjes bewaren
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: NexusPen-reclame
+          path: |
+            out/marketing/*.mp4
+            out/marketing/*.png
+            out/reclame.txt
+            out/reclame-fouten.txt
+          if-no-files-found: warn
+
       - name: Versie bepalen
         id: versie
         shell: pwsh

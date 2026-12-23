@@ -137,6 +137,10 @@ namespace NexusPen
             SelfTest = Array.IndexOf(args, "--zelftest") >= 0;
             if (Array.IndexOf(args, "--pakketkind") >= 0) return StorePackage.HasName ? 7 : 8;   // (zie StorePackage.ProveForTest)
             if (Array.IndexOf(args, "--pakkettest") >= 0) return StorePackage.ProveForTest();
+            // filmpjes voor de website (alleen op GitHub): werkt als een zelftest, maar maakt korte opnames van elk gereedschap
+            int ri = Array.IndexOf(args, "--reclame");
+            string reclameDir = ri >= 0 && ri + 1 < args.Length ? args[ri + 1] : null;
+            if (reclameDir != null) SelfTest = true;
             // opnieuw gestart door de waakhond: eerst wachten tot de oude NexusPen echt weg is
             int hi = Array.IndexOf(args, "--herstart");
             if (hi >= 0 && hi + 1 < args.Length)
@@ -148,6 +152,7 @@ namespace NexusPen
             Overlay.StartCollapsed = Array.IndexOf(args, "--opstarten") >= 0;   // bij het opstarten van Windows: ingeklapt beginnen
             if (StorePackage.StartedByWindows()) Overlay.StartCollapsed = true;   // (in het Store-pakket kan Windows geen --opstarten meegeven)
             SetDpiAwareness();
+            if (reclameDir != null) Reclame.BiggerScreen();
             // eerst dit, dan pas zelf "ik draai" zeggen: anders wachten de twee op elkaar
             if (!SelfTest && hi < 0 && !OtherClosed()) return 0;
             bool created;
@@ -193,7 +198,8 @@ namespace NexusPen
                 if (!SelfTest && !About.AskConsent()) { Log.Info("Niet akkoord met de voorwaarden: afgesloten"); return 0; }
                 if (!SelfTest) StartWatchdog();
                 Overlay main = new Overlay();
-                if (SelfTest) main.RunSelfTest();
+                if (reclameDir != null) main.RunMarketing(reclameDir);
+                else if (SelfTest) main.RunSelfTest();
                 Application.Run(main);
                 return SelfTest ? (SelfTestErrors == 0 ? 0 : 1) : 0;
             }

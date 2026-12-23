@@ -101,7 +101,7 @@ namespace NexusPen
                 if (lp.Visible) l.Add(lp.Bounds);
                 if (lp.Strip != null && !lp.Strip.IsDisposed && lp.Strip.Visible) l.Add(lp.Strip.Bounds);
             }
-            if (Cfg.RecordShowBar && toolbar != null && toolbar.Visible) l.Add(toolbar.Bounds);
+            if (Cfg.RecordShowBar && toolbar != null && toolbar.Visible) { if (W.ScaleForTest > 0) AdBarCovers(l); else l.Add(toolbar.Bounds); }
             inkCovers = l.ToArray();
         }
 

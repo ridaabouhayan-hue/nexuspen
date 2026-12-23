@@ -125,8 +125,16 @@ namespace NexusPen
                 ext.Intersect(new Rectangle(v.X, v.Y, bufW, bufH));
                 if (ext.Width <= 0 || ext.Height <= 0) return Rectangle.Empty;
                 int rx = ext.X - screen.X, ry = ext.Y - screen.Y;
+                // per rij kopieren; de achtergrond van de tekenmodus (zwart met alfa 1, vangt de muis) wordt in het filmpje
+                // helemaal doorzichtig. Anders werd het stuk rond je tekening in de opname een tintje donkerder (een vaag vlak).
+                int n = ext.Width;
+                if (inkRow == null || inkRow.Length < n) inkRow = new int[n];
                 for (int y = 0; y < ext.Height; y++)
-                    W.CopyMemory(new IntPtr(dst.ToInt64() + (long)(ry + y) * dstStride + rx * 4), new IntPtr(bits.ToInt64() + ((long)(ext.Y - v.Y + y) * bufW + ext.X - v.X) * 4), new UIntPtr((uint)(ext.Width * 4)));
+                {
+                    System.Runtime.InteropServices.Marshal.Copy(new IntPtr(bits.ToInt64() + ((long)(ext.Y - v.Y + y) * bufW + ext.X - v.X) * 4), inkRow, 0, n);
+                    for (int i = 0; i < n; i++) if (inkRow[i] == 0x01000000) inkRow[i] = 0;
+                    System.Runtime.InteropServices.Marshal.Copy(inkRow, 0, new IntPtr(dst.ToInt64() + (long)(ry + y) * dstStride + rx * 4), n);
+                }
                 // de timer en vergrootglazen liggen op je scherm boven je tekening: in het filmpje ook
                 foreach (Rectangle c0 in inkCovers)
                 {
@@ -138,6 +146,8 @@ namespace NexusPen
                 return new Rectangle(rx, ry, ext.Width, ext.Height);
             }
         }
+
+        int[] inkRow;   // een rij van de tekening voor de opname (hergebruikt)
 
         // Voor het glas van de werkbalk: je tekening en het bord op dit stuk scherm erover leggen (de schermfoto ziet de tekenlaag niet)
         public void InkOver(Bitmap b, Rectangle screen)

@@ -77,6 +77,16 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
 - [ ] Tekst van het akkoordscherm naast de echte voorwaarden en privacyverklaring leggen. Sinds 23-12-2026 staat er alleen nog: "Met Akkoord ga je akkoord met de licentievoorwaarden en de privacyverklaring" en de schakelaar "Anonieme statistieken delen" (staat uit). De twee zinnen over wat we niet bijhouden zijn weg (keuze van Rida: het klonk alsof er iets te verbergen was). Veranderen de voorwaarden na de lancering, dan moet Claude Code `TermsVersion` in `src/Akkoord.cs` ophogen
 - [ ] (22-12-2026 nagekeken: deze drie geven nog "niet gevonden") Pagina's nexusoflanguage.com/nexuspen, /terms en /privacy live in Lovable (moeten er zijn voor het indienen)
 - [ ] Landingspagina en design system via Stitch (prompts in OneDrive NexusPen/04 Verkoop en marketing)
+  - 21-12-2026 (Claude Code): ontwerp staat in Stitch (project "NexusPen Landing Page Prompts"), met terms en privacy in het project "NexusPen website: terms and privacy". Kopieen in OneDrive NexusPen/04 Verkoop en marketing.
+  - 21-12-2026 (Claude Code): alle beelden en filmpjes komen uit de echte app, gemaakt op GitHub met `NexusPen.exe --reclame docs/marketing/slides` (filmpjes in OneDrive NexusPen/03 Beelden en video/Website-filmpjes).
+  - 23-12-2026 (Claude Code): nieuw eerste scherm in Stitch: de werkbalk groot, daaronder uitsneden met wat elk icoon doet (pen, markeerstift, opnemen, verpixelen, bord, vergrootglas, spotlicht, timer) op een gekleurde achtergrond. Op de telefoon een staande balk die meeloopt. De beelden maakt de app zelf (`AdScenes`).
+  - 23-12-2026 (Claude Code): alle voorbeelden op het eerste scherm opnieuw gemaakt en haarscherp: de app tekent ze groot (`AdSharp`, dia's `g-*`) en ze worden daarna verkleind. Ook de vormen staan er nu bij (kader, pijl en cirkel samen, elk in een eigen kleur). Staat in Stitch. Het Pen-filmpje is van dichtbij gemaakt, met een zichtbare muis (`AdCloseUp`, afwerken met `docs/marketing/filmpje-afwerken.sh`). Nog te doen: de andere filmpjes op dezelfde manier, als Rida het Pen-filmpje goed vindt.
+  - 23-12-2026 (Claude Code): alle filmpjes op de website opnieuw opgenomen, van dichtbij en met een zichtbare muis (`docs/marketing/alle-filmpjes.sh` werkt ze af, het vergrootglas apart met `vergrootglas-afwerken.sh`).
+  - 23-12-2026 (Claude Code): een stuk om NexusPen op de pagina zelf te proberen is gemaakt en weer weggehaald. Keuze van Rida: onnodig, wie wil proberen downloadt de app.
+  - 23-12-2026 (Claude Code): License Terms: terugbetalen loopt via de Microsoft Store (keuze van Rida). Btw-nummer en adres staan niet meer in de voettekst; de voettekst verwijst met "Company details" naar punt 1 van de License Terms.
+  - 23-12-2026 (keuze van Rida): geen adres op de website. Het btw-identificatienummer staat alleen bij "Company details". Let op: artikel 3:15d BW noemt wel een vestigingsadres; opnieuw bekijken als er een zakelijk adres is.
+  - [ ] Voor het indienen nakijken welke contactgegevens de Store openbaar laat zien (Company-account).
+  - Nog nodig van Rida: Store-link.
 - [ ] Store-pagina invullen en NexusPen indienen
 
 ## Gegevens uit Partner Center (invullen zodra bekend)

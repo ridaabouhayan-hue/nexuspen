@@ -588,7 +588,7 @@ namespace NexusPen
                     it.Paint = delegate(Graphics g, Item item, bool hv)
                     {
                         RectangleF hl = Highlight(item.R);
-                        if (o.Recording)
+                        if (o.Recording || ShowRecordingForTest)
                         {
                             using (GraphicsPath gp = Svg.RoundRect(hl, 7 * S)) using (SolidBrush b = new SolidBrush(Color.FromArgb(hv ? 220 : 239, hv ? 38 : 68, hv ? 38 : 68))) g.FillPath(b, gp);
                             float d = IconSize * 0.46f;
@@ -1649,6 +1649,27 @@ namespace NexusPen
                 }
             }
             catch (Exception ex) { Log.Error("Vensters klaarzetten", ex); }
+        }
+
+        public bool ShowRecordingForTest;   // alleen voor de beelden: de opnameknop zoals hij er tijdens het opnemen uitziet
+
+        // Voor de beelden op GitHub (--reclame): de balk scherp tekenen op een eigen schaal (los van het scherm)
+        public Bitmap RenderAtForTest(float scale)
+        {
+            float keep = S; Point k = Location;
+            S = scale; Rebuild();
+            Bitmap b = RenderBitmap();
+            S = keep; Rebuild(); Location = k;
+            return b;
+        }
+
+        // Voor de filmpjes op GitHub (--reclame): het midden van een knop op het scherm, of leeg als hij er niet is
+        public Point ButtonCenterForTest(string key)
+        {
+            Item it = null;
+            if (key == "logo") it = logoItem; else byKey.TryGetValue(key, out it);
+            if (it == null || it.R.Width <= 0) return Point.Empty;
+            return PointToScreen(new Point((int)Math.Round(it.R.X + it.R.Width / 2), (int)Math.Round(it.R.Y + it.R.Height / 2)));
         }
 
         public ColorPopup ColorsForTest { get { return colorPopup; } }
