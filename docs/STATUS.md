@@ -74,7 +74,9 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
   - 23-12-2026 (Claude Code): alle filmpjes op de website opnieuw opgenomen, van dichtbij en met een zichtbare muis (`docs/marketing/alle-filmpjes.sh` werkt ze af, het vergrootglas apart met `vergrootglas-afwerken.sh`).
   - 23-12-2026 (Claude Code): een stuk om NexusPen op de pagina zelf te proberen is gemaakt en weer weggehaald. Keuze van Rida: onnodig, wie wil proberen downloadt de app.
   - 23-12-2026 (Claude Code): License Terms: terugbetalen loopt via de Microsoft Store (keuze van Rida). Btw-nummer en adres staan niet meer in de voettekst; de voettekst verwijst met "Company details" naar punt 1 van de License Terms.
-  - Nog nodig van Rida: Store-link, en voor "Company details" het adres bij de KVK, het btw-identificatienummer (nooit het omzetbelastingnummer) en een telefoonnummer.
+  - 23-12-2026 (keuze van Rida): geen adres op de website. Het btw-identificatienummer staat alleen bij "Company details". Let op: artikel 3:15d BW noemt wel een vestigingsadres; opnieuw bekijken als er een zakelijk adres is.
+  - [ ] Voor het indienen nakijken welke contactgegevens de Store openbaar laat zien (Company-account).
+  - Nog nodig van Rida: Store-link.
 - [ ] Store-pagina invullen en NexusPen indienen
 
 ## Gegevens uit Partner Center (invullen zodra bekend)
