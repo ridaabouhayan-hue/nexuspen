@@ -612,17 +612,13 @@ namespace NexusPen
                                 settingsForm.ShowPage(pagesToShow[pageStep]);
                                 settingsForm.Refresh();
                                 snap(settingsForm, "10-instellingen-" + (pageStep + 1).ToString("00") + "-" + pagesToShow[pageStep]);
-                                if (pagesToShow[pageStep] == "Werkbalk")
-                                {
-                                    // ook staand: dan staat de balk links, op ware grootte
-                                    bool keepV = Cfg.Vertical; Cfg.Vertical = !keepV; settingsForm.ShowPage("Werkbalk"); settingsForm.Refresh();
-                                    snap(settingsForm, "10-instellingen-" + (pageStep + 1).ToString("00") + "-Werkbalk-" + (Cfg.Vertical ? "staand" : "liggend"));
-                                    Cfg.Vertical = keepV; settingsForm.ShowPage("Werkbalk"); settingsForm.Refresh();
-                                }
+                                if (pagesToShow[pageStep] == "Pen" && !settingsForm.PaletteSwitchForTest()) { Program.SelfTestErrors++; Console.Error.WriteLine("Fel en Zacht: de kleuren in Instellingen veranderen niet"); }
+                                if (pagesToShow[pageStep] == "Werkbalk") TestStand(shots);
+                                if (pagesToShow[pageStep] == "Over") { settingsForm.NewsForTest(); snap(settingsForm, "10-instellingen-nieuws"); }
                                 pageStep++;
                                 if (pageStep == pagesToShow.Length) { L.Set("en"); settingsForm.ShowPage("Algemeen"); settingsForm.Refresh(); snap(settingsForm, "11-english"); snap(toolbar, "12-werkbalk-english");
                                     // Chinees en Arabisch: komen de letters goed op het scherm?
-                                    L.Set("zh"); settingsForm.Rebuild(); settingsForm.ShowPage("Taal"); settingsForm.Refresh(); snap(settingsForm, "11-chinees");
+                                    L.Set("zh"); settingsForm.Rebuild(); settingsForm.ShowPage("Hulp"); settingsForm.Refresh(); snap(settingsForm, "11-chinees");
                                     L.Set("ar"); settingsForm.Rebuild(); settingsForm.ShowPage("Algemeen"); settingsForm.Refresh(); snap(settingsForm, "11-arabisch");
                                     // past elke tekst in elke taal, ook als het venster zo klein mogelijk is?
                                     Size sizeNow = settingsForm.ClientSize;
@@ -638,7 +634,7 @@ namespace NexusPen
                                     settingsForm.ClientSize = sizeNow;
                                     foreach (string code in new[] { "fr", "tr", "es" }) { L.Set(code); settingsForm.Rebuild(); settingsForm.ShowPage("Bord"); settingsForm.Refresh(); snap(settingsForm, "11-bord-" + code); }
                                     settingsForm.ClientSize = settingsForm.MinimumSize;
-                                    foreach (string code in new[] { "nl", "ru" }) foreach (string pg in new[] { "Sneltoetsen", "Bord", "Uiterlijk", "Tekst", "Bijwerken" }) { L.Set(code); settingsForm.Rebuild(); settingsForm.ShowPage(pg); settingsForm.Refresh(); snap(settingsForm, "11-klein-" + pg + "-" + code); }
+                                    foreach (string code in new[] { "nl", "ru" }) foreach (string pg in new[] { "Sneltoetsen", "Bord", "Uiterlijk", "Tekst", "Over" }) { L.Set(code); settingsForm.Rebuild(); settingsForm.ShowPage(pg); settingsForm.Refresh(); snap(settingsForm, "11-klein-" + pg + "-" + code); }
                                     settingsForm.ClientSize = sizeNow;
                                     L.Set("nl"); settingsForm.Rebuild();
                                     // licht thema: zijn de letters rechts ook scherp?
@@ -647,11 +643,11 @@ namespace NexusPen
                                     settingsForm.ShowPage("Knoppen"); settingsForm.ScrollToEnd(); settingsForm.Refresh(); snap(settingsForm, "11-knoppen-gescrold");
                                     // zoals het in de Microsoft Store eruitziet: Bijwerken zonder GitHub
                                     StorePackage.ForTest = true;
-                                    settingsForm.ShowPage("Bijwerken"); settingsForm.Refresh(); snap(settingsForm, "14-store-bijwerken");
+                                    settingsForm.ShowPage("Over"); settingsForm.Refresh(); snap(settingsForm, "14-store-bijwerken");
                                     StorePackage.ForTest = false;
                                     // GitHub op privé: downloaden in de browser (de zelftest keurt afgekapte tekst af, in elke taal)
                                     Updates.PageOnly = true;
-                                    foreach (string code in new[] { "ru", "ar", "fr", "nl" }) { L.Set(code); settingsForm.Rebuild(); settingsForm.ShowPage("Bijwerken"); settingsForm.Refresh(); snap(settingsForm, "14-bijwerken-prive-" + code); }
+                                    foreach (string code in new[] { "ru", "ar", "fr", "nl" }) { L.Set(code); settingsForm.Rebuild(); settingsForm.ShowPage("Over"); settingsForm.Refresh(); snap(settingsForm, "14-bijwerken-prive-" + code); }
                                     Updates.PageOnly = false;
                                     // Gebruik: uit (een schone installatie) en aan
                                     bool keepUse = Cfg.Usage;
@@ -674,7 +670,7 @@ namespace NexusPen
                                         {
                                             rf.Show(); rf.Refresh(); snap(rf, "14-melden-" + code);
                                             if (code == "nl") { rf.NoteForTest(); rf.Refresh(); snap(rf, "14-melden-geen-mail"); }
-                                            if (!rf.FitsForTest || Report.MailTo().Length > 2000) { Program.SelfTestErrors++; Console.Error.WriteLine("Probleem melden klopt niet: " + code + " " + Report.MailTo().Length); }
+                                            if (!rf.FitsForTest || Report.MailTo().Length > 2000 || Report.IdeaTo().Length > 2000) { Program.SelfTestErrors++; Console.Error.WriteLine("Probleem melden klopt niet: " + code + " " + Report.MailTo().Length); }
                                             rf.Close();
                                         }
                                     }
@@ -779,6 +775,51 @@ namespace NexusPen
             for (int y = 0; y < r.Height; y++)
                 Marshal.Copy(new IntPtr(bits.ToInt64() + ((long)(r.Y + y) * frame.Width + r.X) * 4), px, y * r.Width, r.Width);
             return px;
+        }
+
+        // Liggend en staand: past de balk altijd op het scherm, en gaat de timer onder (of naast) zijn eigen knop open?
+        void TestStand(string shots)
+        {
+            Point keepAt = toolbar.Location; bool keepV = Cfg.Vertical; float keepZoom = Cfg.BarZoom; string keepLay = Cfg.BarLayout;
+            Action<string> fail = delegate(string s) { Program.SelfTestErrors++; Console.Error.WriteLine("Stand: " + s); };
+            Action<string> screen = delegate(string name)
+            {
+                for (int i = 0; i < 12; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+                Rectangle b = Screen.PrimaryScreen.Bounds;
+                using (Bitmap bm = new Bitmap(b.Width, b.Height)) { using (Graphics g = Graphics.FromImage(bm)) g.CopyFromScreen(b.Location, Point.Empty, b.Size); bm.Save(Path.Combine(shots, name + ".png"), ImageFormat.Png); }
+            };
+            try
+            {
+                settingsForm.Hide();
+                foreach (bool all in new[] { false, true })
+                {
+                    // de standaardbalk, en een heel volle balk: die is staand te lang, dus de laatste knoppen gaan achter de drie puntjes
+                    Cfg.BarLayout = all ? string.Join(",", Toolbar.Catalog) : ""; ApplySettings();
+                    foreach (bool stand in new[] { true, false })
+                    {
+                        string n = (stand ? "staand" : "liggend") + (all ? " vol" : "");
+                        toolbar.Turn(stand);
+                        Rectangle wa = Screen.FromControl(toolbar).WorkingArea;
+                        Console.WriteLine("Stand " + n + ": balk " + toolbar.Bounds + " op " + wa + ", grens " + toolbar.FitLimitForTest);
+                        if (Cfg.Vertical != stand || (toolbar.Height > toolbar.Width) != stand) fail(n + ": draait niet");
+                        if (!wa.Contains(toolbar.Bounds)) fail(n + ": past niet op het scherm");
+                        if (TimerVisible) ToggleTimer();
+                        ToggleTimer();
+                        Rectangle tm = lesTimer.Bounds;
+                        int far = stand ? Math.Max(tm.Left - toolbar.Right, toolbar.Left - tm.Right) : Math.Max(tm.Top - toolbar.Bottom, toolbar.Top - tm.Bottom);
+                        if (tm.IntersectsWith(toolbar.Bounds) || far > 40 * toolbar.S || !wa.Contains(tm)) fail(n + ": timer op de verkeerde plek " + tm);
+                        screen("34-stand-" + n.Replace(' ', '-'));
+                        ToggleTimer();
+                    }
+                }
+            }
+            catch (Exception ex) { fail(ex.ToString()); }
+            finally
+            {
+                Cfg.BarLayout = keepLay; Cfg.BarZoom = keepZoom; Cfg.Vertical = keepV; ApplySettings(); toolbar.Location = keepAt;
+                Cfg.ToolbarX = keepAt.X; Cfg.ToolbarY = keepAt.Y;
+                settingsForm.Show(); settingsForm.ShowPage("Werkbalk"); settingsForm.Refresh();
+            }
         }
 
         // Een venster opnemen: alleen dat venster, met je tekening erover. Een rood venster dat ervoor ligt mag er niet in.
@@ -920,6 +961,20 @@ namespace NexusPen
                 ProAsked = null; ToggleRecording(); check(!Recording && ProAsked != null, "opnemen op slot");
                 ProAsked = null; ChooseImage(); check(ProAsked != null, "afbeelding op slot");
                 ProAsked = null; SetPalette(1); check(PaletteIndex == 0 && ProAsked != null && Colors.Length == 5, "vijf vaste kleuren");
+                {
+                    // de slotjes vooraf: in Instellingen en in het kleurvenstertje (Zacht bekijken mag, tekenen ermee niet)
+                    if (settingsForm != null)
+                    {
+                        settingsForm.Show();
+                        foreach (string pg in new[] { "Uiterlijk", "Werkbalk", "Pen", "Tekst", "Bord", "Opslaan" }) { settingsForm.ShowPage(pg); settingsForm.Refresh(); pic(settingsForm, "33-pro-slotjes-" + pg); }
+                        settingsForm.LookForTest(1); pic(settingsForm, "33-pro-slotjes-Pen-zacht"); settingsForm.LookForTest(0);
+                        foreach (string code in new[] { "nl", "ru", "fr", "tr" }) { L.Set(code); foreach (string cut in settingsForm.CutTextsForTest()) check(false, "afgekapt met slotjes " + code + " " + cut); }
+                        L.Set("nl"); settingsForm.Rebuild(); settingsForm.Hide();
+                    }
+                    ColorPopup cp = toolbar.ColorsForTest;
+                    if (cp != null) { cp.LookForTest(0); using (Bitmap b = cp.RenderBitmap()) b.Save(Path.Combine(shots, "33-pro-kleuren-fel.png"), ImageFormat.Png); cp.LookForTest(1); using (Bitmap b = cp.RenderBitmap()) b.Save(Path.Combine(shots, "33-pro-kleuren-zacht.png"), ImageFormat.Png); cp.LookForTest(0); }
+                    check(PaletteIndex == 0 && Colors.Length == 5, "bekijken verandert je kleuren niet");
+                }
                 string lay = Cfg.BarLayout; toolbar.HideKey("pen"); check(Cfg.BarLayout == lay, "werkbalk aanpassen op slot");
                 SetTool(Tool.Pen);
                 pic(toolbar, "33-pro-werkbalk");

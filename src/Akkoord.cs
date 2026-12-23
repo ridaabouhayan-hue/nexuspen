@@ -336,14 +336,15 @@ namespace NexusPen
         protected override float Build()
         {
             float x = Pad * S, w = (WidePx - 2 * Pad) * S, y = Top0(again ? L.T("De voorwaarden zijn veranderd") : L.T("Welkom bij NexusPen"));
-            y = Point1(x, y, w, "schild", L.T("Wat je tekent, typt en opneemt blijft op je eigen computer."));
-            y = Point1(x, y, w, "oog", L.T("Je gebruik wordt niet bijgehouden, tenzij je dat zelf aanzet."));
-            y += 10 * S;
+            string agree = L.T("Met Akkoord ga je akkoord met de licentievoorwaarden en de privacyverklaring.");
+            float ah = High(agree, 14, false, w);
+            Words(agree, x, y, w, ah + 2 * S, 14, false, t.Text, true);
+            y += ah + 14 * S;
             y = Link(x, y, w, L.T("Licentievoorwaarden"), About.TermsUrl);
             y = Link(x, y, w, L.T("Privacyverklaring"), About.PrivacyUrl);
             y += 8 * S;
             // het vinkje voor de statistieken: dezelfde schakelaar als in Instellingen
-            string st = L.T("Help NexusPen beter maken met anonieme gebruiksstatistieken");
+            string st = L.T("Anonieme statistieken delen");
             float tw = w - 74 * S, th = High(st, 14, true, tw), rh = Math.Max(52 * S, th + 20 * S);
             Add(new RectangleF(x, y, w, rh), delegate { Stats = !Stats; Invalidate(); }, delegate(Graphics g, Part p, bool h)
             {
@@ -356,10 +357,6 @@ namespace NexusPen
                     g.FillEllipse(b, Stats ? sw.Right - d - 3 * S : sw.X + 3 * S, sw.Y + 3 * S, d, d);
             });
             y += rh + 14 * S;
-            string agree = L.T("Met Akkoord ga je akkoord met de licentievoorwaarden en de privacyverklaring.");
-            float ah = High(agree, 13, false, w);
-            Words(agree, x, y, w, ah + 2 * S, 13, false, t.Muted, true);
-            y += ah + 18 * S;
             return Buttons(y, L.T("Afsluiten"), delegate { DialogResult = DialogResult.Cancel; }, L.T("Akkoord"), delegate { DialogResult = DialogResult.OK; });
         }
 

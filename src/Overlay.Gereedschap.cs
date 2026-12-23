@@ -295,7 +295,9 @@ namespace NexusPen
             if (TimerVisible) { lesTimer.Hide(); RefreshUi(); return; }
             if (NeedPro(Toolbar.NameOf("timer"))) return;
             if (lesTimer == null || lesTimer.IsDisposed) { lesTimer = new TimerForm(this); lesTimer.Owner = this; }
-            Point at = toolbar != null ? new Point(toolbar.Left, toolbar.Bottom + 10) : Control.MousePosition;
+            bool standing = false;
+            Rectangle at = toolbar != null ? toolbar.AnchorFor("timer", out standing) : new Rectangle(Control.MousePosition, new Size(1, 1));
+            lesTimer.SetVertical(standing);
             lesTimer.ShowNear(at);
             Usage.Log("timer", "open", "");
             RefreshUi();

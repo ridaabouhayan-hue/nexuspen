@@ -629,7 +629,7 @@ namespace NexusPen
                     g.FillPath(b, gp);
                     if (active && quiet) using (Pen p = new Pen(t.PressedEdge, Math.Max(1, Px(S)))) g.DrawPath(p, gp);
                 }
-            Color c = active ? (quiet ? t.Text : t.OnAccent) : (it.Lit != null && it.Lit()) ? t.Accent : it.Muted ? t.Muted : t.Icon;
+            Color c = active ? (quiet ? t.Accent : t.OnAccent) : (it.Lit != null && it.Lit()) ? t.Accent : it.Muted ? t.Muted : t.Icon;
             if (it.Icon != null) Icons.Draw(g, it.Icon, it.R, IconSize, c, StrokeW);
         }
 

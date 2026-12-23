@@ -203,6 +203,9 @@ namespace NexusPen
             return null;   // pen, markeerstift, gum, vormen en de muis zijn gratis
         }
 
+        // Welke kleuren van de standaardsets zijn gratis? (de eerste vijf van Fel)
+        public static bool IsFreeColor(int set, int i) { return set == 0 && i < FreeColors.Length; }
+
         // De vijf vaste kleuren van de gratis versie: zwart, blauw, rood, groen en geel
         public static readonly System.Drawing.Color[] FreeColors = { Palette.Sets[0][0], Palette.Sets[0][1], Palette.Sets[0][2], Palette.Sets[0][3], Palette.Sets[0][4] };
     }

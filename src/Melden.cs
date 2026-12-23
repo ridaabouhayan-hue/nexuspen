@@ -74,6 +74,8 @@ namespace NexusPen
         }
 
         static string Url(string text) { return "mailto:" + About.Mail + "?subject=" + Uri.EscapeDataString(App.Full) + "&body=" + Uri.EscapeDataString(text); }
+        // Een idee: alleen de vraag en de versie, geen foutlog
+        public static string IdeaTo() { return Url(L.T("Wat zou NexusPen beter maken?") + "\r\n\r\n\r\n\r\n" + App.Full); }
         public static string MailTo() { return Url(Text()); }
 
         // Is er een programma dat mail kan openen?
@@ -109,7 +111,7 @@ namespace NexusPen
         protected override float Build()
         {
             float x = Pad * S, w = (WidePx - 2 * Pad) * S, y = Top0(L.T("Probleem melden"));
-            string line = L.T("Dit komt in je mail. Er gaat niets weg tot jij op Verzenden drukt.");
+            string line = L.T("Dit komt in je mail.");
             float lh = High(line, 13, false, w);
             Words(line, x, y - 6 * S, w, lh + 2 * S, 13, false, t.Muted, true);
             y += lh + 6 * S;
