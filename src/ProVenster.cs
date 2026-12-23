@@ -20,6 +20,9 @@ namespace NexusPen
 
         public ProPopup(Overlay o) : base(o) { Text = "NexusPen Pro"; }
 
+        // open of dicht: de knop waar het over gaat krijgt of verliest zijn rand
+        protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (ov.Bar != null && !ov.Bar.IsDisposed) ov.Bar.Invalidate(); }
+
         // Alles wat Pro geeft, in een paar korte regels (ook in het venster vanuit Instellingen)
         public static string[][] Lines { get { return new[] {
             new[] { "ster", L.T("Tekst, bord, timer, opnemen en meer") },

@@ -655,8 +655,20 @@ namespace NexusPen
         // een klein slotje op de knoppen van Pro (alleen als Pro er niet is)
         protected override void PaintOverlay(Graphics g)
         {
-            if (Pro.Active) return;
-            foreach (Item it in items) if (it.Key != null && Pro.IsPro(it.Key)) PaintLock(g, it.R, it == hover);
+            // het Pro-kaartje staat open: de knop waar het over gaat krijgt een oranje rand (en een oranje slotje)
+            string open = IsOpen(proPopup) ? proKey : null;
+            foreach (Item it in items)
+            {
+                if (it.Key == null) continue;
+                bool me = it.Key == open;
+                if (me)
+                    using (GraphicsPath gp = Svg.RoundRect(RectangleF.Inflate(Highlight(it.R), -1 * S, -1 * S), 7 * S))
+                    {
+                        using (SolidBrush b = new SolidBrush(Color.FromArgb(56, T.Accent))) g.FillPath(b, gp);
+                        using (Pen p = new Pen(T.Accent, 2f * S)) g.DrawPath(p, gp);
+                    }
+                if (!Pro.Active && Pro.IsPro(it.Key)) PaintLock(g, it.R, it == hover, me);
+            }
         }
 
         protected override void PaintExtra(Graphics g)

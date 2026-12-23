@@ -274,6 +274,14 @@ static class Tests {
       Check(ProCodes.Forever.Length > 0 && ProCodes.Days90.Length > 0 && Array.TrueForAll(ProCodes.Forever, delegate(string h) { return h.Length == 64; }), "Er zitten controlegetallen van codes in");
     }
 
+    // Probleem melden
+    {
+      string mt = Report.MailTo();
+      Check(mt.StartsWith("mailto:" + About.Mail + "?subject=") && mt.Length <= 2000 && mt.IndexOf(' ') < 0, "Probleem melden: de mail past (" + mt.Length + " tekens)");
+      Check(Report.Text(60).Contains("NexusPen " + Program.Version), "Probleem melden: de versie staat erin");
+      Check(StorePackage.RealPath(@"C:\\x\\y") == @"C:\\x\\y", "Zonder pakket blijft een map gewoon die map");
+    }
+
     // 11. Stempels
     bool stOk = true;
     using (var sb = new Bitmap(200, 200, PixelFormat.Format32bppArgb)) using (var sg = Graphics.FromImage(sb)) {

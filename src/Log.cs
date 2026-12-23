@@ -27,7 +27,7 @@ namespace NexusPen
         public static void Info(string msg) { Write("INFO ", msg); }
         public static void Error(string msg, Exception ex)
         {
-            string text = msg + (ex != null ? Environment.NewLine + Anon(ex.ToString()) : "");
+            string text = msg + (ex != null ? Environment.NewLine + ex.ToString() : "");
             Write("FOUT ", text);
             if (Program.SelfTest) { try { Console.WriteLine("FOUT " + text); } catch { } }   // in de zelftest meteen zichtbaar in het verslag van GitHub
         }
@@ -53,7 +53,7 @@ namespace NexusPen
                     Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
                     FileInfo fi = new FileInfo(FilePath);
                     if (fi.Exists && fi.Length > 1024 * 1024) File.Delete(FilePath);
-                    File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + level + msg + Environment.NewLine, Encoding.UTF8);
+                    File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + level + Anon(msg) + Environment.NewLine, Encoding.UTF8);
                 }
             }
             catch { }

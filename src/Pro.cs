@@ -215,80 +215,27 @@ namespace NexusPen
         public abstract void Buy(IntPtr window, Func<bool> wanted, Action<int> done); // vanaf de schermdraad; wanted: wil je het nog (venster niet gesloten). 1 gekocht, 0 niet gekocht, -1 lukte niet
     }
 
-    // De Microsoft Store (Windows.Services.Store). NexusPen wordt gebouwd met de compiler die in Windows zit, zonder extra
-    // bestanden; daarom vragen we deze onderdelen van Windows op naam op.
+    // De Microsoft Store (Windows.Services.Store). De onderdelen van Windows worden op naam gevraagd (zie WinRt).
     sealed class StoreShop : ProShop
     {
         [ComImport, Guid("3E68D4BD-7135-4D10-8018-9FB6D9F33FA1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IInitializeWithWindow { void Initialize(IntPtr hwnd); }
 
-        const int Patience = 20000;
-
         static object Context()
         {
-            Type t = Type.GetType("Windows.Services.Store.StoreContext, Windows.Services.Store, ContentType=WindowsRuntime", true);
-            return Unwrap(delegate { return t.GetMethod("GetDefault", Type.EmptyTypes).Invoke(null, null); });
-        }
-
-        static object Unwrap(Func<object> f)
-        {
-            try { return f(); } catch (TargetInvocationException ex) { throw ex.InnerException ?? ex; }
-        }
-
-        static object Get(object o, string name) { return Unwrap(delegate { return o.GetType().GetProperty(name).GetValue(o, null); }); }
-
-        // Een vraag aan Windows die later antwoord geeft: als gewone taak van .NET
-        static System.Threading.Tasks.Task Ask(object o, string method, Type[] types, object[] args) { return Ask(o.GetType(), o, method, types, args); }
-        static System.Threading.Tasks.Task Ask(Type on, object o, string method, Type[] types, object[] args)
-        {
-            MethodInfo m = on.GetMethod(method, types);
-            if (m == null) throw new MissingMethodException(method);
-            object op = Unwrap(delegate { return m.Invoke(o, args); });
-            Type result = m.ReturnType.GetGenericArguments()[0];
-            Assembly rt = Assembly.Load("System.Runtime.WindowsRuntime, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089");
-            foreach (MethodInfo a in rt.GetType("System.WindowsRuntimeSystemExtensions", true).GetMethods())
-            {
-                if (a.Name != "AsTask" || !a.IsGenericMethodDefinition || a.GetGenericArguments().Length != 1) continue;
-                ParameterInfo[] ps = a.GetParameters();
-                if (ps.Length == 1 && ps[0].ParameterType.Name == "IAsyncOperation`1")
-                    return (System.Threading.Tasks.Task)Unwrap(delegate { return a.MakeGenericMethod(result).Invoke(null, new object[] { op }); });
-            }
-            throw new MissingMethodException("AsTask");
-        }
-
-        static object Wait(System.Threading.Tasks.Task t)
-        {
-            if (!t.Wait(Patience)) throw new TimeoutException("De Store antwoordt niet");
-            return t.GetType().GetProperty("Result").GetValue(t, null);
+            Type t = WinRt.Find("Windows.Services.Store.StoreContext");
+            return WinRt.Unwrap(delegate { return t.GetMethod("GetDefault", Type.EmptyTypes).Invoke(null, null); });
         }
 
         static readonly Type[] OneList = { typeof(IEnumerable<string>) };
         static object[] Durable { get { return new object[] { new string[] { "Durable" } }; } }
 
-        // Alles in een lijst van Windows (Store ID en wat erbij hoort)
-        static List<object> Values(PropertyInfo p, object owner)
-        {
-            return Values(p.PropertyType, Unwrap(delegate { return p.GetValue(owner, null); }));
-        }
-
-        static List<object> Values(Type mapType, object map)
-        {
-            Type[] kv = mapType.GetGenericArguments();
-            Type pair = typeof(KeyValuePair<,>).MakeGenericType(kv);
-            object en = Unwrap(delegate { return typeof(IEnumerable<>).MakeGenericType(pair).GetMethod("GetEnumerator").Invoke(map, null); });
-            List<object> l = new List<object>();
-            System.Collections.IEnumerator e = (System.Collections.IEnumerator)en;
-            PropertyInfo value = pair.GetProperty("Value");
-            while (e.MoveNext()) l.Add(value.GetValue(e.Current, null));
-            return l;
-        }
-
         static object Find(string method, out bool sure)
         {
-            object r = Wait(Ask(Context(), method, OneList, Durable));
-            sure = Get(r, "ExtendedError") == null;   // een fout (niet aangemeld, geen internet): dan weten we het niet
-            foreach (object p in Values(r.GetType().GetProperty("Products"), r))
-                if ((string)Get(p, "InAppOfferToken") == Pro.ProductId) return p;
+            object r = WinRt.Wait(WinRt.Ask(Context(), method, OneList, Durable));
+            sure = WinRt.Get(r, "ExtendedError") == null;   // een fout (niet aangemeld, geen internet): dan weten we het niet
+            foreach (object p in WinRt.Values(r.GetType().GetProperty("Products"), r))
+                if ((string)WinRt.Get(p, "InAppOfferToken") == Pro.ProductId) return p;
             return null;
         }
 
@@ -296,14 +243,14 @@ namespace NexusPen
         {
             try
             {
-                object lic = Wait(Ask(Context(), "GetAppLicenseAsync", Type.EmptyTypes, null));
-                foreach (object a in Values(lic.GetType().GetProperty("AddOnLicenses"), lic))
-                    if ((string)Get(a, "InAppOfferToken") == Pro.ProductId && (bool)Get(a, "IsActive")) return 1;
+                object lic = WinRt.Wait(WinRt.Ask(Context(), "GetAppLicenseAsync", Type.EmptyTypes, null));
+                foreach (object a in WinRt.Values(lic.GetType().GetProperty("AddOnLicenses"), lic))
+                    if ((string)WinRt.Get(a, "InAppOfferToken") == Pro.ProductId && (bool)WinRt.Get(a, "IsActive")) return 1;
                 bool sure;
                 object p = Find("GetUserCollectionAsync", out sure);
                 return p != null ? 1 : sure ? 0 : -1;
             }
-            catch (Exception ex) { LastError = Short(ex); Log.Info("Pro: de Store geeft geen antwoord (" + LastError + ")"); return -1; }
+            catch (Exception ex) { LastError = WinRt.Short(ex); Log.Info("Pro: de Store geeft geen antwoord (" + LastError + ")"); return -1; }
         }
         public string LastError = "";
 
@@ -311,16 +258,14 @@ namespace NexusPen
         // ander onderdeel van Windows, dat ook werkt zonder de Store. Geeft de grootte van het bestand terug.
         public static ulong ProveForTest(string file)
         {
-            Type t = Type.GetType("Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime", true);
-            object f = Wait(Ask(t, null, "GetFileFromPathAsync", new[] { typeof(string) }, new object[] { file }));
-            object props = Get(f, "Properties");
+            Type t = WinRt.Find("Windows.Storage.StorageFile");
+            object f = WinRt.Wait(WinRt.Ask(t, null, "GetFileFromPathAsync", new[] { typeof(string) }, new object[] { file }));
+            object props = WinRt.Get(f, "Properties");
             MethodInfo m = props.GetType().GetMethod("RetrievePropertiesAsync", OneList);
-            object map = Wait(Ask(props, "RetrievePropertiesAsync", OneList, new object[] { new string[] { "System.Size" } }));
-            List<object> v = Values(m.ReturnType.GetGenericArguments()[0], map);
+            object map = WinRt.Wait(WinRt.Ask(props, "RetrievePropertiesAsync", OneList, new object[] { new string[] { "System.Size" } }));
+            List<object> v = WinRt.Values(m.ReturnType.GetGenericArguments()[0], map);
             return v.Count == 1 ? Convert.ToUInt64(v[0]) : 0;
         }
-
-        static string Short(Exception ex) { while (ex is AggregateException && ex.InnerException != null) ex = ex.InnerException; return ex.GetType().Name + " " + ex.HResult.ToString("X8"); }
 
         string price, storeId;
         public override string Price()
@@ -331,10 +276,10 @@ namespace NexusPen
                 bool sure;
                 object p = Find("GetAssociatedStoreProductsAsync", out sure);
                 if (p == null) return null;
-                storeId = (string)Get(p, "StoreId");
-                return price = (string)Get(Get(p, "Price"), "FormattedPrice");
+                storeId = (string)WinRt.Get(p, "StoreId");
+                return price = (string)WinRt.Get(WinRt.Get(p, "Price"), "FormattedPrice");
             }
-            catch (Exception ex) { Log.Info("Pro: prijs opvragen lukt niet (" + Short(ex) + ")"); return null; }
+            catch (Exception ex) { Log.Info("Pro: prijs opvragen lukt niet (" + WinRt.Short(ex) + ")"); return null; }
         }
 
         public override void Buy(IntPtr window, Func<bool> wanted, Action<int> done)
@@ -352,14 +297,14 @@ namespace NexusPen
                     if (!wanted()) { done(0); return; }
                     try
                     {
-                        Ask(ctx, "RequestPurchaseAsync", new[] { typeof(string) }, new object[] { storeId }).ContinueWith(delegate(System.Threading.Tasks.Task t)
+                        WinRt.Ask(ctx, "RequestPurchaseAsync", new[] { typeof(string) }, new object[] { storeId }).ContinueWith(delegate(System.Threading.Tasks.Task t)
                         {
                             int r = -1;
                             try
                             {
                                 if (t.IsFaulted) throw t.Exception;
                                 object res = t.GetType().GetProperty("Result").GetValue(t, null);
-                                string s = Get(res, "Status").ToString();
+                                string s = WinRt.Get(res, "Status").ToString();
                                 r = s == "Succeeded" || s == "AlreadyPurchased" ? 1 : s == "NotPurchased" ? 0 : -1;
                                 Log.Info("Pro kopen: " + s);
                             }

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Het pakket voor de Microsoft Store. build/maak-store.ps1 vult NAAM, UITGEVER, UITGEVERSNAAM en VERSIE in. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap desktop rescap">
+  <Identity Name="{NAAM}" Publisher="{UITGEVER}" Version="{VERSIE}" ProcessorArchitecture="neutral" />
+  <Properties>
+    <DisplayName>NexusPen</DisplayName>
+    <PublisherDisplayName>{UITGEVERSNAAM}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="nl-NL" />
+    <Resource Language="fr-FR" />
+    <Resource Language="es-ES" />
+    <Resource Language="pt-BR" />
+    <Resource Language="tr-TR" />
+    <Resource Language="ru-RU" />
+    <Resource Language="ar-SA" />
+    <Resource Language="zh-CN" />
+  </Resources>
+  <Applications>
+    <Application Id="NexusPen" Executable="NexusPen.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="NexusPen" Description="Draw, write and explain on your screen"
+                          BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square71x71Logo="Assets\Square71x71Logo.png" Square310x310Logo="Assets\Square310x310Logo.png" ShortName="NexusPen" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- Starten met Windows: uit, tot je het in NexusPen aanzet -->
+        <desktop:Extension Category="windows.startupTask" Executable="NexusPen.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="NexusPenStart" Enabled="false" DisplayName="NexusPen" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <DeviceCapability Name="microphone" />
+  </Capabilities>
+</Package>

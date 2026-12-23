@@ -82,6 +82,40 @@ jobs:
             out/schermen/*.mp4
           if-no-files-found: warn
 
+  # Het pakket voor de Microsoft Store: maken, installeren, starten, keuren en weer verwijderen
+  store:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: NexusPen-${{ needs.windows.outputs.nummer }}
+          path: out
+      - name: Store-pakket maken
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File build\maak-store.ps1
+      - name: Installeren, starten en verwijderen
+        shell: pwsh
+        timeout-minutes: 6
+        run: powershell -ExecutionPolicy Bypass -File tests\store-pakket.ps1
+      - name: Keuring van Microsoft (App Certification Kit)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 12
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File tests\store-keuring.ps1
+      - name: Pakket bewaren
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: NexusPen-Store-${{ needs.windows.outputs.nummer }}
+          path: |
+            out/NexusPen-Store.msix
+            out/keuring.xml
+
   # De schermafbeeldingen op een aparte tak zetten, zodat Claude ze kan bekijken
   schermen:
     needs: windows
@@ -112,8 +146,8 @@ jobs:
   # Een Release met de setup en de losse exe. Vanzelf zodra er een nieuw versienummer op main staat en alles groen is,
   # of bij een versietag. Staat die versie er al, dan gebeurt er niets.
   release:
-    needs: windows
-    if: needs.windows.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    needs: [windows, store]
+    if: needs.windows.result == 'success' && needs.store.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

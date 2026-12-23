@@ -646,6 +646,19 @@ namespace NexusPen
                                     }
                                     settingsForm.ShowLicenseForTest(1); settingsForm.Refresh(); snap(settingsForm, "14-licentie");
                                     Cfg.MakerView = keepMaker;
+                                    // Probleem melden: past het, en blijft de mail kort genoeg voor Windows?
+                                    foreach (string code in new[] { "nl", "ru", "ar" })
+                                    {
+                                        L.Set(code);
+                                        using (ReportForm rf = new ReportForm(Cfg))
+                                        {
+                                            rf.Show(); rf.Refresh(); snap(rf, "14-melden-" + code);
+                                            if (code == "nl") { rf.NoteForTest(); rf.Refresh(); snap(rf, "14-melden-geen-mail"); }
+                                            if (!rf.FitsForTest || Report.MailTo().Length > 2000) { Program.SelfTestErrors++; Console.Error.WriteLine("Probleem melden klopt niet: " + code + " " + Report.MailTo().Length); }
+                                            rf.Close();
+                                        }
+                                    }
+                                    L.Set("nl");
                                     // het akkoordscherm: eerste keer (in een paar talen) en bij nieuwe voorwaarden
                                     foreach (string code in new[] { "nl", "en", "fr", "ru", "ar", "zh" })
                                     {
@@ -1420,8 +1433,8 @@ namespace NexusPen
             m.MenuItems.Add(L.T("Foutlog openen"), delegate
             {
                 if (!File.Exists(Log.FilePath)) { MessageBox.Show(L.T("Er zijn nog geen fouten gelogd."), "NexusPen"); return; }
-                try { Process.Start(Log.FilePath); }
-                catch { try { Process.Start(SettingsForm.Explorer, "/select,\"" + Log.FilePath + "\""); } catch (Exception ex) { Log.Error("Foutlog openen", ex); } }
+                try { Process.Start(StorePackage.RealPath(Log.FilePath)); }
+                catch { try { Process.Start(SettingsForm.Explorer, "/select,\"" + StorePackage.RealPath(Log.FilePath) + "\""); } catch (Exception ex) { Log.Error("Foutlog openen", ex); } }
             });
             m.MenuItems.Add(L.T("Afsluiten"), delegate { Close(); });
             ContextMenu old = tray.ContextMenu;

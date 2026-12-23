@@ -120,6 +120,8 @@ namespace NexusPen
         static int Main(string[] args)
         {
             SelfTest = Array.IndexOf(args, "--zelftest") >= 0;
+            if (Array.IndexOf(args, "--pakketkind") >= 0) return StorePackage.HasName ? 7 : 8;   // (zie StorePackage.ProveForTest)
+            if (Array.IndexOf(args, "--pakkettest") >= 0) return StorePackage.ProveForTest();
             // opnieuw gestart door de waakhond: eerst wachten tot de oude NexusPen echt weg is
             int hi = Array.IndexOf(args, "--herstart");
             if (hi >= 0 && hi + 1 < args.Length)
@@ -170,6 +172,7 @@ namespace NexusPen
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 // eerst akkoord met de voorwaarden (een keer, en opnieuw als ze veranderen); anders start NexusPen niet
+                if (StorePackage.StartedByWindows()) Overlay.StartCollapsed = true;   // (in het Store-pakket kan Windows geen --opstarten meegeven)
                 if (!SelfTest && !About.AskConsent()) { Log.Info("Niet akkoord met de voorwaarden: afgesloten"); return 0; }
                 if (!SelfTest) StartWatchdog();
                 Overlay main = new Overlay();

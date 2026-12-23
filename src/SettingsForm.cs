@@ -547,6 +547,29 @@ namespace NexusPen
         // ---- Algemeen
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
+        // In het Store-pakket regelt Windows het starten. Vragen kan even duren: naast het venster
+        static bool startsWithWindows, startAsked;
+        void AskAutostart()
+        {
+            if (startAsked) return;
+            startAsked = true;
+            StartWork(delegate { return StorePackage.StartsWithWindows(); }, null);
+        }
+        void SetAutostart(bool on)
+        {
+            startsWithWindows = on;
+            StartWork(delegate { return StorePackage.SetStartsWithWindows(on); }, delegate { if (on && !startsWithWindows) Notice(L.T("Zet NexusPen aan bij Windows-instellingen > Apps > Opstarten.")); });
+        }
+        void StartWork(Func<bool> ask, Action after)
+        {
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                bool now = false;
+                try { now = ask(); } catch (Exception ex) { Log.Error("Starten met Windows", ex); }
+                try { BeginInvoke((MethodInvoker)delegate { startsWithWindows = now; if (IsDisposed) return; if (after != null) after(); Invalidate(); }); } catch { }
+            });
+        }
+
         static bool Autostart
         {
             get { try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("NexusPen") != null; } catch { return false; } }
@@ -569,7 +592,8 @@ namespace NexusPen
             Settings c = Cfg;
             float y = Heading(contentTop, L.T("Algemeen"), null);
             y = Section(y, L.T("Starten"));
-            y = Toggle(y, L.T("Starten met Windows"), null, delegate { return Autostart; }, delegate(bool v) { Autostart = v; });
+            if (StorePackage.Active) AskAutostart();
+            y = Toggle(y, L.T("Starten met Windows"), null, delegate { return StorePackage.Active ? startsWithWindows : Autostart; }, delegate(bool v) { if (StorePackage.Active) SetAutostart(v); else Autostart = v; });
             y = Toggle(y, L.T("Tonen in de taakbalk"), null, delegate { return c.InTaakbalk; }, delegate(bool v) { c.InTaakbalk = v; });
             y = Section(y, L.T("Tekenen"));
             y = Toggle(y, L.T("Muiswiel en touchpad veranderen de dikte"), null, delegate { return c.WheelWidth; }, delegate(bool v) { c.WheelWidth = v; });
@@ -1716,7 +1740,7 @@ namespace NexusPen
 
         static void OpenFolder(string dir)
         {
-            try { Directory.CreateDirectory(dir); Process.Start(Explorer, "\"" + dir + "\""); } catch (Exception ex) { Log.Error("Map openen", ex); }
+            try { Directory.CreateDirectory(dir); Process.Start(Explorer, "\"" + StorePackage.RealPath(dir) + "\""); } catch (Exception ex) { Log.Error("Map openen", ex); }
         }
 
         public static string Explorer { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"); } }
@@ -2076,11 +2100,12 @@ namespace NexusPen
             y = Toggle(y, L.T("Uitleg bij de knoppen"), null, delegate { return Cfg.ShowTips; }, delegate(bool v) { Cfg.ShowTips = v; }) + 8 * S;
             y = Para(y, L.T("Loopt er iets vast? Druk op Esc."), 30 * S);
             float bx = contentX;
+            bx += Button(bx, y + 6 * S, L.T("Probleem melden"), "mail", delegate { using (ReportForm f = new ReportForm(Cfg)) f.ShowDialog(this); }, true) + 10 * S;
             bx += Button(bx, y + 6 * S, L.T("Foutlog openen"), "info", delegate
             {
                 if (!File.Exists(Log.FilePath)) { Notice(L.T("Er zijn nog geen fouten gelogd.")); return; }
-                try { Process.Start(Log.FilePath); }
-                catch { try { Process.Start(Explorer, "/select,\"" + Log.FilePath + "\""); } catch (Exception ex) { Log.Error("Foutlog openen", ex); } }
+                try { Process.Start(StorePackage.RealPath(Log.FilePath)); }
+                catch { try { Process.Start(Explorer, "/select,\"" + StorePackage.RealPath(Log.FilePath) + "\""); } catch (Exception ex) { Log.Error("Foutlog openen", ex); } }
             }, false) + 10 * S;
             y += 56 * S;
             // terugzetten: hier achteraan, niet op een pagina die je vaak gebruikt
