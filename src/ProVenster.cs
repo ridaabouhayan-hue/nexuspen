@@ -112,7 +112,15 @@ namespace NexusPen
         {
             Name0 = name; note = null; near = anchor; OpenedAt = DateTime.Now; plans.Chosen = Plan.Year;
             Rebuild(); PlaceNear(near, true); Show();
-            ThreadPool.QueueUserWorkItem(delegate { Offer[] o = Pro.Shop.Offers(); if (o != null) Post(delegate { plans.Offers = o; Again(); }); });
+            ProShop shop = Pro.Shop; bool upgrade = PlanChoice.Upgrade;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                Offer[] o = shop.Offers();
+                if (o != null) Post(delegate { plans.Offers = o; Again(); });
+                // al gekocht (op een andere computer, of net verlengd)? Dan niet nog een keer laten betalen.
+                Held owned = shop.Owned();
+                if (owned.Answer == 1 && (!upgrade || owned.Plan == Plan.Forever)) Post(delegate { if (Busy || !Visible || shop != Pro.Shop) return; Hide(); ov.ProBought(owned); });
+            });
         }
 
         // Weg ermee, ook als de Store nog bezig is (is er dan toch betaald, dan gaat Pro gewoon aan)

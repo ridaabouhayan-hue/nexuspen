@@ -1081,7 +1081,8 @@ namespace NexusPen
                 // een maand, en die loopt af
                 Cfg.ProKnown = false; Pro.Init(Cfg); wasPro = true; ProTick(true);
                 shop.Has = Held.Yes(Plan.Month, at.AddMonths(1)); ProBought(shop.Has); check(Pro.Active && Pro.PlanNow == Plan.Month, "een maand gekocht");
-                shop.Has = Held.No; at = at.AddMonths(1).AddDays(2); Pro.Recheck(); ProTick(true); wait(8);
+                shop.Has = Held.No; at = at.AddMonths(1).AddDays(2); Pro.Recheck(); ProTick(true); wait(8); check(Pro.Active, "abonnement afgelopen: die dag nog aan");
+                at = at.AddDays(1); Pro.Recheck(); ProTick(true); wait(8);
                 check(!Pro.Active && Pro.Ended && !Cfg.Chalk, "abonnement afgelopen: weer gratis");
                 shop.Has = Held.Unknown;
                 Cfg.ProKnown = false; Pro.Init(Cfg); wasPro = true; ProTick(true); check(!Pro.Active, "weer op slot voor de volgende proef");
@@ -1097,7 +1098,7 @@ namespace NexusPen
             finally
             {
                 StorePackage.ForTest = false; Pro.Clock = keepClock; Pro.Shop = keepShop;
-                Cfg.TrialStart = ""; Cfg.TrialSeen = ""; Cfg.ProKnown = false; Cfg.ProPlan = 0; Cfg.ProUntil = ""; Pro.Init(Cfg); wasPro = true;
+                Cfg.TrialStart = ""; Cfg.TrialSeen = ""; Cfg.ProKnown = false; Cfg.ProPlan = 0; Cfg.ProUntil = ""; Cfg.ProOver = ""; Pro.Init(Cfg); wasPro = true;
                 SetTool(Tool.Mouse); L.Set("nl"); toolbar.Restyle();
             }
         }

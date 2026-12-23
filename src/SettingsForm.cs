@@ -1813,8 +1813,8 @@ namespace NexusPen
         // (en je keuzes over privacy: gebruiksgegevens en de check op een nieuwe versie blijven zoals ze hier staan)
         // keuzes die bij Pro horen: zonder Pro komen ze ook niet mee met importeren
         static readonly string[] ProChoices = { "ThemeIndex", "CustomAccent", "GlassMode", "GlassStrength", "BarLayout", "QuickColors", "QuickStyle", "Chalk", "PenStyle", "Fade", "LineOutline", "ClickRings", "PaletteIndex", "ColorIndex", "ColorsFel", "ColorsZacht" };
-        static readonly string[] ProFields = { "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProPlan", "ProUntil", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
-        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "RecordFolder", "RecordMicName", "Vertical", "Usage", "UsageCats", "UpdateCheck", "TermsAccepted", "TermsAcceptedAt", "MakerView", "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProPlan", "ProUntil", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
+        static readonly string[] ProFields = { "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProPlan", "ProUntil", "ProOver", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
+        static readonly string[] PerComputer = { "ToolbarX", "ToolbarY", "TileX", "TileY", "ShotFolder", "RecordFolder", "RecordMicName", "Vertical", "Usage", "UsageCats", "UpdateCheck", "TermsAccepted", "TermsAcceptedAt", "MakerView", "TrialStart", "TrialSeen", "TrialNote", "TrialJump", "ProKeep", "ProKnown", "ProPlan", "ProUntil", "ProOver", "ProMissed", "ProMissedDay", "ProCode", "ProCodeAt", "ProCodesDone" };
 
         void ExportSettings()
         {

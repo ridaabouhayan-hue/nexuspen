@@ -275,7 +275,17 @@ static class Tests {
         Check(!Pro.AskAgain(), "Halverwege hoeven we de Store niets te vragen"); now = now.AddDays(24).AddHours(12); Pro.Recheck();
         Check(Pro.AskAgain() && !Pro.AskAgain(), "Bijna afgelopen: een keer vragen"); now = now.AddHours(7); Pro.Recheck(); Check(Pro.AskAgain(), "En later nog eens");
         Pro.Heard(Held.No); Check(Pro.Active, "Een keer nee tijdens de betaalde periode telt niet zwaar");
-        now = now.AddDays(3); Pro.Recheck(); Pro.Heard(Held.No); Check(!Pro.Active && !ps2.ProKnown && Pro.Ended, "Periode voorbij en de Store zegt nee: meteen gratis");
+        now = now.AddDays(3); Pro.Recheck(); Pro.Heard(Held.No); Check(Pro.Active, "Periode voorbij en de Store zegt nee: vandaag nog aan");
+        now = now.Date.AddDays(1).AddMinutes(5); Pro.Recheck(); Check(Pro.State == Pro.Why.Free && Pro.Ended && Pro.AskAgain(), "Na middernacht op slot, en eerst nog eens vragen");
+        Pro.Heard(Held.No); Check(!ps2.ProKnown && Pro.Ended && !Pro.AskAgain(), "Zeker afgelopen: niet blijven vragen");
+        // geslapen tot ver na de betaalde periode, en intussen verlengd
+        Pro.Heard(Held.Yes(Plan.Month, now.AddDays(3))); now = now.AddDays(20); Pro.Recheck(); Check(!Pro.Active && Pro.AskAgain() && !Pro.AskAgain(), "Lang geslapen: op slot, maar we vragen het");
+        now = now.AddMinutes(20); Check(Pro.AskAgain(), "Geen antwoord: elk kwartier opnieuw"); Pro.Heard(Held.Yes(Plan.Month, now.AddDays(12))); Check(Pro.Active, "Verlengd tijdens het slapen: weer Pro zonder opnieuw te starten");
+        // de klok stond even ver vooruit
+        DateTime real = now; now = now.AddDays(42); Pro.Recheck(); var dummy = Pro.State; now = real.AddMinutes(20); Pro.Recheck(); Check(!Pro.Active && Pro.AskAgain(), "Klok vooruit geweest: we vragen het");
+        Pro.Heard(Held.Yes(Plan.Month, now.AddDays(12))); Check(Pro.Active, "Klok vooruit geweest: de Store zegt ja, dus Pro");
+        Pro.Heard(Held.Yes(Plan.Year, new DateTime(9999, 12, 31))); Check(Pro.Active && Pro.Until == now.AddYears(1), "Een onmogelijke datum: een periode vanaf nu");
+        ps2.ProUntil = "9999-12-31 00:00"; Pro.Init(ps2); Check(Pro.Active && Pro.Until == DateTime.MinValue, "Een onmogelijke datum in het bestand: geen fout");
         Pro.Heard(Held.Yes(Plan.Year, now.AddDays(300))); Pro.Heard(Held.Yes(Plan.Forever)); Check(!Pro.Subscribed && Pro.Until == DateTime.MinValue, "Van jaar naar voor altijd");
         Pro.Heard(Held.Yes(Plan.Year, now.AddDays(300))); Check(Pro.PlanNow == Plan.Forever, "Een lopend abonnement haalt voor altijd niet meteen weg");
         for (int i = 0; i < 5; i++) { now = now.AddDays(1); Pro.Heard(Held.Yes(Plan.Year, now.AddDays(200))); } Check(Pro.PlanNow == Plan.Year && Pro.Active, "Geld terug voor altijd: na vijf dagen telt het abonnement");

@@ -85,7 +85,7 @@ namespace NexusPen
                 CopySettings(viewKeep, customer, delegate(string n) { return Array.IndexOf(ViewSame, n) >= 0; });
                 CopySettings(customer, Cfg, null);
             }
-            Cfg.ProKnown = who == 2; Cfg.ProPlan = 0; Cfg.ProUntil = ""; Cfg.ProMissed = 0; Cfg.ProMissedDay = ""; Cfg.ProCode = ""; Cfg.ProCodeAt = "";
+            Cfg.ProKnown = who == 2; Cfg.ProPlan = 0; Cfg.ProUntil = ""; Cfg.ProOver = ""; Cfg.ProMissed = 0; Cfg.ProMissedDay = ""; Cfg.ProCode = ""; Cfg.ProCodeAt = "";
             Cfg.TrialSeen = ""; Cfg.TrialJump = "";
             Cfg.TrialStart = Pro.Stamp(Pro.Clock().AddDays(who == 1 ? -(Pro.TrialDays + 2) : 0));
             Pro.Init(Cfg);

@@ -77,7 +77,7 @@ namespace NexusPen
         public void ProBought(Held h)
         {
             bool had = Pro.Subscribed;
-            if (Pro.State == Pro.Why.Bought && Pro.PlanNow == h.Plan) return;   // al gezegd
+            if (Pro.State == Pro.Why.Bought && Pro.PlanNow == h.Plan) { if (h.Until != DateTime.MinValue) Pro.Heard(h); return; }   // al gezegd
             Pro.Heard(h);
             ProChanged();
             if (toolbar != null && had && h.Plan == Plan.Forever)
@@ -136,8 +136,9 @@ namespace NexusPen
             proLookAt = DateTime.Now;
             if (buying && !proOpen && (DateTime.Now - buyingSince).TotalMinutes > 10) { buying = false; ChoosingImage = false; if (toolbar != null) toolbar.HideProCard(); }   // de Store zei nooit meer iets: gewoon verder
             if (proOpen) { proLookAt = DateTime.MinValue; return; }
+            // een abonnement dat afloopt of afgelopen is: eerst vragen of het verlengd is, dan pas op slot (AskStore komt hier terug)
+            if (Pro.AskAgain()) { AskStore(false); return; }
             if (Pro.Active != wasPro) ProChanged();
-            if (Pro.AskAgain()) AskStore(false);   // een abonnement dat bijna afloopt: is het verlengd?
         }
 
         void ProChanged()
