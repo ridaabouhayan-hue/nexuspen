@@ -708,7 +708,7 @@ namespace NexusPen
                     Point at = vertical
                         ? new Point((int)(it.R.Right + 10 * S), (int)(it.R.Y + 6 * S))
                         : new Point((int)it.R.X, (int)(it.R.Bottom + 8 * S));
-                    tip.Show(it.Tip, this, at, 3000);
+                    tip.Show(TipLines(it.Tip), this, at, 3000);
                 }
                 else tip.Hide(this);
             }
@@ -745,7 +745,35 @@ namespace NexusPen
         // scherpe letters (zoals Windows ze tekent), ook op glas: zie Letters
         protected void Label(Graphics g, string text, RectangleF r, Color c, float px, bool bold, StringAlignment align)
         {
-            Letters.Draw(g, text, r, c, px * S, bold, align);
+            // past het niet: iets kleinere letters, liever dan een afgekapt woord
+            float use = px;
+            if (!string.IsNullOrEmpty(text) && r.Width > 8 * S)
+            {
+                float w = Letters.Width(text, px * S, bold);
+                if (w > r.Width) { use = Math.Max(px * 0.76f, (float)Math.Floor(px * S * (r.Width - 1) / w) / S); w = Letters.Width(text, use * S, bold); }
+                if (Program.SelfTest && w > r.Width + 1 && CutForTest.Add(L.Code + " " + GetType().Name + ": " + text)) { Program.SelfTestErrors++; Console.WriteLine("Afgekapt venster " + L.Code + " " + GetType().Name + ": " + text + "  (" + (int)w + " in " + (int)r.Width + ")"); }
+            }
+            Letters.Draw(g, text, r, c, use * S, bold, align);
+        }
+        static readonly HashSet<string> CutForTest = new HashSet<string>();
+
+        // Een lange uitleg over meer regels: anders loopt hij van het scherm af
+        protected static string TipLines(string text)
+        {
+            const int Max = 62;
+            StringBuilder sb = new StringBuilder(); int n = 0;
+            foreach (string word in text.Split(' '))
+            {
+                int w = 0; foreach (char ch in word) w += ch >= 0x2E80 ? 2 : 1;   // Chinese tekens zijn twee keer zo breed
+                if (n > 0 && n + 1 + w > Max) { sb.Append('\n'); n = 0; } else if (n > 0) { sb.Append(' '); n++; }
+                foreach (char ch in word)
+                {
+                    int cw = ch >= 0x2E80 ? 2 : 1;
+                    if (cw == 2 && n + 2 > Max && "，。、；：！？）”".IndexOf(ch) < 0) { sb.Append('\n'); n = 0; }
+                    sb.Append(ch); n += cw;
+                }
+            }
+            return sb.ToString();
         }
 
         // Knopje met tekst (en eventueel een icoon), aan of uit

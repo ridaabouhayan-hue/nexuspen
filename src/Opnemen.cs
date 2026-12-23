@@ -25,7 +25,7 @@ namespace NexusPen
             {
                 using (SolidBrush b = new SolidBrush(Color.FromArgb(239, 68, 68))) g.FillEllipse(b, it.R.X + 2 * S, it.R.Y + it.R.Height / 2 - 5 * S, 10 * S, 10 * S);
                 Label(g, L.T("Opnemen"), new RectangleF(it.R.X + 20 * S, it.R.Y, it.R.Width - 20 * S, it.R.Height), T.Text, 14, true, StringAlignment.Near);
-                Label(g, c.HotkeyRecord, it.R, T.Muted, 11, false, StringAlignment.Far);
+                Label(g, Shortcuts.Show(c.HotkeyRecord), it.R, T.Muted, 11, false, StringAlignment.Far);
             };
             y += 32 * S;
             // wat: dit scherm, een venster, een stuk
@@ -560,7 +560,7 @@ namespace NexusPen
             pause.Paint = delegate(Graphics g, Item it, bool hv) { PaintChip(g, it.R, rec.Paused, hv, null, rec.Paused ? "afspelen" : "pauze", Color.Empty); };
             x += h + 6 * S;
             float sw = TextWidth(L.T("Stop"), 13) + 40 * S;
-            Item stop = Add(new RectangleF(x, pad, sw, h), L.T("Stoppen en bewaren") + "  (" + o.Cfg.HotkeyRecord + ")", delegate { o.StopRecording(true); });
+            Item stop = Add(new RectangleF(x, pad, sw, h), L.T("Stoppen en bewaren") + "  (" + Shortcuts.Show(o.Cfg.HotkeyRecord) + ")", delegate { o.StopRecording(true); });
             stop.Paint = delegate(Graphics g, Item it, bool hv)
             {
                 using (GraphicsPath gp = Svg.RoundRect(it.R, 9 * S)) using (SolidBrush b = new SolidBrush(hv ? Color.FromArgb(220, 38, 38) : Color.FromArgb(239, 68, 68))) g.FillPath(b, gp);

@@ -278,7 +278,12 @@ static class Tests {
     {
       string mt = Report.MailTo();
       Check(mt.StartsWith("mailto:" + About.Mail + "?subject=") && mt.Length <= 2000 && mt.IndexOf(' ') < 0, "Probleem melden: de mail past (" + mt.Length + " tekens)");
-      Check(Report.Text(60).Contains("NexusPen " + Program.Version), "Probleem melden: de versie staat erin");
+      Check(Report.Text().Contains("NexusPen " + Program.Version), "Probleem melden: de versie staat erin");
+      var lg = new List<string>(); lg.Add("2026-12-01 10:00:00 FOUT Afbeelding openen"); lg.Add(@"System.IO.FileNotFoundException: kan niet 'D:\Leerlingen\Fatima.jpg' openen"); for (int i = 0; i < 40; i++) lg.Add("   bij stap " + i);
+      for (int i = 0; i < 200; i++) lg.Add("2026-12-02 10:00:00 INFO Start NexusPen " + i);
+      string rt = Report.Text(lg.ToArray());
+      Check(rt.Contains("Afbeelding openen") && rt.Contains("FileNotFoundException") && rt.IndexOf("FOUT") < rt.IndexOf("INFO"), "Probleem melden: de fout staat er altijd in, bovenaan");
+      Check(!rt.Contains("Fatima") && !rt.Contains("Leerlingen") && Report.Private(@"bewaren in \\school\home\r.naam\x.png lukt niet").IndexOf("naam") < 0, "Probleem melden: geen namen van mappen en bestanden");
       Check(StorePackage.RealPath(@"C:\\x\\y") == @"C:\\x\\y", "Zonder pakket blijft een map gewoon die map");
     }
 
@@ -477,6 +482,12 @@ static class Tests {
       Updates.WriteFlag(Program.Version); int f1 = Updates.ReadFlag();
       Updates.WriteFlag("0.0.1"); int f2 = Updates.ReadFlag();
       Check(f1 == 1 && f2 == -1 && Updates.ReadFlag() == 0, "Na bijwerken: gelukt, niet gelukt of niets, en het vlagbestand wordt opgeruimd");
+      // de testversie: eigen plek, nummer in de naam, en nooit door elkaar met de gewone versie
+      string gt = "{\"html_url\":\"https://github.com/ridaabouhayan-hue/nexuspen/releases/tag/test\",\"tag_name\":\"test\",\"name\":\"NexusPen Test 1.22.0.57\",\"assets\":[{\"name\":\"NexusPen-Test-Setup.exe\",\"digest\":\"sha256:" + new string('b', 64) + "\",\"browser_download_url\":\"https://github.com/ridaabouhayan-hue/nexuspen/releases/download/test/NexusPen-Test-Setup.exe\"}]}";
+      var ut = Updates.Parse(gt, true); var ux = Updates.Parse(gh, true);
+      Check(ut != null && ut.Version == "1.22.0.57" && ut.SetupUrl != null && ut.Sha256 == new string('b', 64) && ut.PageUrl.EndsWith("/tag/test") && Updates.Parse(gt, false) == null && (ux == null || ux.SetupUrl == null), "Testversie: eigen nieuwe versies");
+      Check(Updates.IsNewer("1.22.0.58", "1.22.0.57") && Updates.IsNewer("1.23.0.60", "1.22.0.99") && !Updates.IsNewer("1.22.0.57", "1.22.0.57"), "Testversie: nummers vergelijken");
+      Check(!App.Test && App.Full == "NexusPen " + Program.Version && App.Folder.EndsWith("NexusPen"), "De gewone versie heet gewoon NexusPen");
       Check(Updates.IsNewer("1.3.2", "1.3.1") && !Updates.IsNewer("1.3.1", "1.3.1") && !Updates.IsNewer("1.2.9", "1.3.0"), "Versienummers vergelijken");
     }
 

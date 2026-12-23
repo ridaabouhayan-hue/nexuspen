@@ -106,7 +106,14 @@ namespace NexusPen
         public static string Tip(string text, string id)
         {
             string c = Combo(id);
-            return c.Length == 0 ? text : text + "  (" + c + ")";
+            return c.Length == 0 ? text : text + "  (" + Show(c) + ")";
+        }
+
+        // Hoe de toetsen op je toetsenbord heten: op een Frans toetsenbord staat Maj, op een Spaans Mayús
+        public static string Show(string combo)
+        {
+            string shift = L.Code == "fr" ? "Maj" : L.Code == "es" ? "Mayús" : null;
+            return shift == null || combo == null ? combo : combo.Replace("Shift", shift);
         }
 
         public static string FromKeys(Keys k)

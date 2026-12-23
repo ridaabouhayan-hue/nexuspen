@@ -11,9 +11,11 @@ namespace NexusPen
     // De versie uit de Microsoft Store doet dit nooit (zie StorePackage): CheckLater en Download stoppen daar meteen.
     static class Updates
     {
-        public const string Api = "https://api.github.com/repos/ridaabouhayan-hue/nexuspen/releases/latest";
-        public const string Page = "https://github.com/ridaabouhayan-hue/nexuspen/releases/latest";
+        public static readonly string Api = "https://api.github.com/repos/ridaabouhayan-hue/nexuspen/releases/" + (App.Test ? "tags/test" : "latest");
+        public static readonly string Page = "https://github.com/ridaabouhayan-hue/nexuspen/releases/" + (App.Test ? "tag/test" : "latest");
         const string DownloadPrefix = "https://github.com/ridaabouhayan-hue/nexuspen/releases/download/";
+
+        static readonly string TempName = App.Test ? "NexusPenTest-bijwerken" : "NexusPen-bijwerken";
 
         // Wat we over de nieuwe versie weten: nummer, pagina, de installer en zijn controlecode
         public class Info { public string Version, PageUrl, SetupUrl, Sha256; }
@@ -36,7 +38,7 @@ namespace NexusPen
                     Thread.Sleep(delayMs);
                     ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
                     HttpWebRequest req = (HttpWebRequest)WebRequest.Create(Api);
-                    req.UserAgent = "NexusPen/" + Program.Version;
+                    req.UserAgent = "NexusPen/" + App.Version;
                     req.Accept = "application/vnd.github+json";
                     req.Timeout = 8000; req.ReadWriteTimeout = 8000;
                     string body;
@@ -49,7 +51,7 @@ namespace NexusPen
                     }
                     Info info = Parse(body);
                     if (info == null) { if (failed != null) failed(); }   // een raar antwoord: dan weten we het niet
-                    else if (IsNewer(info.Version, Program.Version)) found(info);
+                    else if (IsNewer(info.Version, App.Version)) found(info);
                     else if (nothing != null) nothing();
                 }
                 catch (WebException) { if (failed != null) failed(); }      // geen internet: bij de automatische check niets melden
@@ -61,23 +63,27 @@ namespace NexusPen
         }
 
         // Het antwoord van GitHub lezen: versie, pagina, en (als die er is) de installer met zijn controlecode
-        public static Info Parse(string body)
+        public static Info Parse(string body) { return Parse(body, App.Test); }
+
+        // De testversie heeft een vaste plek (tag "test"): daar staat het nummer in de naam, "NexusPen Test 1.22.0.57"
+        public static Info Parse(string body, bool test)
         {
-            Match tag = Regex.Match(body ?? "", "\"tag_name\"\\s*:\\s*\"v?([0-9.]+)\"");
+            string setup = test ? "NexusPen-Test-Setup.exe" : "NexusPen-Setup.exe";
+            Match tag = Regex.Match(body ?? "", test ? "\"name\"\\s*:\\s*\"NexusPen Test ([0-9.]+)\"" : "\"tag_name\"\\s*:\\s*\"v?([0-9.]+)\"");
             if (!tag.Success) return null;
             Match url = Regex.Match(body, "\"html_url\"\\s*:\\s*\"(https://github\\.com/[^\"]+/releases/[^\"]+)\"");
             Info info = new Info();
             info.Version = tag.Groups[1].Value;
             info.PageUrl = url.Success ? url.Groups[1].Value : Page;
             // het stuk van de lijst dat over NexusPen-Setup.exe gaat (tot de naam van het volgende bestand)
-            int at = body.IndexOf("\"name\":\"NexusPen-Setup.exe\"", StringComparison.Ordinal);
+            int at = body.IndexOf("\"name\":\"" + setup + "\"", StringComparison.Ordinal);
             if (at >= 0)
             {
                 int end = body.IndexOf("\"name\":", at + 10, StringComparison.Ordinal);
                 string seg = body.Substring(at, (end < 0 ? body.Length : end) - at);
                 Match dg = Regex.Match(seg, "\"digest\"\\s*:\\s*\"sha256:([0-9a-f]{64})\"");
                 Match dl = Regex.Match(seg, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"");
-                if (dg.Success && dl.Success && dl.Groups[1].Value.StartsWith(DownloadPrefix) && dl.Groups[1].Value.EndsWith("/NexusPen-Setup.exe"))
+                if (dg.Success && dl.Success && dl.Groups[1].Value.StartsWith(DownloadPrefix) && dl.Groups[1].Value.EndsWith("/" + setup))
                 { info.Sha256 = dg.Groups[1].Value; info.SetupUrl = dl.Groups[1].Value; }
             }
             return info;
@@ -94,12 +100,12 @@ namespace NexusPen
                 {
                     if (info == null || info.SetupUrl == null || info.Sha256 == null) { done(null); return; }
                     // een nieuwe map met een willekeurige naam (niemand kan die van tevoren klaarzetten)
-                    string dir = Path.Combine(Path.GetTempPath(), "NexusPen-bijwerken-" + Path.GetRandomFileName().Replace(".", ""));
+                    string dir = Path.Combine(Path.GetTempPath(), TempName + "-" + Path.GetRandomFileName().Replace(".", ""));
                     Directory.CreateDirectory(dir);
                     file = Path.Combine(dir, "NexusPen-Setup-" + Regex.Replace(info.Version, "[^0-9.]", "") + ".exe");
                     ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
                     HttpWebRequest req = (HttpWebRequest)WebRequest.Create(info.SetupUrl);
-                    req.UserAgent = "NexusPen/" + Program.Version;
+                    req.UserAgent = "NexusPen/" + App.Version;
                     req.Timeout = 30000; req.ReadWriteTimeout = 30000;
                     string got;
                     using (WebResponse resp = req.GetResponse())
@@ -137,7 +143,7 @@ namespace NexusPen
         {
             try
             {
-                foreach (string d in Directory.GetDirectories(Path.GetTempPath(), "NexusPen-bijwerken*"))
+                foreach (string d in Directory.GetDirectories(Path.GetTempPath(), TempName + "*"))
                     try { Directory.Delete(d, true); } catch { }
             }
             catch { }
@@ -156,7 +162,7 @@ namespace NexusPen
                 File.Delete(FlagPath);
                 long t;
                 bool recent = p.Length == 2 && long.TryParse(p[1], out t) && (DateTime.UtcNow - new DateTime(t, DateTimeKind.Utc)).TotalMinutes < 30;
-                return recent && p[0] == Program.Version ? 1 : -1;
+                return recent && p[0] == App.Version ? 1 : -1;
             }
             catch { return 0; }
         }

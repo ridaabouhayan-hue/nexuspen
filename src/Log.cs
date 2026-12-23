@@ -21,7 +21,7 @@ namespace NexusPen
         static readonly object gate = new object();
         public static string FilePath
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NexusPen", "foutlog.txt"); }
+            get { return Path.Combine(App.Folder, "foutlog.txt"); }
         }
 
         public static void Info(string msg) { Write("INFO ", msg); }

@@ -33,8 +33,8 @@ namespace NexusPen
         }
 
         public static readonly Theme[] All = {
-            T("Nexus", "Huisstijl. Donker met NOL-oranje", "#1C1C1C", "#303030", "#FFFFFF", "#303030", "#262626", "#FF8000", "#1A0F00", false),
-            T("Nexus licht", "Huisstijl. Wit met NOL-oranje", "#FFFFFF", "#E5E5E5", "#000000", "#E5E5E5", "#F5F5F5", "#FF8000", "#1A0F00", false),
+            T("Nexus", "Huisstijl. Donker met oranje", "#1C1C1C", "#303030", "#FFFFFF", "#303030", "#262626", "#FF8000", "#1A0F00", false),
+            T("Nexus licht", "Huisstijl. Wit met oranje", "#FFFFFF", "#E5E5E5", "#000000", "#E5E5E5", "#F5F5F5", "#FF8000", "#1A0F00", false),
             T("Limoen", "Grafiet met fris groen", "#18181B", "#27272A", "#D4D4D8", "#3F3F46", "#27272A", "#A3E635", "#111407", false),
             T("Oceaan", "Donkerblauw met hemelsblauw", "#0F1B2A", "#1E3247", "#CFE3F5", "#24405C", "#1A2C40", "#38BDF8", "#04131F", false),
             T("Zonsondergang", "Warm donker met oranje", "#1F1612", "#3A2A22", "#F1DDD0", "#4A372D", "#2E211B", "#FB923C", "#1F0E03", false),

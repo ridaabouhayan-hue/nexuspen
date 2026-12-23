@@ -469,7 +469,7 @@ namespace NexusPen
             RenderSoon();
             // laten zien wat er gebeurde, met een knop om de stip terug te zetten
             if (toolbar != null && !Program.SelfTest)
-                toolbar.ShowToastAction(L.T("Losse stip weggehaald (misklik)"), L.T("Terugzetten"), "undo", delegate
+                toolbar.ShowToastAction(L.T("Losse stip weggehaald (misklik)"), L.T("Ongedaan maken"), "undo", delegate
                 {
                     if (strokes.Contains(d) || fading.Contains(d)) return;
                     Checkpoint(); strokes.Add(d); CommitToLayer(d); RenderSoon();

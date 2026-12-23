@@ -28,8 +28,14 @@ $m = $m.Replace("{NAAM}", (& $esc $id.Name)).Replace("{UITGEVERSNAAM}", (& $esc 
 $pri = Sdk "makepri.exe"; $cfg = Join-Path $out "priconfig.xml"
 & $pri createconfig /cf $cfg /dq en-US /pv 10.0.0 /o | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "makepri createconfig mislukt" }
+# alle maten in een bestand (standaard maakt makepri losse bestanden per schaal, en die werken niet in een enkel pakket)
+[xml]$c = Get-Content $cfg; $pk = $c.resources.packaging; if ($pk) { [void]$c.resources.RemoveChild($c.resources.SelectSingleNode("packaging")) }; $c.Save($cfg)
 & $pri new /pr $dir /cf $cfg /mn (Join-Path $dir "AppxManifest.xml") /of (Join-Path $dir "resources.pri") /o | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "makepri new mislukt" }
+if (@(Get-ChildItem $dir -Filter "resources*.pri").Count -ne 1) { throw "Losse resources-bestanden: de icoontjes in andere maten werken dan niet" }
+$dump = Join-Path $out "pri.xml"; & $pri dump /if (Join-Path $dir "resources.pri") /of $dump /o | Out-Null
+$txt = Get-Content $dump -Raw
+foreach ($q in "scale-200", "scale-400", "targetsize-48", "altform-unplated") { if ($txt -notmatch [regex]::Escape($q)) { throw "Icoontjes niet in resources.pri: $q" } }
 $msix = Join-Path $out "NexusPen-Store.msix"
 & (Sdk "makeappx.exe") pack /d $dir /p $msix /o
 if ($LASTEXITCODE -ne 0) { throw "makeappx mislukt" }

@@ -105,7 +105,7 @@ namespace NexusPen
             {
                 // de vraag boven de tekenlaag (met de tekenlaag als eigenaar), en daarna kijken of alles nog hetzelfde is
                 Board keepBoard = BoardMode; int keepIndex = pageIndex, keepCount = pages.Count; List<Stroke> keepList = strokes;
-                if (MessageBox.Show(this, L.T("Deze pagina met alles wat erop staat verwijderen?"), "NexusPen", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                if (MessageBox.Show(this, L.T("Deze pagina met alles wat erop staat verwijderen?"), App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 if (BoardMode != keepBoard || pageIndex != keepIndex || pages.Count != keepCount || strokes != keepList) return;   // intussen bord dicht of andere pagina
             }
             if (pages.Count <= 1) { strokes.Clear(); undo.Clear(); redo.Clear(); pageHist.Clear(); }

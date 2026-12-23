@@ -49,6 +49,7 @@ namespace NexusPen
             L.Set(Cfg.Language);
             UpdateTrayIcon();
             if (toolbar != null && !langChanged) toolbar.Restyle();
+            if (viewPill != null && !viewPill.IsDisposed) viewPill.Rebuild();
             if (settingsForm != null && !settingsForm.IsDisposed)
             {
                 W.HideFromCapture(settingsForm.Handle, Cfg.HideFromCapture);
@@ -258,6 +259,7 @@ namespace NexusPen
             foreach (Loupe l in pinnedLoupes) { fs.Add(l); if (l.Strip != null) fs.Add(l.Strip); }
             if (followLoupe != null) fs.Add(followLoupe);
             if (lesTimer != null) fs.Add(lesTimer);
+            if (viewPill != null) fs.Add(viewPill);
             if (MenuPopup.Current != null) fs.Add(MenuPopup.Current);
             foreach (Form f in fs)
                 try { if (f != null && !f.IsDisposed && f.Visible && f.IsHandleCreated) W.KeepOnTop(f.Handle); } catch { }
@@ -329,7 +331,7 @@ namespace NexusPen
             string msg = Cfg.KeepDrawing == 1 && StrokeCountAll() > 0
                 ? L.T("NexusPen afsluiten? Wil je je tekening de volgende keer terugzien, druk dan eerst op Opslaan.")
                 : L.T("NexusPen afsluiten?");
-            if (MessageBox.Show(this, msg, "NexusPen", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1) == DialogResult.Yes)
+            if (MessageBox.Show(this, msg, App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1) == DialogResult.Yes)
             {
                 Usage.Log("afsluiten", "", "knop");
                 Close();

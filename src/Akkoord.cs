@@ -78,7 +78,7 @@ namespace NexusPen
                     Started = s;
                 }
             }
-            finally { if (updated != 0) try { Updates.WriteFlag(updated == 1 ? Program.Version : "0"); } catch { } }
+            finally { if (updated != 0) try { Updates.WriteFlag(updated == 1 ? App.Version : "0"); } catch { } }
             return true;
         }
     }
@@ -190,7 +190,7 @@ namespace NexusPen
             Add(new RectangleF(x, y, w, 42 * S), delegate
             {
                 TopMost = false;   // de browser mag ervoor komen
-                if (!About.Open(url)) MessageBox.Show(this, url, "NexusPen");
+                if (!About.Open(url)) MessageBox.Show(this, url, App.Name);
             }, delegate(Graphics g, Part p, bool h)
             {
                 Fill(g, p.R, h ? Raised : t.Chip, 9);
@@ -315,7 +315,7 @@ namespace NexusPen
     {
         readonly bool again;      // eerder al akkoord met een oudere versie
         public bool Stats;
-        const string Title = "NexusPen (start)";
+        const string Title = App.Name + " (start)";
 
         // NexusPen nog een keer gestart terwijl dit scherm open staat (misschien achter je browser): naar voren halen
         public static bool ShowExisting()

@@ -1,8 +1,17 @@
-NexusPen 1.20.1 for Windows 10 and 11.
+NexusPen 1.21.1 for Windows 10 and 11.
 
 **Install:** update with one click (Settings > Updates). Or download `NexusPen-Setup.exe` and open it. Your drawings and settings stay.
 
-**New in 1.20.1**
+**New in 1.21.1**
+- **Better wording in 8 languages:** more than 700 texts are clearer or sound more natural, using Microsoft's own word lists. Turkish is now polite throughout and Portuguese is Brazilian throughout.
+- **Nothing cut off:** long texts in Settings get slightly smaller or continue on the next line, also in a small window.
+
+**Also in 1.21.0**
+- **Report a problem:** Settings > Help. You see exactly what goes into the email (version, Windows version and the last errors, without folder or file names), and nothing is sent until you press Send yourself. No email program? Copy the text instead.
+- **Clearer Pro card (Store version):** the button you clicked gets an orange edge and an orange lock while the card is open.
+- **Microsoft Store package:** NexusPen can now be built as a package for the Microsoft Store.
+
+**Also in 1.20.1**
 - **A small card next to the button (Store version only):** click a button with a lock and a card opens right next to it, with what Pro is, the price and Buy Pro. That button opens the payment window of the Microsoft Store straight away. Click anywhere else and the card is gone.
 
 **Also in 1.20.0**

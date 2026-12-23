@@ -139,7 +139,7 @@ namespace NexusPen
         public Toolbar(Overlay o) : base(o)
         {
             draggable = true;
-            Text = "NexusPen";
+            Text = App.Name;
             Point start = (ov.Cfg.ToolbarX != -1 || ov.Cfg.ToolbarY != -1)
                 ? new Point(ov.Cfg.ToolbarX + 20, ov.Cfg.ToolbarY + 20)
                 : new Point(Screen.PrimaryScreen.WorkingArea.Left + 40, Screen.PrimaryScreen.WorkingArea.Top + 40);
@@ -344,7 +344,7 @@ namespace NexusPen
 
             // geen greep meer: met het logo versleep je de balk, en een klik op het logo klapt alles in
             float lb = LogoLen;
-            logoItem = Add(Rect(pos, cross, lb, thick), L.T("Klik = alles inklappen, slepen = de balk verplaatsen") + "  (" + ov.Cfg.HotkeyHide + ")", null);
+            logoItem = Add(Rect(pos, cross, lb, thick), L.T("Klik = alles inklappen, slepen = de balk verplaatsen") + "  (" + Shortcuts.Show(ov.Cfg.HotkeyHide) + ")", null);
             gripItem = logoItem;
             logoItem.Paint = PaintLogo;
             logoItem.RightClick = delegate { ShowLogoMenu(PointToScreen(new Point((int)logoItem.R.X, (int)logoItem.R.Bottom))); };
@@ -582,7 +582,7 @@ namespace NexusPen
                     break;
                 case "opnemen":
                     // opnemen: een venstertje met de keuzes; tijdens het opnemen is dit de rode stopknop
-                    it = Button(r, "opnemen", L.T("Opnemen") + "  (" + o.Cfg.HotkeyRecord + ")",
+                    it = Button(r, "opnemen", L.T("Opnemen") + "  (" + Shortcuts.Show(o.Cfg.HotkeyRecord) + ")",
                         delegate { Use(key); if (o.Recording) { ClosePopups(); o.StopRecording(true); } else TogglePopup(ref recordPopup, key); }, null, null);
                     it.Paint = delegate(Graphics g, Item item, bool hv)
                     {
@@ -1095,7 +1095,7 @@ namespace NexusPen
                 return;
             }
             bool hh = handleItem != null && RectangleF.Inflate(handleItem.R, 4 * S, 4 * S).Contains(e.Location);
-            if (hh != hoverHandle) { hoverHandle = hh; Invalidate(); if (hh && ov.Cfg.ShowTips) tip.Show(handleItem.Tip, this, TipPoint(handleItem), 2500); }
+            if (hh != hoverHandle) { hoverHandle = hh; Invalidate(); if (hh && ov.Cfg.ShowTips) tip.Show(TipLines(handleItem.Tip), this, TipPoint(handleItem), 2500); }
             base.OnMouseMove(e);
             HoverCheck();   // na base: dan weten we over welke knop je nu bent
             if (hh) Cursor = vertical ? Cursors.SizeNS : Cursors.SizeWE;
@@ -1145,7 +1145,7 @@ namespace NexusPen
             if (it.Key == "loep")
             {
                 m.AddCheck(L.T("Rechthoek (om te lezen)"), "rechthoek", ov.Cfg.LoupeShape == 0, delegate { ov.SetLoupeShape(0); });
-                m.AddCheck(L.T("Rond"), "cirkel", ov.Cfg.LoupeShape == 1, delegate { ov.SetLoupeShape(1); });
+                m.AddCheck(L.T("Cirkel"), "cirkel", ov.Cfg.LoupeShape == 1, delegate { ov.SetLoupeShape(1); });
                 m.AddSeparator();
                 foreach (float z0 in new float[] { 2f, 3f, 4f, 6f, 10f })
                 {
@@ -1170,7 +1170,7 @@ namespace NexusPen
             }
             if (it.Key == "focus")
             {
-                m.AddCheck(L.T("Rond"), "cirkel", ov.Cfg.FocusShape == 0, delegate { ov.SetFocusShape(0); });
+                m.AddCheck(L.T("Cirkel"), "cirkel", ov.Cfg.FocusShape == 0, delegate { ov.SetFocusShape(0); });
                 m.AddCheck(L.T("Rechthoek (om te lezen)"), "rechthoek", ov.Cfg.FocusShape == 1, delegate { ov.SetFocusShape(1); });
                 m.AddCheck(L.T("Vierkant"), "leeg", ov.Cfg.FocusShape == 2, delegate { ov.SetFocusShape(2); });
                 m.AddSeparator();

@@ -1,15 +1,16 @@
 # Proef op de testcomputer: de allereerste start van een klant.
 # Weigeren sluit NexusPen, akkoord start hem, en daarna vraagt hij het niet nog eens.
 # Haalt de instellingen van NexusPen weg: daarom alleen op de testcomputer van GitHub.
-param([string]$Exe = "out\NexusPen.exe")
+# Met -Naam "NexusPen Test" voor de testversie: die laat de pagina Gebruik wel zien.
+param([string]$Exe = "out\NexusPen.exe", [string]$Naam = "NexusPen")
 $ErrorActionPreference = "Stop"
 if (-not $env:GITHUB_ACTIONS) { throw "Alleen voor de testcomputer (dit wist de instellingen van NexusPen)" }
 Add-Type -Namespace Np -Name Win -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
 '@
-$ini = Join-Path $env:APPDATA "NexusPen\instellingen.ini"
-$screen = "NexusPen (start)"
+$ini = Join-Path $env:APPDATA "$Naam\instellingen.ini"
+$screen = "$Naam (start)"
 
 function Find-Screen { [Np.Win]::FindWindow([NullString]::Value, $screen) }
 function Wait-Screen([int]$sec) {
@@ -48,8 +49,9 @@ try {
   Check ([bool]($s -match '^TermsAccepted=1$')) "Akkoord is bewaard"
   Check ([bool]($s -match '^TermsAcceptedAt=20\d\d-')) "Met datum en tijd"
   Check ([bool]($s -match '^Usage=(0|False)$')) "Statistieken staan uit"
-  Check ([bool]($s -match '^MakerView=(0|False)$')) "Geen pagina Gebruik voor een klant"
-  Check (-not (Get-ChildItem (Join-Path $env:APPDATA "NexusPen\gebruik") -Filter *.log -ErrorAction SilentlyContinue)) "Er is niets bijgehouden"
+  if ($Naam -eq "NexusPen") { Check ([bool]($s -match '^MakerView=(0|False)$')) "Geen pagina Gebruik voor een klant" }
+  else { Check ([bool]($s -match '^MakerView=(1|True)$')) "Testversie: met de pagina Gebruik" }
+  Check (-not (Get-ChildItem (Join-Path $env:APPDATA "$Naam\gebruik") -Filter *.log -ErrorAction SilentlyContinue)) "Er is niets bijgehouden"
   $p.Kill(); $p.WaitForExit()
 
   # 3. de volgende start vraagt niets meer

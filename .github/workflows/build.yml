@@ -40,7 +40,9 @@ jobs:
       - name: Eerste start van een klant (akkoordscherm)
         shell: pwsh
         timeout-minutes: 4
-        run: .\tests\eerste-start.ps1 -Exe "out\NexusPen.exe"
+        run: |
+          .\tests\eerste-start.ps1 -Exe "out\NexusPen.exe"
+          .\tests\eerste-start.ps1 -Exe "out\NexusPen-Test.exe" -Naam "NexusPen Test"
 
       # Korte filmpjes voor de website: het echte programma gebruikt elk gereedschap over een Engelse dia en neemt dat zelf op.
       # Alleen bij een pull request of met de hand (niet bij elke push naar main), en het blokkeert nooit de rest.
@@ -92,6 +94,13 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           & $iscc "/DAppVersion=${{ steps.versie.outputs.nummer }}" installer\NexusPen.iss
           if ($LASTEXITCODE -ne 0) { throw "Installer maken mislukt" }
+          & $iscc "/DTestVersie" "/DAppVersion=${{ steps.versie.outputs.nummer }}.${{ github.run_number }}" installer\NexusPen.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer van de testversie maken mislukt" }
+
+      - name: NexusPen Test los naast de gewone NexusPen (installeren, starten en verwijderen)
+        shell: pwsh
+        timeout-minutes: 5
+        run: .\tests\testversie.ps1
 
       - name: Bestanden bewaren
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -100,6 +109,12 @@ jobs:
           path: |
             out/NexusPen.exe
             out/NexusPen-Setup.exe
+
+      - name: Testversie bewaren
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: NexusPen-Test-${{ steps.versie.outputs.nummer }}
+          path: out/NexusPen-Test-Setup.exe
 
       - name: Schermafbeeldingen van de zelftest bewaren
         if: always()
@@ -132,8 +147,6 @@ jobs:
         timeout-minutes: 6
         run: powershell -ExecutionPolicy Bypass -File tests\store-pakket.ps1
       - name: Keuring van Microsoft (App Certification Kit)
-        if: always()
-        continue-on-error: true
         timeout-minutes: 12
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File tests\store-keuring.ps1
@@ -171,6 +184,34 @@ jobs:
           git add -A
           git commit -q -m "Schermen van ${{ github.sha }}"
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" zelftest-schermen
+
+  # NexusPen Test: bij elke groene stand van main, op een vaste plek (tag "test"). Een voorlopige Release telt voor
+  # NexusPen zelf niet mee als nieuwe versie; alleen NexusPen Test kijkt daar.
+  testversie:
+    needs: windows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: testversie
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: NexusPen-Test-${{ needs.windows.outputs.nummer }}
+          path: out
+      - name: Op de vaste plek zetten
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          NUMMER: ${{ needs.windows.outputs.nummer }}.${{ github.run_number }}
+          BERICHT: ${{ github.event.head_commit.message }}
+        run: |
+          { echo "Om nieuwe dingen te proberen voordat ze in NexusPen komen. Staat los naast je gewone NexusPen: paars logo, eigen instellingen en eigen tekeningen."
+            echo; echo "Laatste wijziging: $(printf '%s' "$BERICHT" | head -n 1)"; } > tekst.md
+          gh release delete test --cleanup-tag --yes 2>/dev/null || true
+          sleep 3
+          gh release create test out/NexusPen-Test-Setup.exe --prerelease --target "$GITHUB_SHA" --title "NexusPen Test $NUMMER" --notes-file tekst.md
 
   # Een Release met de setup en de losse exe. Vanzelf zodra er een nieuw versienummer op main staat en alles groen is,
   # of bij een versietag. Staat die versie er al, dan gebeurt er niets.

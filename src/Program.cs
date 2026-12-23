@@ -13,8 +13,8 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyTitle("NexusPen")]
-[assembly: System.Reflection.AssemblyProduct("NexusPen")]
+[assembly: System.Reflection.AssemblyTitle(NexusPen.App.Name)]
+[assembly: System.Reflection.AssemblyProduct(NexusPen.App.Name)]
 [assembly: System.Reflection.AssemblyCompany("Nexus of Language")]
 [assembly: System.Reflection.AssemblyVersion("1.2.6.0")]
 
@@ -35,7 +35,7 @@ namespace NexusPen
 
         // ---- opnieuw starten na een vastloper of een fatale fout. De tekening komt terug (die wordt steeds bewaard).
         // Hooguit 3 keer in 10 minuten, zodat het nooit blijft herhalen.
-        static string RestartLog { get { return Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NexusPen"), "herstarts.txt"); } }
+        static string RestartLog { get { return Path.Combine(App.Folder, "herstarts.txt"); } }
         static bool restarting;
         public static void RestartSoon(string why)
         {
@@ -105,12 +105,26 @@ namespace NexusPen
         {
             try
             {
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NexusPen");
+                string dir = App.Folder;
                 Directory.CreateDirectory(dir);
                 System.Runtime.ProfileOptimization.SetProfileRoot(dir);
                 System.Runtime.ProfileOptimization.StartProfile("opstarten.profiel");
             }
             catch { }
+        }
+
+        // De testversie samen met de gewone NexusPen: twee tekenlagen en dezelfde sneltoetsen, dat zit elkaar in de weg.
+        const string OwnMutex = "NexusPen_EenKeerStarten";
+        static bool OtherClosed()
+        {
+            while (true)
+            {
+                try { using (Mutex.OpenExisting(OwnMutex)) { } }
+                catch (WaitHandleCannotBeOpenedException) { return true; }
+                catch { return true; }
+                try { L.Set(Settings.Load().Language); } catch { }
+                if (MessageBox.Show(L.T("Je gewone NexusPen staat nog aan. Sluit die eerst af (rechtsklik op het logo) en klik dan op Opnieuw."), App.Name, MessageBoxButtons.RetryCancel, MessageBoxIcon.Information) != DialogResult.Retry) return false;
+            }
         }
 
         public static bool SelfTest;
@@ -135,8 +149,9 @@ namespace NexusPen
                     try { using (Process old = Process.GetProcessById(oldPid)) old.WaitForExit(15000); } catch { }
             }
             Overlay.StartCollapsed = Array.IndexOf(args, "--opstarten") >= 0;   // bij het opstarten van Windows: ingeklapt beginnen
+            if (StorePackage.StartedByWindows()) Overlay.StartCollapsed = true;   // (in het Store-pakket kan Windows geen --opstarten meegeven)
             bool created;
-            using (Mutex m = new Mutex(true, SelfTest ? "NexusPen_Zelftest" : "NexusPen_EenKeerStarten", out created))
+            using (Mutex m = new Mutex(true, SelfTest ? "NexusPen_Zelftest" : App.Test ? "NexusPenTest_EenKeerStarten" : OwnMutex, out created))
             {
                 if (!created && hi >= 0)
                 {
@@ -149,10 +164,11 @@ namespace NexusPen
                     if (Overlay.StartCollapsed) return 0;   // bij het opstarten van Windows: stil, hij draait al
                     if (ConsentForm.ShowExisting()) return 0;   // het akkoordscherm staat nog open: dat naar voren
                     try { L.Set(Settings.Load().Language); } catch { }   // in jouw taal
-                    MessageBox.Show(L.T("NexusPen draait al. Kijk rechtsonder bij de klok."), "NexusPen");
+                    MessageBox.Show(L.T("NexusPen draait al. Kijk rechtsonder bij de klok."), App.Name);
                     return 0;
                 }
                 SetDpiAwareness();
+                if (App.Test && !SelfTest && hi < 0 && !OtherClosed()) return 0;
                 if (reclameDir != null) Reclame.BiggerScreen();
                 StartProfile();
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
@@ -173,11 +189,10 @@ namespace NexusPen
                         try { Process.GetCurrentProcess().Kill(); } catch { }   // niet wachten op het foutrapport van Windows (dat houdt de oude soms lang open)
                     }
                 };
-                Log.Info("Start NexusPen " + Version + (SelfTest ? " (zelftest)" : "") + " op " + Environment.OSVersion + ", .NET " + Environment.Version + ", " + Screen.AllScreens.Length + " scherm(en)");
+                Log.Info("Start " + App.Full + (SelfTest ? " (zelftest)" : "") + " op " + Environment.OSVersion + ", .NET " + Environment.Version + ", " + Screen.AllScreens.Length + " scherm(en)");
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 // eerst akkoord met de voorwaarden (een keer, en opnieuw als ze veranderen); anders start NexusPen niet
-                if (StorePackage.StartedByWindows()) Overlay.StartCollapsed = true;   // (in het Store-pakket kan Windows geen --opstarten meegeven)
                 if (!SelfTest && !About.AskConsent()) { Log.Info("Niet akkoord met de voorwaarden: afgesloten"); return 0; }
                 if (!SelfTest) StartWatchdog();
                 Overlay main = new Overlay();
@@ -188,6 +203,6 @@ namespace NexusPen
             }
         }
 
-        public const string Version = "1.20.1";
+        public const string Version = "1.21.1";
     }
 }

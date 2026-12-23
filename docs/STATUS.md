@@ -7,7 +7,7 @@ De spec staat in `docs/SPEC-verkoopversie.md`.
 
 ## Bouwen (Claude Code)
 
-Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) en stap 4 (spec punt 1) zijn klaar. Hierna: spec punt 6, 7 en 8.
+Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (spec punt 1) en stap 5 (spec punt 6, 7 en 8) zijn klaar. Hierna: wachten op Partner Center, dan het echte pakket maken, kopen testen en indienen.
 
 - [x] 22-12-2026: Code review afronden en de ernstige punten herstellen (versie 1.17.0)
   - [x] 21-12-2026: review van het hele programma gedaan, 6 ernstige, 10 middel en 13 kleine punten, plus 3 beslissingen voor Rida. Zie `docs/REVIEW-verkoopversie.md`
@@ -28,10 +28,16 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) en stap 4 
   - De Store ID van de add-on is niet nodig: NexusPen zoekt de aankoop op met `nexuspen_pro`
   - Codes (idee van Rida, 23-12-2026): 100 voor altijd (F001 tot F100) en 50 voor 90 dagen (T001 tot T050). In te vullen bij Over NexusPen. De lijst heeft alleen Rida; in de repo staan alleen controlegetallen. Meer codes of een code intrekken: zie `tools/maak_codes.py`
   - [ ] Echt kopen testen zodra Partner Center en het Store-pakket er zijn (kopen, tweede pc, zonder internet, geld terug)
-- [ ] Spec punt 6: knop Probleem melden
-- [ ] Spec punt 7: MSIX-pakket (eerst testcertificaat, later de identiteit uit Partner Center)
-- [ ] Spec punt 8: nieuwe teksten in de 9 talen
-- [ ] Rida test het Store-pakket zelf
+- [x] 23-12-2026 (versie 1.21.0): Spec punt 6: knop Probleem melden
+- [x] 23-12-2026 (versie 1.21.0): Spec punt 7: MSIX-pakket (nu met testcertificaat)
+  - De testcomputer maakt het pakket bij elke versie, installeert het, start het, kijkt het na en verwijdert het. De keuring van Microsoft (App Certification Kit) zegt PASS
+  - [ ] Zodra Partner Center klaar is: Name en Publisher letterlijk overnemen in `installer/store/identiteit.json`. Het pakket staat daarna bij GitHub Actions als `NexusPen-Store-<versie>`
+  - [ ] Bij het indienen vraagt Microsoft waarom NexusPen `runFullTrust` nodig heeft. Antwoord: het is een gewoon Windows-programma (WinForms) dat over het hele scherm tekent, sneltoetsen gebruikt en het scherm opneemt
+  - [ ] Nog niet getest: vanzelf starten bij het aanmelden bij Windows (aan en uit zetten werkt wel)
+- [x] 23-12-2026: Spec punt 8: nieuwe teksten in de 9 talen
+  - 23-12-2026 (versie 1.21.1): alle teksten in 8 talen nagekeken met de woordenlijst van Microsoft, een taalcontroleprogramma en vier aparte lezers; ruim 700 verbeterd. De zelftest keurt nu af als een tekst in Instellingen wordt afgekapt. Een moedertaalspreker blijft fijn voor het akkoordscherm en het Pro-kaartje
+  - [ ] Juridisch nakijken: het akkoordscherm vraagt nu akkoord op de licentie en op de privacyverklaring. Gebruikelijker is: akkoord met de licentie en "ik heb de privacyverklaring gelezen"
+- [ ] Rida test het Store-pakket zelf (na Partner Center: eerst indienen voor een besloten groep, dan kun je hem gewoon uit de Store installeren)
 
 ## Zakelijk (Claude in de chat en Rida)
 

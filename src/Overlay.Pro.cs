@@ -120,6 +120,7 @@ namespace NexusPen
             if (!wasPro) ToFree(); else Restore();
             Cfg.Save();
             if (toolbar != null) toolbar.Restyle();
+            if (viewPill != null && !viewPill.IsDisposed) viewPill.Rebuild();
             RefreshUi();
             RefreshSettingsWindow();
         }

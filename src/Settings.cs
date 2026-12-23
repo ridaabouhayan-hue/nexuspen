@@ -151,7 +151,7 @@ namespace NexusPen
 
         public static string FilePath
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NexusPen", "instellingen.ini"); }
+            get { return Path.Combine(App.Folder, "instellingen.ini"); }
         }
 
         static readonly CultureInfo IC = CultureInfo.InvariantCulture;
@@ -235,6 +235,7 @@ namespace NexusPen
             // (gebruik bijhouden staat uit tenzij het in het bestand aan staat: een afgebroken bestand zet het dus nooit aan)
             // de pagina Gebruik is alleen voor de maker (vanaf 1.19.0): wie NexusPen al had is de maker zelf, klanten zien hem niet
             if (existed && readOk && complete && !hasMaker) s.MakerView = true;
+            if (App.Test && !existed) s.MakerView = true;   // de testversie is ook alleen voor de maker
             // van 10 naar 16 kleuren: je gekozen kleur blijft dezelfde kleur
             // strepen bijhouden kwam er in 1.3.13 bij: aan, tenzij je eerder zelf al iets had uitgezet
             if (!hasUsageV2) { if (s.UsageCats == 127) s.UsageCats = 255; s.UsageV2 = true; }
@@ -317,6 +318,7 @@ namespace NexusPen
                 foreach (System.Reflection.FieldInfo f in Fields) lines.Add(f.Name + "=" + Write(f.GetValue(this)));
                 // de eigen instellingen met een reservekopie; een export (naar een stick) zonder
                 bool own = string.Equals(Path.GetFullPath(path), Path.GetFullPath(FilePath), StringComparison.OrdinalIgnoreCase);
+                if (Viewing.On && own) return true;   // je kijkt als een klant: daar wordt niets van bewaard
                 if (LoadFailed && own) { Log.Info("Instellingen niet bewaard: het bestand was bij het starten niet te lezen"); return false; }
                 SafeFile.Write(path, string.Join("\r\n", lines.ToArray()) + "\r\n", own);
                 return File.Exists(path);

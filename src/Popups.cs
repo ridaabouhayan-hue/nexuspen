@@ -43,7 +43,7 @@ namespace NexusPen
             {
                 bool pinned = o.Bar.HasQuickColors;
                 string lab = L.T("In de balk");
-                float pinW = TextWidth(lab, 11) + 36 * S;
+                float pinW = TextWidth(lab, 11) + 46 * S;
                 Item pin = Add(new RectangleF(w - pad - pinW, y - 5 * S, pinW, 24 * S), L.T("Je eerste kleuren als kleine rondjes in de werkbalk"), delegate { if (o.Bar != null) { o.Bar.ToggleQuickColors(); Rebuild(); } });
                 pin.Paint = delegate(Graphics g, Item it, bool hv)
                 {
@@ -51,7 +51,7 @@ namespace NexusPen
                     PaintChip(g, it.R, on, hv, null, null, Color.Empty);
                     Color[] qc = o.Colors;
                     for (int qi = 0; qi < 4 && qi < qc.Length; qi++) using (SolidBrush b = new SolidBrush(qc[qi])) g.FillEllipse(b, it.R.X + 8 * S + qi * 5 * S, it.R.Y + it.R.Height / 2 - 4 * S, 8 * S, 8 * S);
-                    Label(g, lab, new RectangleF(it.R.X + 32 * S, it.R.Y, it.R.Width - 34 * S, it.R.Height), on ? T.Text : T.Muted, 11, true, StringAlignment.Near);
+                    Label(g, lab, new RectangleF(it.R.X + 37 * S, it.R.Y, it.R.Width - 41 * S, it.R.Height), on ? T.Text : T.Muted, 11, true, StringAlignment.Near);
                 };
             }
             y += 24 * S;
@@ -148,7 +148,7 @@ namespace NexusPen
             base.OnMouseMove(e);
             int idx;
             if (hover != before && hover != null && tipFor.TryGetValue(hover, out idx))
-                if (ov.Cfg.ShowTips) tip.Show(Palette.NameOf(ov.PaletteIndex, ov.Colors[Math.Min(idx, ov.Colors.Length - 1)]) + (Shortcuts.ColorCombo(idx).Length > 0 ? "  (" + Shortcuts.ColorCombo(idx) + ")" : ""), this, new Point((int)hover.R.X, (int)(hover.R.Bottom + 4 * S)), 2500);
+                if (ov.Cfg.ShowTips) tip.Show(Palette.NameOf(ov.PaletteIndex, ov.Colors[Math.Min(idx, ov.Colors.Length - 1)]) + (Shortcuts.ColorCombo(idx).Length > 0 ? "  (" + Shortcuts.Show(Shortcuts.ColorCombo(idx)) + ")" : ""), this, new Point((int)hover.R.X, (int)(hover.R.Bottom + 4 * S)), 2500);
         }
 
         protected override bool OnPress(MouseEventArgs e)
@@ -993,19 +993,25 @@ namespace NexusPen
 
         protected override void Build()
         {
-            float tw = TextWidth(text + " " + bold, 13) + 60 * S;
             float bw = folder != null ? TextWidth(L.T("Map openen"), 13) + 46 * S : action != null ? TextWidth(actionLabel, 13) + 46 * S : 0;
+            string all = (text + " " + bold).Trim();
+            float max = Math.Max(240 * S, Screen.FromPoint(Control.MousePosition).WorkingArea.Width * 0.86f - bw - 76 * S);
+            lines = TextWidth(all, 13) > max ? Break(all, max) : null;
+            float tw = 0;
+            if (lines == null) tw = TextWidth(text + " " + bold, 13); else foreach (string l in lines) tw = Math.Max(tw, TextWidth(l, 13));
+            tw += 60 * S;
+            float h = (lines == null ? 50 : 26 + lines.Count * 20) * S;
             if (action != null && folder == null)
             {
                 Action a = action;
-                Item act = Add(new RectangleF(tw, 9 * S, bw, 32 * S), actionLabel, delegate { Hide(); action = null; try { a(); } catch (Exception ex) { Log.Error("Melding-knop", ex); } });
+                Item act = Add(new RectangleF(tw, (h - 32 * S) / 2, bw, 32 * S), actionLabel, delegate { Hide(); action = null; try { a(); } catch (Exception ex) { Log.Error("Melding-knop", ex); } });
                 string lab = actionLabel, ico = actionIcon;
                 act.Paint = delegate(Graphics g, Item item, bool hv) { PaintChip(g, item.R, false, hv, lab, ico, Color.Empty); };
             }
-            float w = tw + bw + 16 * S, h = 50 * S;
+            float w = tw + bw + 16 * S;
             if (folder != null)
             {
-                Item open = Add(new RectangleF(tw, 9 * S, bw, 32 * S), folder, delegate
+                Item open = Add(new RectangleF(tw, (h - 32 * S) / 2, bw, 32 * S), folder, delegate
                 {
                     try { System.Diagnostics.Process.Start(SettingsForm.Explorer, "\"" + folder + "\""); } catch (Exception ex) { Log.Error("Map openen", ex); }
                     Hide();
@@ -1013,6 +1019,22 @@ namespace NexusPen
                 open.Paint = delegate(Graphics g, Item item, bool hv) { PaintChip(g, item.R, false, hv, L.T("Map openen"), "map", Color.Empty); };
             }
             ClientSize = new Size((int)w, (int)h);
+        }
+
+        List<string> lines;   // alleen bij een lange melding op een klein scherm
+        List<string> Break(string s, float max)
+        {
+            List<string> l = new List<string>(); string cur = "";
+            string[] words = s.IndexOf(' ') > 0 ? s.Split(' ') : null;
+            if (words == null) { words = new string[s.Length]; for (int i = 0; i < s.Length; i++) words[i] = s[i].ToString(); }
+            string gap = words.Length == s.Length ? "" : " ";
+            foreach (string w in words)
+            {
+                string next = cur.Length == 0 ? w : cur + gap + w;
+                if (cur.Length > 0 && TextWidth(next, 13) > max) { l.Add(cur); cur = w; } else cur = next;
+            }
+            l.Add(cur);
+            return l;
         }
 
         protected override void PaintExtra(Graphics g)
@@ -1030,6 +1052,12 @@ namespace NexusPen
             {
                 float x = 44 * S;
                 float right = ClientSize.Width - 8 * S - (folder != null ? TextWidth(L.T("Map openen"), 13) + 46 * S : action != null ? TextWidth(actionLabel, 13) + 46 * S : 0);
+                if (lines != null)
+                {
+                    for (int i = 0; i < lines.Count; i++)
+                        Letters.Draw(g, lines[i], new RectangleF(x, (13 + i * 20) * S, right - x, 20 * S), t.Text, 13 * S, false, L.RightToLeft ? StringAlignment.Far : StringAlignment.Near);
+                    return;
+                }
                 if (L.RightToLeft)
                 {
                     // Arabisch: één zin, van rechts naar links (anders komt het tweede deel eerst)

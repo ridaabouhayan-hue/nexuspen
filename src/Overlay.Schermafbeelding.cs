@@ -153,7 +153,7 @@ namespace NexusPen
         {
             string bold = onClipboard ? L.T("wel gekopieerd naar het klembord") : "";
             if (toolbar != null && !allHidden) toolbar.ShowToast(L.T("Schermafbeelding mislukt"), bold, null, "info");
-            else if (tray != null) tray.ShowBalloonTip(3000, "NexusPen", L.T("Schermafbeelding mislukt"), ToolTipIcon.Warning);
+            else if (tray != null) tray.ShowBalloonTip(3000, App.Name, L.T("Schermafbeelding mislukt"), ToolTipIcon.Warning);
         }
     }
 }

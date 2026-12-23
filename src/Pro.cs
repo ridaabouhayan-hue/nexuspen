@@ -51,7 +51,7 @@ namespace NexusPen
         const int BigJump = 45;
         static bool trust = true;
 
-        static string Stamp(DateTime d) { return d.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture); }
+        public static string Stamp(DateTime d) { return d.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture); }
         static DateTime Day(string s)
         {
             DateTime d;
