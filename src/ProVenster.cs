@@ -1,12 +1,99 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Threading;
 using System.Windows.Forms;
 
 namespace NexusPen
 {
-    // ------------------------------------------------------------------ Koop Pro: kort, met twee knoppen
+    // ------------------------------------------------------------------ Kaartje bij de knop: dit hoort bij Pro
+    // Zelfde soort venstertje als bij kleur en vormen: naast de knop, en weg als je ergens anders klikt.
+    // De knop Koop Pro opent meteen het betaalvenster van de Microsoft Store.
+    class ProPopup : BarForm
+    {
+        public string Name0;      // waar je op klikte, of null
+        public bool Busy;
+        string price, note;
+        Rectangle near;
+
+        public ProPopup(Overlay o) : base(o) { Text = "NexusPen Pro"; }
+
+        // Alles wat Pro geeft, in een paar korte regels (ook in het venster vanuit Instellingen)
+        public static string[][] Lines { get { return new[] {
+            new[] { "ster", L.T("Tekst, bord, timer, opnemen en meer") },
+            new[] { "vink", L.T("Eén keer betalen, geen abonnement") },
+            new[] { "scherm", L.T("Op al je computers met je Microsoft-account") } }; } }
+
+        public void Open(string name, Rectangle anchor)
+        {
+            Name0 = name; note = null; near = anchor;
+            Rebuild(); PlaceNear(near, true); Show();
+            if (price == null) ThreadPool.QueueUserWorkItem(delegate { string p = Pro.Shop.Price(); if (p != null) Post(delegate { price = p; Again(); }); });
+        }
+
+        void Post(MethodInvoker a) { try { ov.BeginInvoke((MethodInvoker)delegate { if (!IsDisposed) a(); }); } catch { } }
+        void Again() { Rebuild(); if (Visible) PlaceNear(near, true); }
+
+        string Head { get { return Name0 != null ? L.F("{0} hoort bij Pro", Name0) : "NexusPen Pro"; } }
+        string BuyText { get { return Busy ? L.T("Bezig...") : L.T("Koop Pro") + (price != null ? "   " + price : ""); } }
+
+        protected override void Build()
+        {
+            float pad = 16 * S, w = TextWidth(Head, 14) + 28 * S;
+            foreach (string[] l in Lines) w = Math.Max(w, TextWidth(l[1], 13) + 28 * S);
+            if (note != null) w = Math.Max(w, TextWidth(note, 12));
+            string no = L.T("Niet nu");
+            float nw = TextWidth(no, 13) + 28 * S, bw = TextWidth(BuyText, 13) + 40 * S;
+            w = Math.Max(w, nw + 8 * S + bw);
+            float y = pad + 28 * S + Lines.Length * 24 * S + (note != null ? 24 * S : 0) + 10 * S;
+            Item a = Add(new RectangleF(pad, y, nw, 36 * S), null, delegate { if (!Busy) Hide(); });
+            a.Paint = delegate(Graphics g, Item it, bool hv) { PaintChip(g, it.R, false, hv, null, null, Color.Empty); Label(g, no, it.R, T.Text, 13, true, StringAlignment.Center); };
+            Item b = Add(new RectangleF(pad + nw + 8 * S, y, w - nw - 8 * S, 36 * S), null, Buy);
+            b.Paint = delegate(Graphics g, Item it, bool hv)
+            {
+                using (GraphicsPath gp = Svg.RoundRect(it.R, 9 * S))
+                {
+                    using (SolidBrush br = new SolidBrush(T.Accent)) g.FillPath(br, gp);
+                    if (hv && !Busy) using (SolidBrush br = new SolidBrush(Color.FromArgb(36, 255, 255, 255))) g.FillPath(br, gp);
+                }
+                Label(g, BuyText, it.R, T.OnAccent, 13, true, StringAlignment.Center);
+            };
+            ClientSize = new Size((int)Math.Ceiling(w + pad * 2), (int)Math.Ceiling(y + 36 * S + pad));
+        }
+
+        protected override void PaintExtra(Graphics g)
+        {
+            float pad = 16 * S, y = pad, w = ClientSize.Width - pad * 2;
+            Icons.Draw(g, "slot", new RectangleF(pad, y, 18 * S, 20 * S), 16 * S, T.Accent, 2.2f);
+            Label(g, Head, new RectangleF(pad + 26 * S, y, w - 26 * S, 20 * S), T.Text, 14, true, StringAlignment.Near);
+            y += 28 * S;
+            foreach (string[] l in Lines)
+            {
+                Icons.Draw(g, l[0], new RectangleF(pad, y, 18 * S, 20 * S), 14 * S, T.Muted, 2f);
+                Label(g, l[1], new RectangleF(pad + 26 * S, y, w - 26 * S, 20 * S), T.Text, 13, false, StringAlignment.Near);
+                y += 24 * S;
+            }
+            if (note != null) Label(g, note, new RectangleF(pad, y + 2 * S, w, 20 * S), ColorTranslator.FromHtml(T.IsLight ? "#B91C1C" : "#F87171"), 12, true, StringAlignment.Near);
+        }
+
+        void Buy()
+        {
+            if (Busy) return;
+            Busy = true; note = null; Again();
+            ov.BuyPro(Handle, delegate { return !IsDisposed && Visible; }, delegate(int r)
+            {
+                Busy = false;
+                if (r == 1) { Hide(); return; }
+                if (r < 0) note = L.T("Kopen lukt nu niet. Is er internet?");
+                Again();
+            });
+        }
+
+        public void StateForTest(string p, string n) { price = p; note = n; Again(); }
+    }
+
+    // ------------------------------------------------------------------ Koop Pro vanuit Instellingen (daar is geen knop van de werkbalk in de buurt)
     class ProForm : CardForm
     {
         readonly string name;     // waar je op klikte, of null
@@ -46,13 +133,11 @@ namespace NexusPen
             float x = Pad * S, w = (WidePx - 2 * Pad) * S, y = Top0("NexusPen Pro");
             if (name != null)
             {
-                string line = L.F("{0} hoort bij Pro.", name);
+                string line = L.F("{0} hoort bij Pro", name);
                 Words(line, x, y, w, 26 * S, 14, true, t.Text, false);
                 y += 36 * S;
             }
-            y = Point1(x, y, w, "vink", L.T("Je betaalt één keer. Het is geen abonnement."));
-            y = Point1(x, y, w, "scherm", L.T("Ook op je andere computers met hetzelfde Microsoft-account."));
-            y = Point1(x, y, w, "pen", L.T("Pen, markeerstift, gum en vormen blijven gratis."));
+            foreach (string[] l in ProPopup.Lines) y = Point1(x, y, w, l[0], l[1]);
             if (note != null)
             {
                 float nh = High(note, 13, true, w);
@@ -68,20 +153,14 @@ namespace NexusPen
         {
             if (busy) return;
             busy = true; note = null; Again();
-            // het venster van de Store hoort bij dit venster en komt er vanzelf bovenop; de tekenlaag laat klikken nu door
-            Overlay ov = Overlay.Instance;
-            if (ov != null) ov.StepAside();
-            Pro.Shop.Buy(Handle, delegate { return !IsDisposed && Visible; }, delegate(int r)
+            // het venster van de Store hoort bij dit venster en komt er vanzelf bovenop
+            Overlay.Instance.BuyPro(Handle, delegate { return !IsDisposed && Visible; }, delegate(int r)
             {
-                // betaald: altijd aanzetten, ook als dit venster intussen dicht is
-                if (r == 1 && ov != null) { try { ov.BeginInvoke((MethodInvoker)delegate { ov.ProBought(); }); } catch { Pro.Heard(1); } }
-                Later(delegate
-                {
-                    busy = false;
-                    if (r == 1) { DialogResult = DialogResult.Yes; return; }
-                    if (r < 0) note = L.T("Kopen lukt nu niet. Controleer je internet en probeer het nog eens.");
-                    Again();
-                });
+                if (IsDisposed || !Visible) return;
+                busy = false;
+                if (r == 1) { DialogResult = DialogResult.Yes; return; }
+                if (r < 0) note = L.T("Kopen lukt nu niet. Is er internet?");
+                Again();
             });
         }
 

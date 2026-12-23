@@ -115,6 +115,7 @@ namespace NexusPen
         RecordPopup recordPopup;
         ShapePopup shapePopup;
         StampPopup stampPopup;
+        ProPopup proPopup; string proKey;
         BoardPopup boardPopup;
         OverflowPopup overflowPopup;
         MiniBar miniBar;
@@ -270,7 +271,7 @@ namespace NexusPen
             EnsureOnScreen();
             FitBarToScreen();
             ApplyCaptureSetting();
-            foreach (BarForm f in new BarForm[] { lipje, tile, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
+            foreach (BarForm f in new BarForm[] { lipje, tile, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, proPopup, overflowPopup })
                 if (f != null && !f.IsDisposed) { f.ApplyCaptureSetting(); f.S = S; }
             if (lipje != null && lipje.Visible) lipje.Restyle();
             if (tile != null && tile.Visible) tile.RebuildKeepCenter();   // andere grootte of thema: het logo blijft op zijn plek
@@ -287,7 +288,7 @@ namespace NexusPen
         public void ApplyCaptureToAll()
         {
             ApplyCaptureSetting();
-            foreach (BarForm f in new BarForm[] { lipje, tile, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
+            foreach (BarForm f in new BarForm[] { lipje, tile, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, proPopup, overflowPopup })
                 if (f != null && !f.IsDisposed) f.ApplyCaptureSetting();
         }
 
@@ -316,7 +317,7 @@ namespace NexusPen
         public void KeepAllOnTop()
         {
             ov.KeepRecordingOnTop();
-            foreach (Form f in new Form[] { this, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup, miniBar, lipje, tile, toast })
+            foreach (Form f in new Form[] { this, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, proPopup, overflowPopup, miniBar, lipje, tile, toast })
                 if (f != null && f.Visible && f.IsHandleCreated) W.KeepOnTop(f.Handle);
         }
 
@@ -631,7 +632,7 @@ namespace NexusPen
                 it.Click = delegate
                 {
                     bool closing = (key == "opnemen" && o.Recording) || (key == "timer" && o.TimerVisible);
-                    if (!closing && !Pro.Active) { ClosePopups(); o.NeedPro(NameOf(key)); return; }
+                    if (!closing && !Pro.Active) { o.NeedPro(NameOf(key)); return; }
                     real();
                 };
             }
@@ -752,7 +753,7 @@ namespace NexusPen
                 if (Math.Abs(S - want) > want * 0.004f) { S = want; Point k = Location; Rebuild(); Location = k; }
             }
             else FitBarToScreen();
-            foreach (BarForm f in new BarForm[] { lipje, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
+            foreach (BarForm f in new BarForm[] { lipje, miniBar, widthTip, toast, colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, proPopup, overflowPopup })
                 if (f != null && !f.IsDisposed) f.S = S;
             if (tile != null && tile.Visible) tile.FitScreen();   // ingeklapt: het logo in de juiste maat voor dit scherm, en in beeld
             if (lipje != null && lipje.Visible) lipje.Restyle();
@@ -1387,6 +1388,26 @@ namespace NexusPen
             Invalidate();
         }
 
+        // Het kaartje van Pro bij de knop waar je op klikte (staat die niet in de balk: bij Meer of bij het logo)
+        public bool ShowProCard(string name)
+        {
+            if (collapsed || docked || !Visible || hiddenShot) return false;
+            string key = null;
+            foreach (string k in Catalog) if (name != null && NameOf(k) == name) key = k;
+            if (key == null) key = name == L.T("Vervagen") || name == L.T("Meer kleuren") ? "kleur" : name == L.T("Rand om lijnen en vormen") ? "vormen" : name == L.T("Werkbalk aanpassen") ? "meer" : "logo";
+            if (!byKey.ContainsKey(key) && byKey.ContainsKey("meer") && key != "logo") key = "meer";
+            bool same = IsOpen(proPopup) && proKey == key && proPopup.Name0 == name;
+            if (IsOpen(proPopup) && proPopup.Busy) return true;
+            ClosePopups();
+            if (same) return true;   // nog een keer op dezelfde knop: dicht
+            if (proPopup == null || proPopup.IsDisposed) { proPopup = new ProPopup(ov); proPopup.Owner = this; }
+            proKey = key;
+            proPopup.S = S; proPopup.SetVertical(vertical);
+            proPopup.Open(name, ScreenRect(key));
+            return true;
+        }
+        public ProPopup ProCardForTest { get { return IsOpen(proPopup) ? proPopup : null; } }
+
         void ToggleOverflow()
         {
             bool open = IsOpen(overflowPopup);
@@ -1564,7 +1585,7 @@ namespace NexusPen
 
         public void SnapPopupsForTest(Action<Control, string> snap, string name)
         {
-            foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
+            foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, proPopup, overflowPopup })
                 if (IsOpen(f)) snap(f, name);
         }
 
@@ -1573,7 +1594,7 @@ namespace NexusPen
         {
             get
             {
-                foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
+                foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, proPopup, overflowPopup })
                     if (IsOpen(f)) return true;
                 return false;
             }
@@ -1586,8 +1607,8 @@ namespace NexusPen
         {
             StopHoverOpen();
             bool any = false;
-            foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, overflowPopup })
-                if (IsOpen(f)) { f.Hide(); any = true; }
+            foreach (Form f in new Form[] { colorPopup, shapePopup, stampPopup, boardPopup, eraserPopup, recordPopup, proPopup, overflowPopup })
+                if (IsOpen(f) && !(f == proPopup && proPopup.Busy)) { f.Hide(); any = true; }   // tijdens het betalen blijft het kaartje staan
             if (any) Invalidate();   // bij slepen van de balk niet elke beweging opnieuw tekenen
         }
 

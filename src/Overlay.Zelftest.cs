@@ -893,6 +893,28 @@ namespace NexusPen
                 toolbar.ClosePopups();
                 if (settingsForm != null) { settingsForm.Show(); settingsForm.ShowPage("Over"); settingsForm.Refresh(); pic(settingsForm, "33-pro-over-gratis"); settingsForm.Hide(); }
 
+                // het kaartje bij de knop: zo ziet een klant het na een klik op een knop met een slotje
+                foreach (bool stand in new[] { false, true })
+                {
+                    bool keepV = Cfg.Vertical;
+                    if (Cfg.Vertical != stand) { Cfg.Vertical = stand; ApplySettings(); wait(8); }
+                    foreach (string code in stand ? new[] { "nl" } : new[] { "nl", "ru", "ar" })
+                    {
+                        L.Set(code); toolbar.Restyle(); wait(3);
+                        ShowPro(Toolbar.NameOf("tekst")); wait(12);
+                        ProPopup card = toolbar.ProCardForTest;
+                        check(card != null, "kaartje bij de knop open " + code);
+                        if (card == null) continue;
+                        Point q = new Point(card.Left + card.Width / 2, card.Bottom - (int)(30 * card.S));
+                        check(W.WindowFromPoint(new W.POINT(q.X, q.Y)) == card.Handle && Screen.FromPoint(q).WorkingArea.Contains(card.Bounds), "kaartje staat bovenop en in beeld " + code);
+                        Rectangle both = Rectangle.Intersect(Rectangle.Inflate(Rectangle.Union(toolbar.Bounds, card.Bounds), 16, 16), Screen.PrimaryScreen.Bounds);
+                        using (Bitmap b = new Bitmap(both.Width, both.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(both.Location, Point.Empty, both.Size); b.Save(Path.Combine(shots, "33-pro-kaartje-" + (stand ? "staand" : "liggend") + "-" + code + ".png"), ImageFormat.Png); }
+                        if (code == "nl" && !stand) { card.StateForTest("€ 24,99", L.T("Kopen lukt nu niet. Is er internet?")); pic(card, "33-pro-kaartje-mislukt"); card.StateForTest("€ 24,99", null); }
+                        ShowPro(Toolbar.NameOf("tekst")); check(toolbar.ProCardForTest == null, "nog een keer klikken sluit het kaartje");
+                    }
+                    if (Cfg.Vertical != keepV) { Cfg.Vertical = keepV; ApplySettings(); wait(5); }
+                }
+                L.Set("nl"); toolbar.Restyle();
                 // het echte venster, zoals na een klik op een knop met een slotje: het moet boven je tekening staan (en blijven)
                 {
                     bool onTop = false, seen = false;
@@ -910,7 +932,7 @@ namespace NexusPen
                         pf.DialogResult = DialogResult.Cancel;
                     };
                     look.Start();
-                    ShowPro(Toolbar.NameOf("tekst"));
+                    ShowProWindow(Toolbar.NameOf("tekst"));
                     look.Dispose();
                     check(seen && onTop && !Pro.Active && !ChoosingImage, "koopvenster staat boven de tekening");
                 }
@@ -920,7 +942,7 @@ namespace NexusPen
                     using (ProForm f = new ProForm(Cfg, Toolbar.NameOf("tekst")))
                     {
                         f.Show(); wait(10); pic(f, "33-pro-koop-" + code);
-                        if (code == "nl") { f.StateForTest("€ 24,99", L.T("Kopen lukt nu niet. Controleer je internet en probeer het nog eens.")); pic(f, "33-pro-koop-mislukt"); }
+                        if (code == "nl") { f.StateForTest("€ 24,99", L.T("Kopen lukt nu niet. Is er internet?")); pic(f, "33-pro-koop-mislukt"); }
                         check(f.FitsForTest, "koopvenster past " + code);
                         f.Close();
                     }

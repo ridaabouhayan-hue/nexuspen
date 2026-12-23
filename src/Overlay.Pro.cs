@@ -24,8 +24,33 @@ namespace NexusPen
 
         bool proOpen;
 
-        // Koop Pro. name: waar je op klikte (null: vanuit Instellingen)
+        // Koop Pro. name: waar je op klikte (of null). Een kaartje bij de knop in de werkbalk; vanuit Instellingen een venster.
         public void ShowPro(string name)
+        {
+            if (proOpen || ChoosingImage) return;
+            bool fromSettings = settingsForm != null && !settingsForm.IsDisposed && settingsForm.Visible && Form.ActiveForm == settingsForm;
+            if (!fromSettings && toolbar != null && toolbar.ShowProCard(name)) return;
+            ShowProWindow(name);
+        }
+
+        // Betalen: het venster van de Microsoft Store, bij 'window'. after krijgt 1 gekocht, 0 niet, -1 lukte niet.
+        DateTime buyingSince; bool buying;
+        public void BuyPro(IntPtr window, Func<bool> wanted, Action<int> after)
+        {
+            StepAside();
+            bool was = ChoosingImage;
+            ChoosingImage = true;   // de balk en de tekenlaag duwen het venster van de Store niet weg
+            buying = true; buyingSince = DateTime.Now;
+            W.SetForegroundWindow(window);
+            Pro.Shop.Buy(window, wanted, delegate(int r)
+            {
+                // betaald: altijd aanzetten, ook als het kaartje intussen dicht is
+                try { BeginInvoke((MethodInvoker)delegate { if (buying) { buying = false; ChoosingImage = was; } after(r); if (r == 1) ProBought(); }); }
+                catch { if (r == 1) Pro.Heard(1); }
+            });
+        }
+
+        void ShowProWindow(string name)
         {
             if (proOpen || ChoosingImage) return;
             proOpen = true;
@@ -84,6 +109,7 @@ namespace NexusPen
         {
             if (!StorePackage.Active || (!now && Math.Abs((DateTime.Now - proLookAt).TotalSeconds) < 60)) return;
             proLookAt = DateTime.Now;
+            if (buying && !proOpen && (DateTime.Now - buyingSince).TotalMinutes > 10) { buying = false; ChoosingImage = false; }   // de Store zei nooit meer iets: gewoon verder
             if (proOpen) { proLookAt = DateTime.MinValue; return; }
             if (Pro.Active != wasPro) ProChanged();
         }
