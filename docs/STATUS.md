@@ -34,7 +34,9 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
   - [ ] Zodra Partner Center klaar is: Name en Publisher letterlijk overnemen in `installer/store/identiteit.json`. Het pakket staat daarna bij GitHub Actions als `NexusPen-Store-<versie>`
   - [ ] Bij het indienen vraagt Microsoft waarom NexusPen `runFullTrust` nodig heeft. Antwoord: het is een gewoon Windows-programma (WinForms) dat over het hele scherm tekent, sneltoetsen gebruikt en het scherm opneemt
   - [ ] Nog niet getest: vanzelf starten bij het aanmelden bij Windows (aan en uit zetten werkt wel)
-- [x] 23-12-2026: Spec punt 8: nieuwe teksten in de 9 talen (door Claude vertaald; laat een moedertaalspreker de koopteksten en het akkoordscherm nog eens lezen als dat kan)
+- [x] 23-12-2026: Spec punt 8: nieuwe teksten in de 9 talen
+  - 23-12-2026 (versie 1.21.1): alle teksten in 8 talen nagekeken met de woordenlijst van Microsoft, een taalcontroleprogramma en vier aparte lezers; ruim 700 verbeterd. De zelftest keurt nu af als een tekst in Instellingen wordt afgekapt. Een moedertaalspreker blijft fijn voor het akkoordscherm en het Pro-kaartje
+  - [ ] Juridisch nakijken: het akkoordscherm vraagt nu akkoord op de licentie en op de privacyverklaring. Gebruikelijker is: akkoord met de licentie en "ik heb de privacyverklaring gelezen"
 - [ ] Rida test het Store-pakket zelf (na Partner Center: eerst indienen voor een besloten groep, dan kun je hem gewoon uit de Store installeren)
 
 ## Zakelijk (Claude in de chat en Rida)

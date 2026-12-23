@@ -118,7 +118,7 @@ namespace NexusPen
         }
         System.Windows.Forms.Timer sizeSave; DateTime sizeSaveAt;
 
-        void LangChanged() { if (IsDisposed) return; Text = L.T("NexusPen instellingen"); BuildItems(); Invalidate(); }
+        void LangChanged() { if (IsDisposed) return; Text = L.T("NexusPen instellingen"); fits.Clear(); talls.Clear(); BuildItems(); Invalidate(); }
 
         protected override void OnHandleCreated(EventArgs e)
         {
@@ -1690,7 +1690,7 @@ namespace NexusPen
                 string clash = Shortcuts.ConflictGlobal(combo);
                 if (clash != null) { Notice(clash); return; }
                 string oldDraw = Cfg.HotkeyDraw, oldHide = Cfg.HotkeyHide, oldRec = Cfg.HotkeyRecord;
-                if ((recording != "global:draw" && combo == Cfg.HotkeyDraw) || (recording != "global:hide" && combo == Cfg.HotkeyHide) || (recording != "global:record" && combo == Cfg.HotkeyRecord)) { Notice(L.F("{0} is al in gebruik door een ander programma.", combo)); return; }
+                if ((recording != "global:draw" && combo == Cfg.HotkeyDraw) || (recording != "global:hide" && combo == Cfg.HotkeyHide) || (recording != "global:record" && combo == Cfg.HotkeyRecord)) { Notice(L.F("{0} is al in gebruik door een ander programma.", Shortcuts.Show(combo))); return; }
                 if (recording == "global:draw") Cfg.HotkeyDraw = combo; else if (recording == "global:record") Cfg.HotkeyRecord = combo; else Cfg.HotkeyHide = combo;
                 string err = ov.RegisterGlobalHotkeys();
                 if (err != null) { Cfg.HotkeyDraw = oldDraw; Cfg.HotkeyHide = oldHide; Cfg.HotkeyRecord = oldRec; ov.RegisterGlobalHotkeys(); Notice(err); }

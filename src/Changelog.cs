@@ -11,6 +11,9 @@ namespace NexusPen
         static string[] I(string icon, string text) { return new string[] { icon, text }; }
 
         public static readonly Version[] All = {
+            V("1.21.1", "23 December 2026",
+                I("taal", "Better wording in English, French, Spanish, Portuguese, Turkish, Russian, Arabic and Chinese"),
+                I("tekst", "Long texts in Settings are no longer cut off, in any language or window size")),
             V("1.21.0", "23 December 2026",
                 I("mail", "Report a problem: see exactly what goes into the email, then send it yourself"),
                 I("slot", "Store version: the button you clicked gets an orange edge while the Pro card is open")),

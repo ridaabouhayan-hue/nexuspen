@@ -748,8 +748,8 @@ namespace NexusPen
             if (!string.IsNullOrEmpty(text) && r.Width > 8 * S)
             {
                 float w = Letters.Width(text, px * S, bold);
-                if (w > r.Width) { use = Math.Max(px * 0.76f, px * (r.Width - 1) / w); w = Letters.Width(text, use * S, bold); }
-                if (Program.SelfTest && w > r.Width + 2 * S && CutForTest.Add(L.Code + " " + GetType().Name + ": " + text)) Console.WriteLine("Afgekapt venster " + L.Code + " " + GetType().Name + ": " + text + "  (" + (int)w + " in " + (int)r.Width + ")");
+                if (w > r.Width) { use = Math.Max(px * 0.76f, (float)Math.Floor(px * S * (r.Width - 1) / w) / S); w = Letters.Width(text, use * S, bold); }
+                if (Program.SelfTest && w > r.Width + 1 && CutForTest.Add(L.Code + " " + GetType().Name + ": " + text)) { Program.SelfTestErrors++; Console.WriteLine("Afgekapt venster " + L.Code + " " + GetType().Name + ": " + text + "  (" + (int)w + " in " + (int)r.Width + ")"); }
             }
             Letters.Draw(g, text, r, c, use * S, bold, align);
         }
