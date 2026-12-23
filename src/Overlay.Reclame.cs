@@ -113,6 +113,7 @@ namespace NexusPen
             AdClip("09-stamps", "2-article", AdStamps);
             AdClip("10-hide", "1-chart", AdHidePrep, AdHide);
             try { AdStills(); } catch (Exception ex) { Console.Error.WriteLine("Reclame beelden: " + ex); }
+            try { AdScenes(); } catch (Exception ex) { Console.Error.WriteLine("Reclame scenes: " + ex); }
         }
 
         // een filmpje: dia klaarzetten, opnemen, de handeling, stoppen, en alles weer leeg
@@ -655,6 +656,68 @@ namespace NexusPen
             AdGlassStill("still-streamer", 2, 2, "pen,markeer,gum|kleur|undo,opnemen,foto");
             Cfg.BarLayout = ""; Cfg.ThemeIndex = 0; Cfg.Vertical = false; Cfg.ShortenAt = 0; Cfg.ActiveStyle = 0; Cfg.GlassMode = 0; Cfg.BarZoom = 1f;
             ApplySettings();
+        }
+
+        // ---------- stilstaande beelden voor het eerste scherm van de website: vormen, het groene ruitjesbord, en de staande balk
+        void AdScenes()
+        {
+            AdBarReset();
+            // vormen (gratis): een vak, een pijl en een cirkel op het lege stuk van een dia
+            SetTool(Tool.Mouse); SetBoard(Board.None); ClearNow();
+            AdSlide("2-article");
+            SetColor(1); SetTool(Tool.Rect); SetWidth(9 * AdScale);
+            AdDraw(AdLine(330, 820, 590, 990, 0), 250);
+            SetColor(2); SetTool(Tool.Arrow); SetWidth(9 * AdScale);
+            AdDraw(AdLine(625, 905, 795, 905, 0), 250);
+            SetColor(5); SetTool(Tool.Ellipse); SetWidth(9 * AdScale);
+            AdDraw(AdLine(830, 820, 1090, 990, 0), 250);
+            AdScene("scene-shapes");
+
+            // het groene bord met ruitjes: een balk op twee steunpunten (12 kN in het midden, dus 6 kN per kant)
+            SetTool(Tool.Mouse); ClearNow();
+            Cfg.BoardBg = 2; Cfg.BoardZoom = 1.5f; Cfg.TextSize = 56;
+            SetBoard(Board.Black); AdWait(300);
+            SetColor(10); AdCell(Tool.Rect, 11, 10, 29, 11);
+            foreach (float x in new float[] { 11, 29 })
+            {
+                AdCell(Tool.Line, x, 11, x - 1, 12.5f); AdCell(Tool.Line, x - 1, 12.5f, x + 1, 12.5f); AdCell(Tool.Line, x + 1, 12.5f, x, 11);
+            }
+            AdCell(Tool.Arrow, 20, 16, 11, 16); AdCell(Tool.Arrow, 20, 16, 29, 16);
+            SetColor(4); AdCell(Tool.Arrow, 20, 6.3f, 20, 9.8f);
+            SetColor(11); AdCell(Tool.Arrow, 11, 15.4f, 11, 12.9f); AdCell(Tool.Arrow, 29, 15.4f, 29, 12.9f);
+            SetColor(4); AdCellText(20.6f, 6.6f, "12 kN");
+            SetColor(11); AdCellText(12, 13.4f, "6 kN"); AdCellText(25, 13.4f, "6 kN");
+            SetColor(10); AdCellText(19.1f, 14.2f, "4 m");
+            TypingKey(new KeyEventArgs(Keys.Escape));
+            AdScene("scene-board");
+            ClearNow(); SetBoard(Board.None); Cfg.BoardZoom = 1f; Cfg.TextSize = 40; SetColor(2);
+
+            // de staande balk met alleen de knoppen van het eerste scherm, met steeds een ander gereedschap gekozen
+            AdSlide("0-wallpaper");
+            const string side = "pen,markeer,vormen|bord,loep,focus,timer|kleur";
+            Tool[] tools = { Tool.Pen, Tool.Marker, Tool.Rect, Tool.Loupe, Tool.Focus };
+            string[] names = { "pen", "highlighter", "shapes", "magnifier", "spotlight" };
+            for (int i = 0; i < tools.Length; i++) { SetTool(tools[i]); AdStill("side-" + names[i], 0, true, side, 0, 0, 3f); }
+            SetTool(Tool.Mouse); SetBoard(Board.Black); AdStill("side-board", 0, true, side, 0, 0, 3f); SetBoard(Board.None); SetTool(Tool.Mouse);
+            if (!TimerVisible) ToggleTimer();
+            AdStill("side-timer", 0, true, side, 0, 0, 3f);
+            if (TimerVisible) lesTimer.Hide();
+            Cfg.BarLayout = ""; Cfg.Vertical = false; ApplySettings();
+        }
+
+        // tekenen op de lijnen van het ruitjesbord (een vakje is 48 pixels bij BoardZoom 1,5)
+        void AdCell(Tool t, float x1, float y1, float x2, float y2)
+        {
+            SetTool(t); SetWidth(7);
+            AdDraw(new List<PointF> { AdPt(x1 * 48, y1 * 48), AdPt((x1 + x2) * 24, (y1 + y2) * 24), AdPt(x2 * 48, y2 * 48) }, 120);
+        }
+        void AdCellText(float x, float y, string text) { SetTool(Tool.Text); AdTap(x * 48, y * 48); AdType(text, 20); }
+
+        void AdScene(string name)
+        {
+            System.Windows.Forms.Cursor.Position = AdScreen(AdPt(1880, 1040)); AdWait(500);
+            AdShot(name);
+            Console.WriteLine("Reclame beeld " + name + " gemaakt");
         }
 
         void AdStill(string name, int theme, bool vertical, string layout, int shorten, int activeStyle, float scale)
