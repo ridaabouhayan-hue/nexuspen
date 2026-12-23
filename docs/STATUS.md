@@ -70,6 +70,7 @@ Stap 1 (review), stap 2 (spec punt 3 en 4), stap 3 (spec punt 2 en 5) stap 4 (sp
     - Van abonnement naar voor altijd kan in NexusPen; het abonnement moet de klant dan zelf opzeggen (dat staat erbij)
     - [ ] Echt kopen testen met alle drie de add-ons, ook verlengen en opzeggen, zodra Partner Center er is
   - [ ] Claude in de chat: voorwaarden, website en Store-tekst aanpassen (abonnement, verlengen, opzeggen, geen geld terug voor de rest van de periode)
+  - [ ] 23-12-2026: opmerkingen van Rida op het kaartje (wordt 1.24.1): maand €2,49, mooiere letters in de balk, menu's en kaartjes, en de pagina Over heet nu Over en bijwerken
 - [ ] Na de lancering: weggeefcodes liever in Partner Center maken (promotiecodes: per persoon een keer te gebruiken, tot 1600 per half jaar, ook voor de add-on)
 - [ ] Pakketidentiteit (Identity Name, Publisher CN) uit Partner Center hier invullen (de Store ID van de add-on is niet meer nodig)
 - [ ] Verzekering voor softwareontwikkeling bij Insify (concept-mail staat klaar in Gmail)

@@ -31,26 +31,27 @@ namespace NexusPen
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
 
         const uint DT_LEFT = 0, DT_CENTER = 1, DT_RIGHT = 2, DT_VCENTER = 4, DT_SINGLELINE = 0x20, DT_NOPREFIX = 0x800, DT_END_ELLIPSIS = 0x8000, DT_RTLREADING = 0x20000;
-        // Vanaf deze grootte (een scherm op 150% of meer) is op de pixels zetten niet meer nodig: het maakt de letters dan juist
-        // ongelijk van breedte en dikte. Dan tekenen we ze vier keer zo groot en maken ze kleiner: de echte vorm en de echte afstanden.
+        // Elke letter helemaal op de pixels zetten maakt ze ongelijk van breedte en dikte (vet werd dun, en gewoon juist dik). Daarom:
+        // - gewone maten: de natuurlijke manier van Windows (hoogte op de pixels, breedte vrij), van gekleurde randjes grijs gemaakt
+        // - vanaf deze grootte (een scherm op 150% of meer): vier keer zo groot tekenen en dan verkleinen, dan klopt alles
         const float SmoothFrom = 18; const int Big = 4;
-        public static int WayForTest = -1;   // voor de zelftest: 0 op de pixels, 1 vier keer zo groot, 2 de natuurlijke manier van Windows
+        public static int WayForTest = -1;   // voor de zelftest: 0 op de pixels (zoals het was), 1 vier keer zo groot, 2 natuurlijk
         static bool Smooth(float px) { return WayForTest < 0 ? px >= SmoothFrom : WayForTest == 1; }
-        static bool Natural { get { return WayForTest == 2; } }
+        static bool Natural { get { return WayForTest < 0 || WayForTest == 2; } }
 
-        const uint ANTIALIASED_QUALITY = 4;   // grijze randjes (geen gekleurde ClearType-randjes: die passen niet bij glas)
+        const uint ANTIALIASED_QUALITY = 4, NATURAL_QUALITY = 6;   // 6 geeft gekleurde randjes (ClearType); die maken we grijs, want ze passen niet bij glas
 
         static readonly Dictionary<string, IntPtr> fonts = new Dictionary<string, IntPtr>();
         static IntPtr dc, dib, oldBmp, bits;
         static int cap = 0, capW, capH;
 
-        static IntPtr Font(string face, float px, int weight)
+        static IntPtr Font(string face, float px, int weight, bool big)
         {
             int h = Math.Max(6, (int)Math.Round(px));
-            string key = face + "|" + h + "|" + weight + (Natural ? "n" : "");
+            string key = face + "|" + h + "|" + weight + (Natural && !big ? "n" : "");
             IntPtr f;
             if (fonts.TryGetValue(key, out f)) return f;
-            f = CreateFont(-h, 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, Natural ? 6u : ANTIALIASED_QUALITY, 0, face);
+            f = CreateFont(-h, 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, Natural && !big ? NATURAL_QUALITY : ANTIALIASED_QUALITY, 0, face);
             if (fonts.Count > 200) { foreach (IntPtr old in fonts.Values) DeleteObject(old); fonts.Clear(); }
             fonts[key] = f;
             return f;
@@ -91,7 +92,7 @@ namespace NexusPen
             {
                 if (!Scratch(1, 1)) return text.Length * px * 0.55f;
                 bool smooth = Smooth(px);
-                IntPtr old = SelectObject(dc, Font(face, smooth ? px * Big : px, weight));
+                IntPtr old = SelectObject(dc, Font(face, smooth ? px * Big : px, weight, smooth));
                 SIZE s; GetTextExtentPoint32(dc, text, text.Length, out s);
                 SelectObject(dc, old);
                 return smooth ? (float)Math.Ceiling(s.cx / (float)Big) : s.cx;
@@ -116,7 +117,7 @@ namespace NexusPen
                 if (!Scratch(w, h)) { Fallback(g, text, r, c, face, px, weight, align); return; }
                 GdiFlush();
                 for (int y = 0; y < h; y++) W.ZeroMemory(new IntPtr(bits.ToInt64() + (long)y * cap), new UIntPtr((uint)(w * 4)));
-                IntPtr old = SelectObject(dc, Font(face, px, weight));
+                IntPtr old = SelectObject(dc, Font(face, px, weight, false));
                 SetTextColor(dc, 0xFFFFFF);
                 SetBkMode(dc, 1);   // doorzichtig
                 RECT rc; rc.Left = 0; rc.Top = 0; rc.Right = w; rc.Bottom = h;
@@ -153,7 +154,7 @@ namespace NexusPen
             if (!Scratch(bw, bh)) return false;
             GdiFlush();
             for (int y = 0; y < bh; y++) W.ZeroMemory(new IntPtr(bits.ToInt64() + (long)y * cap), new UIntPtr((uint)(bw * 4)));
-            IntPtr old = SelectObject(dc, Font(face, px * Big, weight));
+            IntPtr old = SelectObject(dc, Font(face, px * Big, weight, true));
             SetTextColor(dc, 0xFFFFFF);
             SetBkMode(dc, 1);
             TEXTMETRIC tm; GetTextMetrics(dc, out tm);
